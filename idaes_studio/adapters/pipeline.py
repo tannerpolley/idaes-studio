@@ -13,7 +13,15 @@
 """Staged initialization, scaling, continuation and epsilon-constraint studies."""
 
 from pyomo.contrib.pynumero.asl import AmplInterface
-from pyomo.environ import Block, Constraint, Objective, TerminationCondition, Var, value
+from pyomo.environ import (
+    Block,
+    Constraint,
+    Objective,
+    TerminationCondition,
+    Var,
+    units as pyo_units,
+    value,
+)
 from pyomo.network import SequentialDecomposition
 
 from idaes.core import UnitModelBlockData
@@ -34,6 +42,8 @@ def _component(m, target):
     if not isinstance(target, str):
         return target
     component = m.find_component(target)
+    if component is None and hasattr(m, "fs"):
+        component = m.fs.find_component(target.removeprefix("fs."))
     if component is None:
         raise ValueError(f"Unknown component {target}")
     return component
@@ -213,28 +223,74 @@ def run_solve_pipeline(
     return runtime.solve(m, operation=operation, mode=mode, **job)
 
 
-def _sweep(m, rt, *, parameter, epsilons, values=(), options=None, specs=None):
-    """A mutable parameter or fixed variable sets the RHS of the epsilon constraint."""
-    rhs = _component(m, parameter)
+def _sweep(
+    m,
+    rt,
+    *,
+    parameter=None,
+    constraint=None,
+    epsilons=None,
+    values=(),
+    outputs=(),
+    warm_start=True,
+    options=None,
+    specs=None,
+    **_unused,
+):
+    """A mutable parameter, fixed variable, or inequality constraint sets epsilon."""
+    if epsilons is None:
+        if values and all(isinstance(v, (int, float)) for v in values):
+            epsilons = list(values)
+            output_names = list(outputs)
+        else:
+            epsilons = []
+            output_names = list(outputs) or list(values)
+    else:
+        output_names = list(outputs) or [v for v in values if isinstance(v, str)]
     if not epsilons:
         raise ValueError("Provide at least one epsilon")
-    if not (
+
+    target_name = parameter if parameter is not None else constraint
+    if target_name is None:
+        raise ValueError("Provide a sweep parameter or constraint")
+    rhs = _component(m, target_name)
+    is_constraint = isinstance(rhs, Constraint) or getattr(rhs, "ctype", None) is Constraint
+    if is_constraint:
+        body_units = pyo_units.get_units(rhs.body)
+        if rhs.upper is not None and rhs.lower is None:
+            def set_epsilon(eps):
+                bound = eps * body_units if body_units is not None else eps
+                rhs.set_value((None, rhs.body, bound))
+        elif rhs.lower is not None and rhs.upper is None:
+            def set_epsilon(eps):
+                bound = eps * body_units if body_units is not None else eps
+                rhs.set_value((bound, rhs.body, None))
+        else:
+            raise ValueError(
+                "Sweep constraint must be a one-sided inequality (<= or >=)"
+            )
+    elif (
         rhs.is_variable_type()
         and rhs.fixed
         or rhs.is_parameter_type()
         and rhs.parent_component().mutable
     ):
+        set_epsilon = rhs.set_value
+    else:
         raise ValueError(
-            "Sweep parameter must be a fixed variable or mutable parameter"
+            "Sweep target must be a fixed variable, mutable parameter, or inequality constraint"
         )
     objective = next(m.component_data_objects(Objective, active=True))
-    outputs = [_component(m, v) for v in values]
+    recorded_outputs = [_component(m, v) for v in output_names]
+    initial_state = capture_checkpoint(m) if not warm_start else None
     status = "converged"
     failure = None
     for i, epsilon in enumerate(epsilons):
         rt.stage(f"pareto_{i}")
         before = capture_checkpoint(m)
-        rhs.set_value(epsilon)
+        if not warm_start and initial_state is not None:
+            restore_checkpoint(m, initial_state)
+        set_epsilon(epsilon)
         try:
             result = rt.primary(m, options=options, require_duals=True)
             error = None
@@ -244,7 +300,7 @@ def _sweep(m, rt, *, parameter, epsilons, values=(), options=None, specs=None):
         point = ParetoPoint(epsilon=epsilon, status=result, error=error)
         if result == "converged":
             point.objective = value(objective)
-            point.values = {v.name: value(v) for v in outputs}
+            point.values = {v.name: value(v) for v in recorded_outputs}
             point.snapshot = f"pareto-{rt.job_id}-{i}"
             rt.store.save(
                 m,
