@@ -1,0 +1,457 @@
+#################################################################################
+# The Institute for the Design of Advanced Energy Systems Integrated Platform
+# Framework (IDAES IP) was produced under the DOE Institute for the
+# Design of Advanced Energy Systems (IDAES).
+#
+# Copyright (c) 2018-2026 by the software owners: The Regents of the
+# University of California, through Lawrence Berkeley National Laboratory,
+# National Technology & Engineering Solutions of Sandia, LLC, Carnegie Mellon
+# University, West Virginia University Research Corporation, et al.
+# All rights reserved.  Please see the files COPYRIGHT.md and LICENSE.md
+# for full copyright and license information.
+#################################################################################
+"""Single writer shared by the HTTP, MCP and filesystem entry points."""
+
+import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from anyio import CancelScope
+from pydantic import ValidationError
+
+from idaes.studio.contracts import (
+    JobProgress,
+    ModelProjection,
+    PatchRequest,
+    PatchResult,
+)
+from idaes.studio.contracts import mcp_io as io
+from idaes.studio.workspace import (
+    list_project_files,
+    load_flowsheet,
+    save_flowsheet_atomic,
+)
+from idaes.studio.workspace.project import project_path
+
+from .supervisor import KernelSupervisor, StudioError, result
+from .watcher import WorkspaceWatcher
+from .ws import EventHub
+
+
+def _input(model, request, fields):
+    if request is not None and fields:
+        raise ValueError("Supply a request or keyword fields")
+    return model.model_validate(request if request is not None else fields)
+
+
+class StudioService:
+    """Tools accept S0 inputs or keyword fields and return detached S0 outputs."""
+
+    def __init__(self, project_dir, *, allow_exec=False, enable_watcher=True):
+        self.project_dir = Path(project_dir).resolve()
+        self.allow_exec = allow_exec
+        self.hub = EventHub()
+        self.supervisor = KernelSupervisor(self.project_dir, allow_exec=allow_exec)
+        self.watcher = WorkspaceWatcher(self) if enable_watcher else None
+        self._writer = asyncio.Lock()
+        self._job = self.active_job = self.latest_run = self._undo = None
+        self.mcp_clients = set()
+
+    async def start(self):
+        loop = asyncio.get_running_loop()
+        self.supervisor.on_event = lambda ev: loop.call_soon_threadsafe(
+            self._progress, ev
+        )
+        await self.supervisor.start()
+        self._publish(self.supervisor.projection, self.supervisor.document)
+        if self.watcher:
+            await self.watcher.start()
+
+    async def close(self):
+        try:
+            if self.active_job:
+                await self.cancel_job(job_id=self.active_job.job_id)
+                await self.wait_for_job()
+            if self.watcher and hasattr(self.watcher, "_task"):
+                await self.watcher.close()
+        finally:
+            await self.supervisor.close()
+
+    @property
+    def rev(self):
+        return self.hub.rev
+
+    @property
+    def state_seq(self):
+        return self.hub.state_seq
+
+    def _publish(self, view, document):
+        self.document = document
+        view.topology["optimization"] = document.optimization.model_dump(mode="json")
+        view.topology["canvas"] = document.canvas
+        self._cache = view.model_dump_json()
+        self.hub.rev, self.hub.state_seq = view.rev, view.state_seq
+        self._status = dict(
+            generation=self.supervisor.generation,
+            pid=self.supervisor.pid,
+            project=document.name,
+            struct_hash=view.struct_hash,
+            dof=view.dof,
+            mode=view.mode,
+        )
+
+    async def _refresh(self, actor, diff=None, *, edited=False):
+        view = ModelProjection.model_validate(
+            await self.supervisor.request("get_projection")
+        )
+        doc = load_flowsheet(self.project_dir) if edited else self.document
+        changed = view.struct_hash != self._status["struct_hash"]
+        self._publish(view, doc)
+        if changed:
+            self.hub.emit("topology_changed", actor, struct_hash=view.struct_hash)
+        self.hub.emit(
+            "model_state_updated", actor, dof=view.dof, diff_summary=diff or {}
+        )
+
+    @asynccontextmanager
+    async def _write(self):
+        def require_idle():
+            if self.active_job:
+                raise StudioError(
+                    "JOB_RUNNING",
+                    "A Studio job is running",
+                    job_id=self.active_job.job_id,
+                )
+
+        require_idle()
+        async with self._writer:
+            require_idle()
+            # A disconnected client must not interrupt cache publication after
+            # the kernel has already committed a change.
+            with CancelScope(shield=True):
+                yield
+
+    def _log(self, actor, message, **diff):
+        self.hub.emit("activity_logged", actor, message=message, diff_summary=diff)
+
+    async def get_activity(self):
+        return [event.model_dump(mode="json") for event in self.hub.activity]
+
+    async def get_status(self):
+        return dict(
+            **self._status,
+            rev=self.rev,
+            state_seq=self.state_seq,
+            seq=self.hub.seq,
+            alive=self.supervisor.alive,
+            stale_while_running=self.active_job is not None,
+            active_job=self.active_job.model_dump() if self.active_job else None,
+            mcp_clients=sorted(self.mcp_clients),
+        )
+
+    async def get_projection(self):
+        view = ModelProjection.model_validate_json(self._cache)
+        view.stale_while_running = self.active_job is not None
+        return view
+
+    get_model = get_projection
+
+    async def get_diagnostics(self):
+        view = await self.get_projection()
+        return io.RunDiagnosticsOutput(
+            report=view.diagnostics,
+            rev=view.rev,
+            state_seq=view.state_seq,
+            stale_while_running=view.stale_while_running,
+        )
+
+    async def call_tool(self, name, arguments, *, actor):
+        """JSON dispatch for MCP. Never expose arbitrary service attributes."""
+        if name not in io.TOOL_MODELS:
+            raise ValueError("Unknown Studio tool")
+        try:
+            request = io.TOOL_MODELS[name][0].model_validate(arguments)
+            response = await getattr(self, name)(request, actor=actor)
+            return response.model_dump(mode="json")
+        except StudioError as exc:
+            return {"error": exc.error.model_dump(mode="json")}
+        except ValidationError as exc:
+            return {"error": dict(code="VALIDATION_ERROR", message=str(exc))}
+
+    async def apply_flowsheet_patch(self, request=None, *, actor="human", **fields):
+        req = _input(PatchRequest, request, fields)
+        async with self._write():
+            layout = all(op.op == "update_canvas_layout" for op in req.ops)
+            if not layout and req.expected_rev != self.rev:
+                raise StudioError(
+                    "REV_CONFLICT",
+                    "Revision changed",
+                    expected_rev=req.expected_rev,
+                    rev=self.rev,
+                )
+            if not req.dry_run and not layout:
+                previous = self.document, await self.supervisor.request("export_values")
+            output = PatchResult.model_validate(
+                await self.supervisor.request("apply_patch", req.model_dump())
+            )
+            if not req.dry_run:
+                if not layout:
+                    self._undo = previous
+                output.diff_summary["unit_ids"] = [
+                    op.name for op in req.ops if op.op.endswith("_unit")
+                ]
+                await self._refresh(actor, output.diff_summary, edited=True)
+                self._log(
+                    actor, req.note or "Applied flowsheet patch", **output.diff_summary
+                )
+            return output
+
+    async def undo(self, *, actor="human"):
+        async with self._write():
+            if self._undo is None:
+                raise StudioError("VALIDATION_ERROR", "No patch to undo")
+            doc, values = self._undo
+            before = self._status["dof"]
+            save_flowsheet_atomic(self.project_dir, doc)
+            try:
+                await self._reload(False, actor, values=values)
+            except StudioError:
+                save_flowsheet_atomic(self.project_dir, self.document)
+                raise
+            return PatchResult(
+                ok=True,
+                rev=self.rev,
+                state_seq=self.state_seq,
+                struct_hash=self._status["struct_hash"],
+                dry_run=False,
+                dof_before=before,
+                dof_after=self._status["dof"],
+                diff_summary={"undo": True},
+            )
+
+    async def reload_workspace(self, request=None, *, actor="human", **fields):
+        req = _input(io.ReloadWorkspaceInput, request, fields)
+        async with self._write():
+            return await self._reload(req.preserve_values, actor)
+
+    async def _reload(self, preserve_values, actor, **kwargs):
+        try:
+            report = await self.supervisor.reload_workspace(preserve_values, **kwargs)
+        except StudioError as exc:
+            self._log(actor, "Workspace reload failed", error=exc.error.model_dump())
+            raise
+        self._undo = None
+        self._publish(self.supervisor.projection, self.supervisor.document)
+        self.hub.emit(
+            "workspace_reloaded",
+            actor,
+            generation=report.generation,
+            loaded=report.loaded,
+            missing=report.missing,
+        )
+        self._log(actor, "Reloaded workspace", generation=report.generation)
+        return report
+
+    async def catalog_search(self, request=None, *, actor="human", **fields):
+        req = _input(io.CatalogSearchInput, request, fields)
+        async with self._writer:
+            return io.CatalogSearchOutput.model_validate(
+                await self.supervisor.request("catalog_search", req.model_dump())
+            )
+
+    async def inspect_model(self, request=None, *, actor="human", **fields):
+        req = _input(io.InspectModelInput, request, fields)
+        async with self._writer:
+            output = io.InspectModelOutput.model_validate(
+                await self.supervisor.request("inspect_model", req.model_dump())
+            )
+            if req.target in ("status", "topology", "all"):
+                output.projection.topology["optimization"] = (
+                    self.document.optimization.model_dump()
+                )
+            return output
+
+    async def run_diagnostics(self, request=None, *, actor="human", **fields):
+        req = _input(io.RunDiagnosticsInput, request, fields)
+        if self.active_job:
+            return await self.get_diagnostics()
+        async with self._writer:
+            if self.active_job:
+                return await self.get_diagnostics()
+            output = io.RunDiagnosticsOutput.model_validate(
+                await self.supervisor.request("run_diagnostics", req.model_dump())
+            )
+            view = await self.get_projection()
+            view.diagnostics = output.report
+            self._publish(view, self.document)
+            self.hub.emit("diagnostics_updated", actor, report=output.report)
+            return output
+
+    async def initialize_flowsheet(self, request=None, *, actor="human", **fields):
+        return await self._start_job(
+            "initialize_flowsheet",
+            _input(io.InitializeFlowsheetInput, request, fields),
+            actor,
+        )
+
+    async def solve_flowsheet(self, request=None, *, actor="human", **fields):
+        return await self._start_job(
+            "solve_flowsheet", _input(io.SolveFlowsheetInput, request, fields), actor
+        )
+
+    async def _start_job(self, method, req, actor):
+        async with self._write():
+            job_id = uuid4().hex
+            params = req.model_dump(exclude_unset=True)
+            params.update(wait=True, job_id=job_id, actor=actor)
+            future = self.supervisor.client.submit(method, params)
+            self.active_job = JobProgress(job_id=job_id, stage="Starting")
+            self._actor = actor
+            self.hub.emit(
+                "solve_started",
+                actor,
+                job_id=job_id,
+                mode=getattr(req, "mode", None) or self._status["mode"],
+            )
+            output = io.TOOL_MODELS[method][1]
+            self._job = asyncio.create_task(
+                self._complete_job(future, output, actor, job_id)
+            )
+        if req.wait:
+            return await asyncio.shield(self._job)
+        return output(job_id=job_id, status="running")
+
+    def _progress(self, event):
+        # The worker also emits pre-sequenced duplicates for direct IPC users.
+        if event.event != "progress" or not self.active_job:
+            return
+        progress = event.payload
+        if progress.job_id != self.active_job.job_id:
+            return
+        self.active_job = progress
+        if progress.iterations:
+            self.hub.iterations(progress.job_id, self._actor, progress.iterations)
+        else:
+            self.hub.emit(
+                "solve_stage_changed",
+                self._actor,
+                job_id=progress.job_id,
+                stage=progress.stage,
+            )
+
+    async def _complete_job(self, future, output, actor, job_id):
+        try:
+            reply = await asyncio.wrap_future(future)
+            await self.hub.finish_iterations()
+            response = output.model_validate(result(reply))
+            if isinstance(response, io.SolveFlowsheetOutput):
+                self.latest_run = response.run
+            if response.status not in ("cancelled", "timeout"):
+                await self._refresh(actor)
+        except Exception as exc:
+            error = (
+                exc.error
+                if isinstance(exc, StudioError)
+                else io.ErrorDetail(code="INTERNAL_ERROR", message=str(exc))
+            )
+            response = output(job_id=job_id, status="failed", error=error)
+        finally:
+            self.active_job = None
+        self.hub.emit(
+            "solve_finished",
+            actor,
+            job_id=job_id,
+            status=response.status,
+            error=response.error,
+        )
+        self._log(actor, f"Job {response.status}", job_id=job_id)
+        return response
+
+    async def wait_for_job(self):
+        if self._job:
+            return await asyncio.shield(self._job)
+
+    async def cancel_job(self, request=None, *, actor="human", **fields):
+        req = _input(io.CancelJobInput, request, fields)
+        task = self._job
+        output = io.CancelJobOutput.model_validate(
+            await self.supervisor.request("cancel_job", req.model_dump())
+        )
+        if output.cancelled:
+            await asyncio.shield(task)
+            self._log(actor, "Cancelled job", job_id=req.job_id)
+        return output
+
+    async def snapshot_manage(self, request=None, *, actor="human", **fields):
+        req = _input(io.SnapshotManageInput, request, fields).model_copy()
+        async with self._write():
+            if req.action == "save" and req.name is None:
+                req.name = f"snapshot-{self.rev}-{uuid4().hex[:8]}"
+            if req.action != "list":
+                self._snapshot_path(req.name, saving=req.action == "save")
+                if req.action == "diff":
+                    self._snapshot_path(req.compare_to)
+            output = io.SnapshotManageOutput.model_validate(
+                await self.supervisor.request(
+                    "snapshot_manage", dict(**req.model_dump(), actor=actor)
+                )
+            )
+            if req.action == "restore":
+                await self._refresh(actor)
+            if req.action not in ("list", "diff"):
+                self._log(actor, f"Snapshot {req.action}", name=req.name)
+            return output
+
+    def _snapshot_path(self, name, *, saving=False):
+        if not name or Path(name).name != name or name in (".", "..") or "\\" in name:
+            raise StudioError("VALIDATION_ERROR", "Expected a single snapshot name")
+        try:
+            path = project_path(self.project_dir, f"snapshots/{name}.json.gz")
+        except ValueError as exc:
+            raise StudioError("VALIDATION_ERROR", str(exc)) from exc
+        if saving and path.exists():
+            raise StudioError("VALIDATION_ERROR", "Snapshot already exists")
+        if not saving and not path.is_file():
+            raise StudioError("VALIDATION_ERROR", "Snapshot not found")
+
+    async def get_snapshot_projection(self, name):
+        async with self._writer:
+            self._snapshot_path(name)
+            view = await asyncio.to_thread(self.supervisor.snapshot_projection, name)
+            view.topology["optimization"] = self.document.optimization.model_dump()
+            return view
+
+    async def export_python(self, request=None, *, actor="human", **fields):
+        req = _input(io.ExportPythonInput, request, fields)
+        async with self._write():
+            output = io.ExportPythonOutput.model_validate(
+                await self.supervisor.request("export_python", req.model_dump())
+            )
+            self._log(actor, "Exported Python", path=req.path)
+            return output
+
+    async def exec_kernel_python(self, request=None, *, actor="human", **fields):
+        req = _input(io.ExecKernelPythonInput, request, fields)
+        async with self._write():
+            output = io.ExecKernelPythonOutput.model_validate(
+                await self.supervisor.request("exec_kernel_python", req.model_dump())
+            )
+            if req.commit_mode == "keep":
+                await self._refresh(actor)
+            self._log(actor, "Executed kernel Python", commit_mode=req.commit_mode)
+            return output
+
+    async def list_files(self):
+        return await asyncio.to_thread(list_project_files, self.project_dir)
+
+    async def read_file(self, path):
+        if path not in await self.list_files():
+            raise StudioError(
+                "VALIDATION_ERROR", "File is outside the project or unavailable"
+            )
+        try:
+            target = project_path(self.project_dir, path)
+            return await asyncio.to_thread(target.read_text, encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            raise StudioError("VALIDATION_ERROR", "Cannot preview this file") from exc
