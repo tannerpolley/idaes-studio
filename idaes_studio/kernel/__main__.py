@@ -57,6 +57,8 @@ def main():
     _configure(args)
 
     from idaes.studio.contracts.kernel_msgs import (
+        JobProgress,
+        KernelEvent,
         KernelRequest,
         KernelResponse,
         encode_frame,
@@ -72,14 +74,40 @@ def main():
             try:
                 frame = encode_frame(message)
             except ValueError as exc:
-                frame = encode_frame(
-                    KernelResponse(
-                        type="response",
-                        request_id=message.request_id,
-                        ok=False,
-                        error=dict(code="INTERNAL_ERROR", message=str(exc)),
+                if isinstance(message, KernelEvent):
+                    if message.event == "progress":
+                        job_id = (
+                            message.payload.job_id
+                            if isinstance(message.payload, JobProgress)
+                            else "unknown"
+                        )
+                        fallback = KernelEvent(
+                            type="event",
+                            event="progress",
+                            request_id=message.request_id,
+                            payload=JobProgress(
+                                job_id=job_id,
+                                stage="error",
+                                message=str(exc),
+                            ),
+                        )
+                    else:
+                        fallback = KernelEvent(
+                            type="event",
+                            event=message.event,
+                            request_id=message.request_id,
+                            payload={"truncated": True, "error": str(exc)},
+                        )
+                    frame = encode_frame(fallback)
+                else:
+                    frame = encode_frame(
+                        KernelResponse(
+                            type="response",
+                            request_id=message.request_id,
+                            ok=False,
+                            error=dict(code="INTERNAL_ERROR", message=str(exc)),
+                        )
                     )
-                )
             with write_lock:
                 sock.sendall(frame)
 

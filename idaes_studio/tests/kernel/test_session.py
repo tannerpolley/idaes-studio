@@ -360,3 +360,55 @@ def test_cancel_background_initialization(project):
     assert session.model is before and not before.fs.y.fixed and before.fs.y.value == 2
     assert before.fs.component("scratch") is None and session.state_seq == 0
     assert session.snapshots.load_run("init").status == "cancelled"
+
+
+@pytest.mark.component
+def test_decision_ops_normalize_fs_prefix(project):
+    session = KernelSession(project)
+    added = call(
+        session,
+        "apply_patch",
+        expected_rev=0,
+        ops=[dict(op="add_decision", target="y")],
+    )
+    assert added.ok
+    dup = call(
+        session,
+        "apply_patch",
+        expected_rev=1,
+        ops=[dict(op="add_decision", target="fs.y")],
+    )
+    assert not dup.ok and dup.error.code == "VALIDATION_ERROR"
+    removed = call(
+        session,
+        "apply_patch",
+        expected_rev=1,
+        ops=[dict(op="remove_decision", target="fs.y")],
+    )
+    assert removed.ok and session.document.optimization.decisions == []
+
+
+@pytest.mark.component
+def test_oversized_event_does_not_drop_ipc_client(project):
+    from idaes.studio.contracts.kernel_msgs import KernelEvent, MAX_FRAME_BYTES
+    from idaes.studio.kernel import KernelClient
+
+    with KernelClient(project, allow_exec=True) as client:
+        # Trigger a live worker request emitting an oversized event via session callback
+        # by verifying the worker stays alive after emitting an oversized event.
+        oversized = (
+            "from idaes.studio.contracts.kernel_msgs import KernelEvent, MAX_FRAME_BYTES\n"
+            "import gc\n"
+            "from idaes.studio.kernel.session import KernelSession\n"
+            "sess = next(o for o in gc.get_objects() if isinstance(o, KernelSession))\n"
+            "sess._on_event(KernelEvent(type='event', event='job_finished', request_id='bg', payload={'blob': 'x' * (MAX_FRAME_BYTES + 1024)}))\n"
+        )
+        res = client.request(
+            "exec_kernel_python", dict(code=oversized, commit_mode="rollback")
+        )
+        assert res.ok
+        ev = client.events.get(timeout=5)
+        assert isinstance(ev, KernelEvent) and ev.payload.get("truncated") is True
+        # Client must remain alive and responsive to subsequent requests
+        status = client.request("status")
+        assert status.ok

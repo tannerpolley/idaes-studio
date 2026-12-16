@@ -111,8 +111,8 @@ class KernelClient:
                         )
                 else:
                     with self._lock:
-                        future = self._pending.pop(msg.request_id)
-                    if future.set_running_or_notify_cancel():
+                        future = self._pending.pop(msg.request_id, None)
+                    if future is not None and future.set_running_or_notify_cancel():
                         future.set_result(msg)
         except Exception as error:
             with self._lock:

@@ -113,9 +113,19 @@ def _edit(doc, ops):
         elif kind == "set_objective":
             opt["objective"] = op.model_dump()
         elif section == "decision":
+            target_key = op.target.removeprefix("fs.")
             if action == "remove":
-                opt["decisions"].remove(op.target)
-            elif op.target in opt["decisions"]:
+                retained = [
+                    item
+                    for item in opt["decisions"]
+                    if item.removeprefix("fs.") != target_key
+                ]
+                if len(retained) == len(opt["decisions"]):
+                    raise ValueError(f"Unknown decision {op.target}")
+                opt["decisions"] = retained
+            elif any(
+                item.removeprefix("fs.") == target_key for item in opt["decisions"]
+            ):
                 raise ValueError(f"Duplicate decision {op.target}")
             else:
                 opt["decisions"].append(op.target)
