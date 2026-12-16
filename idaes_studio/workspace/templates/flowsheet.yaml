@@ -1,0 +1,17 @@
+version: 1
+name: Untitled
+description: ''
+mode: simulate
+property_packages: {}
+reaction_packages: {}
+units: {}
+arcs: {}
+specs: []
+optimization:
+  objective: null
+  decisions: []
+  inequalities: []
+  studies: []
+solver: {}
+initialization: {}
+canvas: {}
