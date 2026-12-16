@@ -1,0 +1,210 @@
+#################################################################################
+# The Institute for the Design of Advanced Energy Systems Integrated Platform
+# Framework (IDAES IP) was produced under the DOE Institute for the
+# Design of Advanced Energy Systems (IDAES).
+#
+# Copyright (c) 2018-2026 by the software owners: The Regents of the
+# University of California, through Lawrence Berkeley National Laboratory,
+# National Technology & Engineering Solutions of Sandia, LLC, Carnegie Mellon
+# University, West Virginia University Research Corporation, et al.
+# All rights reserved.  Please see the files COPYRIGHT.md and LICENSE.md
+# for full copyright and license information.
+#################################################################################
+"""Ordered workspace overrides and reversible optimization-mode changes."""
+
+from dataclasses import dataclass, field
+from math import isclose
+
+import pyomo.environ as pyo
+
+from idaes.core.scaling import (
+    del_scaling_factor,
+    get_scaling_factor,
+    set_scaling_factor,
+)
+from idaes.studio.workspace import parse_units
+
+
+def find_target(model, path):
+    obj = model.fs.find_component(path.removeprefix("fs."))
+    if obj is None or obj.is_indexed():
+        raise ValueError(f"Expected a scalar component or explicit index at {path!r}")
+    return obj
+
+
+def _number(obj, value, units):
+    if units is None or value is None:
+        return value
+    return pyo.units.convert_value(
+        value, from_units=parse_units(units), to_units=pyo.units.get_units(obj)
+    )
+
+
+@dataclass
+class _Overrides:
+    # Only fields actually overridden by Studio have a saved default.
+    defaults: dict = field(default_factory=dict)
+    inequalities: list = field(default_factory=list)
+    objective: bool = False
+    dual: bool = False
+    hook_expr: object = None
+
+
+def _variable(model, name):
+    obj = find_target(model, name)
+    if not obj.is_variable_type():
+        raise ValueError(f"Expected a variable at {name!r}")
+    return obj
+
+
+def _restore(model, state):
+    for name in state.inequalities:
+        model.fs.del_component(name)
+    if state.objective:
+        model.del_component("objective")
+    if state.dual:
+        model.del_component("dual")
+    for (path, kind), old in state.defaults.items():
+        obj = find_target(model, path)
+        if kind == "scale":
+            if old is None:
+                del_scaling_factor(obj)
+            else:
+                set_scaling_factor(obj, old, overwrite=True)
+        elif kind == "bounds":
+            obj.setlb(old[0])
+            obj.setub(old[1])
+        elif old[0]:
+            obj.fix(old[1])
+        else:
+            obj.unfix()
+
+
+def apply_specs(model, doc, *, initial=False, changed_values=None):
+    """Reapply declarative overrides without resetting unrelated solved values."""
+    old = getattr(model, "_studio_overrides", _Overrides())
+    # A bounds-only edit must not reset a solved decision to its starting guess.
+    free = {}
+    if changed_values is not None:
+        for path, kind in old.defaults:
+            if kind == "fixed" and path.removeprefix("fs.") not in changed_values:
+                obj = find_target(model, path)
+                if not obj.fixed:
+                    free[path] = obj.value
+    _restore(model, old)
+    state = _Overrides(hook_expr=old.hook_expr)
+    model._studio_overrides = state
+    for spec in doc.specs:
+        if spec.op == "scale_spec":
+            obj = find_target(model, spec.target)
+            state.defaults.setdefault((obj.name, "scale"), get_scaling_factor(obj))
+            set_scaling_factor(obj, spec.factor, overwrite=True)
+            continue
+        obj = _variable(model, spec.target)
+        if spec.op == "set_bounds":
+            state.defaults.setdefault((obj.name, "bounds"), (obj.lower, obj.upper))
+            obj.setlb(_number(obj, spec.lb, spec.units))
+            obj.setub(_number(obj, spec.ub, spec.units))
+        else:
+            state.defaults.setdefault((obj.name, "fixed"), (obj.fixed, obj.value))
+            if spec.op == "set_spec":
+                obj.set_value(_number(obj, spec.value, spec.units))
+                if spec.fixed:
+                    obj.fix()
+                    continue
+            obj.unfix()
+
+    hooks = getattr(model, "_studio_hooks", None)
+    if initial and hooks:
+        model._studio_tracker.run(model, hooks.custom_scaling)
+    if doc.mode == "optimize":
+        _optimize(model, doc.optimization, hooks, state)
+    for path, value in free.items():
+        obj = find_target(model, path)
+        if not obj.fixed:
+            obj.set_value(value)
+
+
+def _optimize(model, opt, hooks, state):
+    if model.component("dual") is None:
+        model.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)
+        state.dual = True
+    for name in opt.decisions:
+        obj = _variable(model, name)
+        state.defaults.setdefault((obj.name, "fixed"), (obj.fixed, obj.value))
+        obj.unfix()
+    for item in opt.inequalities:
+        obj = find_target(model, item.target)
+        rhs = _number(obj, item.value, item.units)
+        expr = obj <= rhs if item.sense == "<=" else obj >= rhs
+        model.fs.add_component(item.name, pyo.Constraint(expr=expr))
+        state.inequalities.append(item.name)
+    if opt.objective and opt.objective.target:
+        expr = find_target(model, opt.objective.target)
+    elif hooks and hooks.objective:
+        if state.hook_expr is None:
+            state.hook_expr = model._studio_tracker.run(model, hooks.objective)
+        expr = state.hook_expr
+    else:
+        raise ValueError("Optimization requires an objective target or hooks.objective")
+    sense = opt.objective.sense if opt.objective else "minimize"
+    model.add_component(
+        "objective", pyo.Objective(expr=expr, sense=getattr(pyo, sense))
+    )
+    state.objective = True
+
+
+def detect_spec_drift(model, doc):
+    """Compare final fixed values, flags, bounds and scales, respecting later edits."""
+    expected = {}
+    for spec in doc.specs:
+        path = spec.target.removeprefix("fs.")
+        fields = expected.setdefault(path, {})
+        obj = model.fs.find_component(path)
+        if obj is None:
+            continue
+        if spec.op == "scale_spec":
+            fields["scaling_factor"] = spec.factor
+        elif spec.op == "set_bounds":
+            for key in ("lb", "ub"):
+                limit = _number(obj, getattr(spec, key), spec.units)
+                # Pyomo reports the intersection with the variable domain.
+                lower, upper = obj.domain.bounds()
+                domain = lower if key == "lb" else upper
+                if domain is not None:
+                    choose = max if key == "lb" else min
+                    limit = domain if limit is None else choose(domain, limit)
+                fields[key] = limit
+        else:
+            fields["fixed"] = spec.op == "set_spec" and spec.fixed
+            if fields["fixed"]:
+                fields["value"] = _number(obj, spec.value, spec.units)
+            else:
+                fields.pop("value", None)
+    if doc.mode == "optimize":
+        for name in doc.optimization.decisions:
+            fields = expected.setdefault(name.removeprefix("fs."), {})
+            fields.update(fixed=False)
+            fields.pop("value", None)
+    drift = []
+    for path, fields in expected.items():
+        obj = model.fs.find_component(path)
+        if obj is None:
+            drift.append(dict(target=path, missing=True))
+            continue
+        for key, wanted in fields.items():
+            actual = (
+                get_scaling_factor(obj)
+                if key == "scaling_factor"
+                else getattr(obj, key)
+            )
+            if actual == wanted or (
+                actual is not None
+                and wanted is not None
+                and isclose(actual, wanted, rel_tol=1e-12)
+            ):
+                continue
+            drift.append(
+                dict(target=obj.name, field=key, expected=wanted, actual=actual)
+            )
+    return drift
