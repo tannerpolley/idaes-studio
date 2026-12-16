@@ -1,7 +1,7 @@
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { iconFor } from "./icons";
-import { offset, type Unit } from "./graph";
+import { equipment } from "./icons";
+import { height, width, offset, type Unit } from "./graph";
 export type UnitFlowNode = Node<Unit, "unit">;
 const sides = {
   left: Position.Left,
@@ -11,7 +11,7 @@ const sides = {
 };
 export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
   const prefix = useId().replace(/[^a-z0-9]/gi, "");
-  const svg = iconFor(u.icon || u.type_id)
+  const svg = equipment(u.icon || u.type_id)
     .replaceAll('id="', 'id="' + prefix)
     .replaceAll("url(#", "url(#" + prefix);
   const {
@@ -26,7 +26,18 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
         ? "var(--oc)"
         : "var(--uc)"
       : undefined;
-  const type = u.type_id.split(":").pop();
+  const symbol = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = symbol.current?.querySelector("svg");
+    if (!root?.getBBox) return;
+    const { x, y, width, height } = root.getBBox();
+    if (width && height)
+      root.setAttribute(
+        "viewBox",
+        [x - 2, y - 2, width + 4, height + 4].join(" "),
+      );
+  }, [svg]);
+  const bottom = u.ports.some((p) => p.side === "bottom");
   return (
     <article
       className={[
@@ -34,36 +45,53 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
         selected && "selected",
         uc.length && "under",
         oc.length && "over",
+        bottom && "side-label",
       ]
         .filter(Boolean)
         .join(" ")}
-      style={{
-        boxShadow: heat
-          ? "0 0 0 4px color-mix(in srgb," + heat + " 45%,transparent)"
-          : undefined,
-      }}
-      title={heat ? "Residual " + max_residual : undefined}
+      style={{ width, height, color: heat }}
+      title={heat ? "Residual " + max_residual : u.type_id}
     >
-      <header>
-        <b>{u.name}</b>
-        {u.origin === "code" && <small title={u.source}>code</small>}
-        {u.converged && <i className="dot" title="Converged" />}
-      </header>
-      <div className="symbol" dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="unitType" title={u.type_id}>
-        {type}
+      <svg className="nozzles" width={width} height={height}>
+        {u.ports.map((p) => {
+          const f = offset(u.ports, p);
+          const vertical = p.side === "top" || p.side === "bottom";
+          const x = vertical ? width * f : p.side === "left" ? 0 : width;
+          const y = !vertical ? height * f : p.side === "top" ? 0 : height;
+          return (
+            <line
+              key={p.name}
+              x1={x}
+              y1={y}
+              x2={vertical ? x : width / 2}
+              y2={vertical ? height / 2 : y}
+            />
+          );
+        })}
+      </svg>
+      <div
+        ref={symbol}
+        className="symbol"
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+      <div className="unit-caption">
+        <header>
+          <b>{u.name}</b>
+          {u.converged && <i className="dot" title="Converged" />}
+        </header>
+        <footer>
+          {Object.entries(u.kpis ?? {})
+            .slice(0, 2)
+            .map(([k, v]) =>
+              typeof v === "number"
+                ? k + " " + Number(v.toPrecision(4))
+                : (v ?? "—"),
+            )
+            .join(" · ")}
+        </footer>
       </div>
-      <footer>
-        {Object.entries(u.kpis ?? {})
-          .slice(0, 3)
-          .map(([k, v]) => (
-            <span key={k}>
-              {k}{" "}
-              {typeof v === "number" ? Number(v.toPrecision(4)) : (v ?? "—")}
-            </span>
-          ))}
-      </footer>
       <div className="badges">
+        {u.origin === "code" && <small title={u.source}>code</small>}
         {!!uc.length && (
           <span title={uc.join("\n")} className="uc">
             +{uc.length} uc
@@ -88,10 +116,22 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
             key={p.name}
             id={p.name}
             title={p.name}
+            className={
+              u.connected?.includes(p.name) ? "attached" : "port-arrow"
+            }
             type={p.role === "inlet" ? "target" : "source"}
             position={sides[p.side]}
-            style={{ [axis]: offset(u.ports, p) * 100 + "%" }}
-          />
+            style={{
+              [axis]: offset(u.ports, p) * 100 + "%",
+              [p.side]: 0,
+              transform:
+                axis === "top" ? "translateY(-50%)" : "translateX(-50%)",
+            }}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M1 9h9V4l9 6-9 6v-5H1Z" />
+            </svg>
+          </Handle>
         );
       })}
     </article>
