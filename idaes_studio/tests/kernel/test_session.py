@@ -1,0 +1,362 @@
+#################################################################################
+# The Institute for the Design of Advanced Energy Systems Integrated Platform
+# Framework (IDAES IP) was produced under the DOE Institute for the
+# Design of Advanced Energy Systems (IDAES).
+#
+# Copyright (c) 2018-2026 by the software owners: The Regents of the
+# University of California, through Lawrence Berkeley National Laboratory,
+# National Technology & Engineering Solutions of Sandia, LLC, Carnegie Mellon
+# University, West Virginia University Research Corporation, et al.
+# All rights reserved.  Please see the files COPYRIGHT.md and LICENSE.md
+# for full copyright and license information.
+#################################################################################
+"""Exercise transactions and the worker over an actual Unix socket pair."""
+
+import shutil
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from idaes.studio.contracts.kernel_msgs import KernelRequest
+from idaes.studio.kernel import KernelClient
+from idaes.studio.kernel.session import KernelSession
+from idaes.studio.workspace import FlowsheetDocument, save_flowsheet_atomic
+
+HOOKS = """import pyomo.environ as pyo
+def post_build(m):
+    m.fs.x = pyo.Var(initialize=4)
+    m.fs.y = pyo.Var(initialize=2)
+def custom_constraints(m):
+    m.fs.balance = pyo.Constraint(expr=m.fs.x == m.fs.y)
+"""
+
+
+@pytest.fixture
+def project(studio_project_dir):
+    (studio_project_dir / "hooks.py").write_text(HOOKS)
+    save_flowsheet_atomic(
+        studio_project_dir, FlowsheetDocument(specs=[dict(target="x", value=4)])
+    )
+    return studio_project_dir
+
+
+def call(session, method, **params):
+    return session.handle(
+        KernelRequest(type="request", request_id="test", method=method, params=params)
+    )
+
+
+@pytest.mark.component
+def test_patch_atomicity(project, monkeypatch):
+    session = KernelSession(project)
+    model, document = session.model, session.document
+    path = project / "flowsheet.yaml"
+    path.write_bytes(b"# existing comments\n" + path.read_bytes())
+    original = path.read_bytes()
+    start = session.projection
+    assert start.dof == 0
+    unfix = dict(op="unfix_spec", target="x")
+
+    def unchanged():
+        assert model is session.model and document is session.document
+        assert model.fs.x.fixed and model.fs.x.value == 4
+        assert model.fs.y.value == 2 and model.fs.y.bounds == (None, None)
+        assert session.projection == start
+        assert path.read_bytes() == original
+        assert session.rev == session.state_seq == 0
+
+    for ops in [
+        [unfix, dict(op="set_spec", target="unknown", value=8)],
+        [
+            dict(op="set_bounds", target="y", lb=1, ub=7),
+            dict(op="set_mode", mode="optimize"),
+        ],
+        [
+            dict(op="scale_spec", target="x", factor=10),
+            dict(op="set_spec", target="y", value=4, units="K"),
+        ],
+        [
+            dict(op="add_unit", name="H", type_id="idaes.core:UnitModelBlock"),
+            dict(op="add_arc", name="bad", source="H.outlet", destination="y"),
+        ],
+    ]:
+        failed = call(session, "apply_patch", expected_rev=0, ops=ops)
+        assert not failed.ok, failed
+        assert (
+            model.component("dual") is None
+            and model.fs.component("scaling_factor") is None
+        )
+        unchanged()
+
+    preview = call(session, "apply_patch", expected_rev=0, ops=[unfix], dry_run=True)
+    assert preview.ok and (
+        preview.result["dof_before"],
+        preview.result["dof_after"],
+    ) == (0, 1)
+    assert preview.result["warnings"]
+    unchanged()
+
+    def fail_write(*args):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("idaes.studio.kernel.session.save_flowsheet_atomic", fail_write)
+        failed = call(session, "apply_patch", expected_rev=0, ops=[unfix])
+        assert not failed.ok and "disk full" in failed.error.message
+        unchanged()
+    commit = call(session, "apply_patch", expected_rev=0, ops=[unfix])
+    assert commit.ok and session.model is model and not model.fs.x.fixed
+    assert session.rev == session.state_seq == 1
+    assert (
+        call(session, "apply_patch", expected_rev=0, ops=[unfix]).error.code
+        == "REV_CONFLICT"
+    )
+    layout = call(
+        session,
+        "apply_patch",
+        expected_rev=0,
+        ops=[dict(op="update_canvas_layout", layout={"x": 2})],
+    )
+    assert layout.ok and session.rev == 1 and session.state_seq == 1
+    assert session.document.canvas == {"x": 2}
+    assert session.model is model
+
+
+@pytest.mark.component
+def test_exec_and_snapshots(project):
+    denied = call(KernelSession(project), "exec_kernel_python", code="m.fs.x.fix(9)")
+    assert not denied.ok and denied.error.code == "EXEC_DISABLED"
+    session = KernelSession(project, allow_exec=True)
+    model = session.model
+    reply = call(
+        session,
+        "exec_kernel_python",
+        commit_mode="rollback",
+        code="m.fs.x.fix(8)\nm.fs.del_component('balance')\nresult = m.fs.x.value",
+    )
+    assert reply.ok and reply.result["result"] == 8
+    assert reply.result["spec_drift"] == [
+        dict(target="fs.x", field="value", expected=4, actual=8)
+    ]
+    assert model.fs.x.value == 4 and model.fs.balance.active and model is session.model
+    assert session.state_seq == 0
+    assert call(session, "snapshot_manage", action="save", name="start").ok
+    assert call(
+        session, "exec_kernel_python", commit_mode="keep", code="fs.y.set_value(99)"
+    ).ok
+    assert session.model.fs.y.value == 99 and session.state_seq == 1
+    failure = call(
+        session,
+        "exec_kernel_python",
+        commit_mode="keep",
+        code="fs.y.fix(77)\nraise ValueError('bad')",
+    )
+    assert (
+        not failure.ok
+        and session.model.fs.y.value == 99
+        and not session.model.fs.y.fixed
+    )
+    assert call(session, "snapshot_manage", action="restore", name="start").ok
+    assert session.model.fs.y.value == 2 and session.state_seq == 2
+    assert call(session, "run_diagnostics", checks=["dm"]).result["report"]["dof"] == 0
+    assert (
+        call(session, "export_python").ok and (project / "export_flowsheet.py").exists()
+    )
+    assert call(session, "catalog_search", query="Heater").result["total"] > 0
+
+
+@pytest.mark.integration
+def test_ipc_noise(project):
+    noise = "noise\x00\xff" * 1000
+    code = f"import sys,os\nprint({noise!r})\nprint({noise!r},file=sys.stderr)\nos.write(1,b'raw-out')\nos.write(2,b'raw-err')\n"
+    (project / "hooks.py").write_text(code + HOOKS)
+    with KernelClient(project, allow_exec=True, generation=7) as client:
+        assert client.hello.generation == 7 and client.process.pid == client.hello.pid
+        response = client.request("exec_kernel_python", {"code": code}, timeout=10)
+        assert (
+            response.ok
+            and response.result["stdout"] == response.result["stderr"] == noise + "\n"
+        )
+        assert client.request("get_projection").result["dof"] == 0
+        assert client.request("status").result["pid"] == client.hello.pid
+        assert client.request(
+            "exec_kernel_python",
+            {"code": "while True: pass", "timeout_s": 0.1},
+            timeout=5,
+        ).error
+        assert client.request("hello").ok
+    assert client.process.returncode == 0
+    log = (project / ".idaes-studio/kernel.log").read_bytes()
+    assert log.count(noise.encode()) == 4
+    assert log.count(b"raw-out") == log.count(b"raw-err") == 2
+
+
+@pytest.mark.integration
+def test_worker_cancel_live_solve(project):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    (project / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "def post_build(m):\n"
+        "    m.fs.x = pyo.Var(range(1500), initialize=-1.2)\n"
+        "def objective(m):\n"
+        "    x = m.fs.x\n"
+        "    return sum(100*(x[i+1]-x[i]**2)**2+(1-x[i])**2 for i in range(1499))\n"
+    )
+    save_flowsheet_atomic(project, FlowsheetDocument(mode="optimize"))
+    with KernelClient(project) as client:
+        before = client.request("get_projection").result
+        future = client.submit(
+            "solve", {"job_id": "live", "pipeline": "direct"}, request_id="solving"
+        )
+        kinds = set()
+        while "solve_iteration" not in kinds:
+            event = client.events.get(timeout=30)
+            assert event.request_id == "solving"
+            assert event.event != "job_finished", event
+            kinds.add(event.event)
+        assert {"progress", "solve_stage_changed"} <= kinds
+        assert client.request("status").result["stale_while_running"]
+        assert client.request("apply_patch", {}).error.code == "JOB_RUNNING"
+        cancelled = client.request("cancel_job", {"job_id": "live"}, timeout=3)
+        assert (
+            cancelled.result["cancelled"] and not cancelled.result["iterate_recovered"]
+        )
+        result = future.result(timeout=5)
+        assert (
+            result.result["status"] == "cancelled"
+            and not result.result["run"]["iterate_recovered"]
+        )
+        assert client.request("get_projection").result == before
+        assert (
+            client.request("inspect_model", {"target": "variables", "limit": 1}).result[
+                "projection"
+            ]["variables"][0]["value"]
+            == -1.2
+        )
+
+
+@pytest.mark.integration
+def test_initialize_and_solve(project):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    (project / "hooks.py").write_text(
+        HOOKS + "\ndef custom_init(m):\n    m.fs.y.set_value(3)\n"
+    )
+    session = KernelSession(project)
+    result = call(session, "initialize", strategy="hook")
+    assert result.result["status"] == "converged", result
+    assert session.model.fs.y.value == 3 and session.state_seq == 1
+    result = call(session, "solve", pipeline="direct")
+    assert result.result["status"] == "converged", result
+    assert session.model.fs.y.value == pytest.approx(4) and session.state_seq == 2
+
+
+@pytest.mark.component
+def test_in_place_optimization_and_failed_edit(project):
+    session = KernelSession(project)
+    m = session.model
+    result = call(
+        session,
+        "apply_patch",
+        expected_rev=0,
+        ops=[
+            dict(op="add_decision", target="x"),
+            dict(op="set_objective", target="x", sense="maximize"),
+            dict(op="add_inequality", name="cap", target="y", sense="<=", value=8),
+            dict(op="set_mode", mode="optimize"),
+        ],
+    )
+    assert result.ok and result.result["dof_after"] == 1
+    assert m is session.model and not m.fs.x.fixed and m.fs.cap.active
+    m.fs.x.set_value(6)
+    assert call(
+        session,
+        "apply_patch",
+        expected_rev=1,
+        ops=[dict(op="set_bounds", target="y", lb=0, ub=9)],
+    ).ok
+    assert m.fs.x.value == 6
+    objective, cap, dual = m.objective, m.fs.cap, m.dual
+    dual[cap] = 1.25
+    bad = call(
+        session,
+        "apply_patch",
+        expected_rev=2,
+        ops=[
+            dict(op="remove_inequality", name="cap"),
+            dict(op="set_objective", target="unknown"),
+        ],
+    )
+    assert not bad.ok and session.rev == 2
+    assert m.objective is objective and m.fs.cap is cap and m.dual is dual
+    assert dual[cap] == 1.25 and not m.fs.x.fixed and m.fs.x.value == 6
+    assert call(
+        session,
+        "apply_patch",
+        expected_rev=2,
+        ops=[dict(op="set_mode", mode="simulate")],
+    ).ok
+    assert m.fs.x.fixed and m.fs.x.value == 4 and m.fs.component("cap") is None
+
+
+@pytest.mark.component
+def test_reload_transfer_and_detached_cache(project):
+    session = KernelSession(project)
+    snapshot = session.projection
+    snapshot.variables.clear()
+    assert len(session.projection.variables) == 2
+    session.model.fs.y.set_value(77)
+    values = call(session, "export_values").result
+    candidate = KernelSession(project, generation=1, rev=2, state_seq=3)
+    report = call(candidate, "import_values", variables=values)
+    assert report.result == {"loaded": 1, "missing": [], "skipped": ["fs.x"]}
+    assert candidate.model.fs.y.value == 77 and candidate.state_seq == 4
+
+
+@pytest.mark.component
+def test_rollback_keeps_symbolic_bounds(project):
+    (project / "hooks.py").write_text(
+        HOOKS + "    m.fs.bound = pyo.Param(mutable=True, initialize=7)\n"
+        "    m.fs.y.setub(m.fs.bound)\n"
+    )
+    session = KernelSession(project)
+    result = call(
+        session,
+        "apply_patch",
+        expected_rev=0,
+        ops=[
+            dict(op="set_bounds", target="y", lb=0, ub=5),
+            dict(op="set_spec", target="missing", value=1),
+        ],
+    )
+    assert not result.ok
+    session.model.fs.bound.set_value(8)
+    assert session.model.fs.y.ub == 8
+
+
+@pytest.mark.integration
+def test_cancel_background_initialization(project):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    from queue import Queue
+
+    (project / "hooks.py").write_text(
+        HOOKS + "\ndef custom_init(m):\n"
+        "    import time\n"
+        "    m.fs.y.fix(77)\n"
+        "    m.fs.scratch = pyo.Suffix()\n"
+        "    time.sleep(0.25)\n"
+    )
+    events = Queue()
+    session = KernelSession(project, on_event=events.put)
+    before = session.model
+    result = call(session, "initialize", wait=False, strategy="hook", job_id="init")
+    assert result.result == dict(job_id="init", status="running")
+    assert events.get(timeout=5).event == "progress"
+    assert call(session, "cancel_job", job_id="init").result["cancelled"]
+    session.close()
+    assert session.model is before and not before.fs.y.fixed and before.fs.y.value == 2
+    assert before.fs.component("scratch") is None and session.state_seq == 0
+    assert session.snapshots.load_run("init").status == "cancelled"
