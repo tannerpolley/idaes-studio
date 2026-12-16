@@ -1,0 +1,151 @@
+{
+  "membrane": {
+    "dof": 0,
+    "permeate_h2_mol_s": 0.2395428745870622,
+    "permeate_h2_fraction": 0.9353982684414905,
+    "heat_duty_W": -3.3215024899579237,
+    "max_component_error_mol_s": 2.1510571102112408e-16,
+    "energy_error_W": 1.121058801345498e-11,
+    "max_scaled_residual": 2.220446049250313e-15
+  },
+  "act1": {
+    "dof": 0,
+    "benzene_mol_s": 0.5215694935388397,
+    "benzene_purity": 0.8049299575359472,
+    "h2_loss_mol_s": 0.5771164704938558,
+    "annual_profit": 566176.2099792141,
+    "max_scaled_residual": 3.1695792768979794e-13,
+    "mass_kg_s": -2.7755575615628914e-17,
+    "mass_relative": 2.920787077920779e-16,
+    "energy_W": -7.98754463842144e-05,
+    "energy_relative": 2.6585636235774037e-10,
+    "bypass_h2_loss_mol_s": 0.8000485437064455,
+    "bypass_max_scaled_residual": 2.114057088100198e-12,
+    "h2_loss_reduction": 0.27864818324622576
+  },
+  "act2": {
+    "open_dof": 1,
+    "underconstrained_blocks": 1,
+    "mixer_underconstrained": true,
+    "rate_flip": {
+      "dof": 0,
+      "target_mol_s": 0.6258833922466077,
+      "toluene_mol_s": 1.2002111448544555,
+      "benzene_mol_s": 0.6258833922466077,
+      "benzene_purity": 0.8049299574819666,
+      "h2_loss_mol_s": 0.7268966068315037,
+      "annual_profit": 680178.0344680877,
+      "max_scaled_residual": 6.929526277739507e-11
+    },
+    "purge_flip": {
+      "dof": 0,
+      "split": 0.380650330830292,
+      "recycle_ch4": 0.45,
+      "toluene_mol_s": 1.2187887725457258,
+      "benzene_mol_s": 0.6258833922466077,
+      "benzene_purity": 0.8049299551252904,
+      "h2_loss_mol_s": 0.807552776170638,
+      "annual_profit": 643280.2239600562,
+      "max_scaled_residual": 1.0424183523917963e-12
+    }
+  },
+  "act3": {
+    "dof": 6,
+    "benzene_mol_s": 0.7218559475246293,
+    "benzene_purity": 0.8049300269601088,
+    "h2_loss_mol_s": 0.2500000000075648,
+    "annual_profit": 1406292.6805092061,
+    "max_scaled_residual": 1.9406901885942295e-10,
+    "decisions": {
+      "H101.control_volume.properties_out[0].temperature": 835.0,
+      "F101.control_volume.properties_out[0].temperature": 332.2056125711564,
+      "F101.deltaP[0]": -50000.00005226105,
+      "MEM101.area": 9.160832196751164,
+      "MEM101.permeate_state[0].pressure": 50000.0000505163,
+      "S101.split_fraction[0,purge]": 0.17999999999999997
+    },
+    "kkt": {
+      "cap_mol_s": 0.25,
+      "step_mol_s": 0.0001,
+      "profit_minus": 1406282.8356693885,
+      "profit_plus": 1406302.5054789346,
+      "dual": 98348.99837187113,
+      "centered_difference": 98349.047730444,
+      "relative_error": 5.018713857238191e-07
+    },
+    "pareto": [
+      {
+        "cap_mol_s": 0.32,
+        "benzene_mol_s": 0.7211649185784764,
+        "benzene_purity": 0.8049300264520436,
+        "h2_loss_mol_s": 0.31999999875205565,
+        "annual_profit": 1409514.9678136855,
+        "max_scaled_residual": 1.9250577309811636e-10
+      },
+      {
+        "cap_mol_s": 0.295,
+        "benzene_mol_s": 0.7213682234384268,
+        "benzene_purity": 0.8049300266138308,
+        "h2_loss_mol_s": 0.29499999980668395,
+        "annual_profit": 1409057.463370464,
+        "max_scaled_residual": 1.9296755311066656e-10
+      },
+      {
+        "cap_mol_s": 0.27,
+        "benzene_mol_s": 0.7216158087638732,
+        "benzene_purity": 0.8049300267970444,
+        "h2_loss_mol_s": 0.26999999995699875,
+        "annual_profit": 1407896.2986200792,
+        "max_scaled_residual": 1.9352839069506996e-10
+      },
+      {
+        "cap_mol_s": 0.245,
+        "benzene_mol_s": 0.7219231759464219,
+        "benzene_purity": 0.8049300270031924,
+        "h2_loss_mol_s": 0.2450000000163232,
+        "annual_profit": 1405775.504019833,
+        "max_scaled_residual": 1.9421933296554899e-10
+      },
+      {
+        "cap_mol_s": 0.22,
+        "benzene_mol_s": 0.7223136041522152,
+        "benzene_purity": 0.8049300272315633,
+        "h2_loss_mol_s": 0.22000000004752077,
+        "annual_profit": 1402302.949571523,
+        "max_scaled_residual": 1.9509414954488024e-10
+      },
+      {
+        "cap_mol_s": 0.195,
+        "benzene_mol_s": 0.722823398557512,
+        "benzene_purity": 0.8049300274760358,
+        "h2_loss_mol_s": 0.19500000006630833,
+        "annual_profit": 1396850.1934021746,
+        "max_scaled_residual": 1.9623189800890843e-10
+      },
+      {
+        "cap_mol_s": 0.17,
+        "benzene_mol_s": 0.7235117006864644,
+        "benzene_purity": 0.804930027718123,
+        "h2_loss_mol_s": 0.17000000007846555,
+        "annual_profit": 1388353.5168437634,
+        "max_scaled_residual": 1.9776742126265886e-10
+      },
+      {
+        "cap_mol_s": 0.145,
+        "benzene_mol_s": 0.724479791814506,
+        "benzene_purity": 0.8049300279125674,
+        "h2_loss_mol_s": 0.14500000008661007,
+        "annual_profit": 1374887.1741431358,
+        "max_scaled_residual": 1.9994035276615904e-10
+      }
+    ],
+    "negative": {
+      "termination": "locallyInfeasible",
+      "cap_mol_s": 0.04,
+      "proven_minimum_mol_s": 0.06163478260869564,
+      "minimum_violation_mol_s": 0.02163478260869564,
+      "last_iterate_loss_mol_s": 0.11334872883442766,
+      "max_scaled_violation": 0.07334872883442767
+    }
+  }
+}
