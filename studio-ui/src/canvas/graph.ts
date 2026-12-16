@@ -1,0 +1,123 @@
+import type {
+  ModelProjection,
+  StreamInfo,
+  UnitDiagnosticOverlay,
+} from "../api/contracts";
+export type Side = "left" | "right" | "top" | "bottom";
+export type Port = { name: string; side: Side; role: "inlet" | "outlet" };
+export type Unit = {
+  name: string;
+  type_id: string;
+  icon?: string;
+  ports: Port[];
+  origin?: string;
+  source?: string;
+  kpis?: Record<string, string | number | null>;
+  overlay?: UnitDiagnosticOverlay;
+  client?: string;
+  converged?: boolean;
+};
+export type Arc = {
+  name: string;
+  source: string;
+  destination: string;
+  recycle?: boolean;
+  stream?: StreamInfo;
+};
+export type Graph = { units: Unit[]; arcs: Arc[] };
+export const width = 180,
+  height = 120;
+export function offset(ports: Port[], port: Port) {
+  const group = ports.filter((p) => p.side === port.side);
+  return (group.indexOf(port) + 1) / (group.length + 1);
+}
+export function endpoint(path: string) {
+  const parts = path.split(".");
+  if (parts[0] === "fs" && parts.length > 2) parts.shift();
+  return [parts.shift()!, parts.join(".")];
+}
+// S0 deliberately leaves topology open. Accept keyed workspace maps and projection lists.
+function entries<T extends { name: string }>(value: unknown): T[] {
+  if (Array.isArray(value))
+    return value.map((v) => (typeof v === "string" ? { name: v } : { ...v }));
+  return Object.entries(value ?? {}).map(
+    ([name, v]) => ({ name, ...(typeof v === "object" ? v : {}) }) as T,
+  );
+}
+export function graphOf(model: ModelProjection | null): Graph {
+  const topology = model?.topology;
+  const units = entries<Unit>(topology?.units).map((u) => ({
+    ...u,
+    type_id: u.type_id ?? "Custom",
+    ports: entries<Port>(u.ports).map((p) => {
+      const role =
+        p.role ?? (/inlet|feed|in\d*$/i.test(p.name) ? "inlet" : "outlet");
+      return {
+        ...p,
+        role,
+        side:
+          p.side ??
+          (role === "inlet"
+            ? "left"
+            : /vap(or)?_?outlet/i.test(p.name)
+              ? "top"
+              : /liq(uid)?_?outlet/i.test(p.name)
+                ? "bottom"
+                : "right"),
+      };
+    }),
+  }));
+  const streams = model?.streams ?? [];
+  const arcs = entries<Arc>(
+    topology?.arcs ?? streams.filter((s) => s.source !== s.destination),
+  );
+  for (const arc of arcs) {
+    arc.stream = streams.find(
+      (s) => s.name === arc.name || s.name === "fs." + arc.name,
+    );
+    for (const role of ["inlet", "outlet"] as const) {
+      const [id, name] = endpoint(
+        role === "inlet" ? arc.destination : arc.source,
+      );
+      const u = units.find((u) => u.name === id);
+      if (u && name) {
+        const port = u.ports.find((p) => p.name === name);
+        if (!port)
+          u.ports.push({
+            name,
+            role,
+            side: role === "inlet" ? "left" : "right",
+          });
+        else if (port.role !== role) {
+          port.role = role;
+          port.side = role === "inlet" ? "left" : "right";
+        }
+      }
+    }
+  }
+  for (const unit of units) {
+    if (unit.kpis) continue;
+    const stream =
+      arcs.find((a) => a.stream && endpoint(a.source)[0] === unit.name)
+        ?.stream ??
+      arcs.find((a) => a.stream && endpoint(a.destination)[0] === unit.name)
+        ?.stream;
+    if (!stream) continue;
+    const kpis: NonNullable<Unit["kpis"]> = {};
+    for (const [key, label] of [
+      ["temperature", "T"],
+      ["pressure", "P"],
+      ["flow_mol", "F"],
+    ]) {
+      const value = stream.values?.[key];
+      if (value == null) continue;
+      const bar = key === "pressure" && stream.units?.[key] === "Pa";
+      kpis[label] =
+        Number((bar ? value / 1e5 : value).toPrecision(4)) +
+        " " +
+        (bar ? "bar" : (stream.units?.[key] ?? ""));
+    }
+    unit.kpis = kpis;
+  }
+  return { units, arcs };
+}

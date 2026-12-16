@@ -1,0 +1,46 @@
+import { Blocks, Files, History, X } from "lucide-react";
+import { leftTabs, setStudio, useStudioStore } from "../state/studioStore";
+import { Slot, type Panels } from "./slots";
+const icons = [Blocks, Files, History];
+export function LeftRail({ panels }: { panels: Panels }) {
+  const { leftRailTab, leftRailOpen } = useStudioStore();
+  return (
+    <aside className="rail">
+      <nav>
+        {leftTabs.map((tab, i) => {
+          const Icon = icons[i];
+          return (
+            <button
+              key={tab}
+              title={tab}
+              aria-label={tab}
+              aria-pressed={leftRailOpen && tab === leftRailTab}
+              onClick={() =>
+                setStudio({
+                  leftRailTab: tab,
+                  leftRailOpen: tab !== leftRailTab || !leftRailOpen,
+                })
+              }
+            >
+              <Icon />
+            </button>
+          );
+        })}
+      </nav>
+      {leftRailOpen && (
+        <section>
+          <header>
+            {leftRailTab}
+            <button
+              aria-label="Close drawer"
+              onClick={() => setStudio({ leftRailOpen: false })}
+            >
+              <X />
+            </button>
+          </header>
+          <Slot panels={panels} name={leftRailTab} />
+        </section>
+      )}
+    </aside>
+  );
+}
