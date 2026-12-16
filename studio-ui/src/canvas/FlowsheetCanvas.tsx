@@ -1,3 +1,4 @@
+import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Background,
@@ -113,14 +114,18 @@ function Canvas() {
   useEffect(() => {
     if (!canvas.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      void fitView({ padding: 60, maxZoom: 1.1 });
+      void fitView({ padding: { left: 48, right: 172, y: 60 }, maxZoom: 1.1 });
     });
     observer.observe(canvas.current);
     return () => observer.disconnect();
   }, [fitView]);
   // Keep manual positions through numerical updates and solve iterations.
   const structure = JSON.stringify({
-    units: graph.units.map(({ name, ports }) => ({ name, ports })),
+    units: graph.units.map(({ name, ports, type_id }) => ({
+      name,
+      ports,
+      type_id,
+    })),
     arcs: graph.arcs.map(({ name, source, destination }) => ({
       name,
       source,
@@ -175,6 +180,7 @@ function Canvas() {
         setNodes(
           shape.units.map((u) => ({
             id: u.name,
+            ariaLabel: formatUnitName(u.name, u.type_id),
             type: "unit",
             data: u,
             position: placed[u.name],
@@ -194,7 +200,10 @@ function Canvas() {
         dropped.current = {};
         requestAnimationFrame(() => {
           if (!controller.signal.aborted)
-            void fitView({ padding: 60, maxZoom: 1.1 });
+            void fitView({
+              padding: { left: 48, right: 172, y: 60 },
+              maxZoom: 1.1,
+            });
         });
       })
       .catch((error) => {
@@ -244,6 +253,7 @@ function Canvas() {
         : positionsRef.current[target]?.x < positionsRef.current[source]?.x);
     return {
       id: a.name,
+      ariaLabel: formatStreamName(a.name),
       type: "stream",
       source,
       target,
@@ -435,7 +445,7 @@ function Canvas() {
         {preview && (
           <Panel position="top-center">
             <button className="preview" onClick={() => previewSnapshot(null)}>
-              Viewing immutable Pareto snapshot — Exit Preview
+              Viewing a read-only trade-off snapshot — Exit Preview
             </button>
           </Panel>
         )}

@@ -36,7 +36,9 @@ export function Dual({
     </span>
   );
 }
-function expression(e: EquationInfo) {
+function expression(e: EquationInfo, paths: boolean) {
+  if (!paths && /(?:fs|idaes)\./.test(e.latex ?? ""))
+    return <p>Show technical paths to view this expression.</p>;
   if (e.latex_truncated)
     return (
       <p>Expression truncated · {e.latex?.replace(/^\\text\{(.*)\}$/, "$1")}</p>
@@ -55,7 +57,11 @@ function expression(e: EquationInfo) {
       />
     );
   } catch {
-    return <code>{e.latex}</code>;
+    return paths ? (
+      <code>{e.latex}</code>
+    ) : (
+      <p>Symbolic rendering unavailable</p>
+    );
   }
 }
 const limit = 15;
@@ -177,7 +183,7 @@ function Page() {
                   <strong>{paths ? e.name : qualified(e.name)}</strong>{" "}
                   {!e.active && "Inactive"}
                   {paths && <SourceLink {...e} />}
-                  {paths && expression(e)}
+                  {expression(e, paths)}
                   {paths && (!e.latex || e.latex_truncated) && body != null && (
                     <code>Body {String(body)}</code>
                   )}

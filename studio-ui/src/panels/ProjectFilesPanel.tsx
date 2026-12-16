@@ -1,3 +1,4 @@
+import { label } from "../utils/engineeringFormat";
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { api, sessionToken } from "../api/http";
@@ -9,6 +10,16 @@ import {
 } from "../state/studioStore";
 import { graphOf } from "../canvas/graph";
 
+function fileLabel(path: string) {
+  const file = path.split("/").at(-1)!;
+  return file === "flowsheet.yaml"
+    ? "Flowsheet Configuration"
+    : file === "hooks.py"
+      ? "Process Hooks"
+      : file === "membrane.py"
+        ? "Custom Membrane Model"
+        : label(file.replace(/\.\w+$/, ""));
+}
 const useLocation = create(() => ({ path: "flowsheet.yaml", line: 0 }));
 export function SourceLink({
   source,
@@ -18,7 +29,7 @@ export function SourceLink({
   origin?: string;
 }) {
   if (origin !== "code") return null;
-  if (!source) return <small>code</small>;
+  if (!source) return <small>Custom Model</small>;
   return (
     <button
       className="jump"
@@ -32,7 +43,7 @@ export function SourceLink({
         setStudio({ leftRailOpen: true, leftRailTab: "Project Files" });
       }}
     >
-      code · {source}
+      View Custom Model
     </button>
   );
 }
@@ -78,7 +89,7 @@ export default function ProjectFilesPanel() {
       <SourceLink {...graphOf(model).units.find((u) => u.name === selected)} />
       {["", "custom/"].map((prefix) => (
         <div key={prefix}>
-          {prefix && <h3>{prefix}</h3>}
+          {prefix && <h3>Custom Models</h3>}
           {files
             .filter((f) => (prefix ? f.startsWith(prefix) : !f.includes("/")))
             .map((f) => (
@@ -87,12 +98,16 @@ export default function ProjectFilesPanel() {
                 aria-pressed={file === f}
                 onClick={() => useLocation.setState({ path: f, line: 0 })}
               >
-                {f.slice(prefix.length)}
+                <span>
+                  {fileLabel(f)}
+                  <br />
+                  <small>{f.slice(prefix.length)}</small>
+                </span>
               </button>
             ))}
         </div>
       ))}
-      <h3>{file ?? path} · Read only</h3>
+      <h3>{fileLabel(file ?? path)} · Read only</h3>
       <div className="code-view">
         {code.split("\n").map((s, i) => (
           <div

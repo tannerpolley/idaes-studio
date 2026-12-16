@@ -1,3 +1,4 @@
+import { label } from "../utils/engineeringFormat";
 import { useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { bottomTabs, setStudio, useStudioStore } from "../state/studioStore";
@@ -45,7 +46,11 @@ export function BottomDrawer({ panels }: { panels: Panels }) {
           </button>
         ))}
         <small>
-          {activeJob?.stage ?? (connected ? "Connected" : "Disconnected")}
+          {activeJob?.stage
+            ? label(activeJob.stage)
+            : connected
+              ? "Connected"
+              : "Disconnected"}
         </small>
         <button
           aria-label="Toggle bottom drawer"

@@ -1,4 +1,9 @@
-import { label, measurement, qualified } from "../utils/engineeringFormat";
+import {
+  label,
+  measurement,
+  formatStreamName,
+  formatUnitName,
+} from "../utils/engineeringFormat";
 import { useState } from "react";
 import { useStudioStore, visibleProjection } from "../state/studioStore";
 import { endpoint } from "../canvas/graph";
@@ -37,11 +42,13 @@ export default function StreamsPanel() {
                 {rows.map((r) => (
                   <th
                     title={
-                      qualified(r.source) + " → " + qualified(r.destination)
+                      formatUnitName(endpoint(r.source)[0]) +
+                      " → " +
+                      formatUnitName(endpoint(r.destination)[0])
                     }
                     key={r.name}
                   >
-                    {r.name.replace(/^fs\./, "")}
+                    {formatStreamName(r.name)}
                   </th>
                 ))}
               </tr>

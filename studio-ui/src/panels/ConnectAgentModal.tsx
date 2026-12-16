@@ -44,25 +44,23 @@ export default function ConnectAgentModal() {
         <strong>Connect AI</strong>
         <button onClick={() => setStudio({ connectOpen: false })}>Close</button>
       </div>
-      <p>{client ? "Active · " + client : "No active MCP client"}</p>
+      <p>{client ? "AI Assistant connected" : "No AI assistant connected"}</p>
       <code>{url}</code> <button onClick={() => copy(url)}>Copy URL</button>
       {[
-        ["claude", "Claude Code", ".mcp.json"],
-        ["cursor", "Cursor", ".cursor/mcp.json"],
-      ].map(([id, label, path]) => (
+        ["claude", "Claude Code"],
+        ["cursor", "Cursor"],
+      ].map(([id, label]) => (
         <div className="line entry" key={id}>
-          <strong>
-            {label} · {path}
-          </strong>
+          <strong>{label}</strong>
           <button
             onClick={() =>
               api
                 .connect({ client: id })
-                .then(() => notice("Wrote " + path))
+                .then(() => notice(label + " configured"))
                 .catch((e) => notice(String(e)))
             }
           >
-            Write {path}
+            Configure {label}
           </button>
           <button onClick={() => copy(config)}>Copy</button>
         </div>
@@ -73,7 +71,7 @@ export default function ConnectAgentModal() {
       ].map(([label, text]) => (
         <details key={label}>
           <summary>{label}</summary>
-          <pre>{text}</pre>
+          <p>Copy the connection settings into {label}.</p>
           <button onClick={() => copy(text)}>Copy {label}</button>
         </details>
       ))}

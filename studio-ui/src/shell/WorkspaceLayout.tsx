@@ -1,3 +1,4 @@
+import { message } from "../utils/engineeringFormat";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { setStudio, useStudioStore } from "../state/studioStore";
@@ -24,7 +25,7 @@ export function WorkspaceLayout({
       <BottomDrawer panels={panels} />
       {error && (
         <div className="error" role="alert">
-          {error}
+          {message(error)}
           <button
             aria-label="Dismiss"
             onClick={() => setStudio({ error: null })}

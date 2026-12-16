@@ -1,10 +1,14 @@
-import { expect, it } from "vitest";
 import {
   convert,
   label,
   measurement,
   isInternal,
+  formatStreamName,
+  formatUnitName,
+  qualified,
+  message,
 } from "../utils/engineeringFormat";
+import { expect, it } from "vitest";
 it.each([
   ["Pa", "bar", 800000, 8],
   ["Pa", "kPa", 800000, 800],
@@ -41,4 +45,53 @@ it("identifies package and internal properties", () => {
   ])
     expect(isInternal(path)).toBe(true);
   expect(isInternal("fs.H.temperature")).toBe(false);
+});
+it.each([
+  ["T_FEED", "Toluene Feed"],
+  ["H_FEED", "Hydrogen Feed"],
+  ["TOL_BOT", "Toluene Bottoms"],
+  ["BENZ", "Benzene Product"],
+  ["FUEL", "Fuel Gas Purge"],
+  ["M101", "Feed Mixer"],
+  ["MEM101", "H₂ Membrane"],
+  ["HX_MAIN", "Main Heat Exchanger"],
+  ["COL_01", "Column 1"],
+  ["FEED_1", "Feed 1"],
+  ["unit_1", "Unit 1"],
+  ["Mixer1", "Mixer 1"],
+])("formats unit %s", (key, name) => expect(formatUnitName(key)).toBe(name));
+it.each([
+  ["a01", "Stream 1"],
+  ["fs.a13", "Stream 13"],
+  ["S1", "Stream 1"],
+  ["s_feed", "Feed Stream"],
+])("formats stream %s", (id, name) => expect(formatStreamName(id)).toBe(name));
+it.each([
+  ["loss_max", "Maximum Hydrogen Loss"],
+  ["purity_min", "Minimum Benzene Purity"],
+  ["rate_min", "Minimum Benzene Rate"],
+  ["profit_vs_h2_loss", "Profit vs. Hydrogen Loss"],
+  ["epsilon_constraint", "Trade-off Curve (Pareto)"],
+  ["ECON.profit_millions", "Annual Profit"],
+  [
+    "fs.M101.H_FEED_state[0].temperature",
+    "Feed Mixer · Hydrogen Feed Temperature",
+  ],
+  [
+    "fs.MEM101.transport[0,hydrogen]",
+    "H₂ Membrane · Hydrogen Membrane Transport",
+  ],
+  ["S101.split_fraction[0,purge]", "Purge Splitter · Purge Split Fraction"],
+])("formats %s", (key, name) => expect(qualified(key)).toBe(name));
+it("removes technical identifiers from event descriptions", () =>
+  expect(message("MCP:client apply_flowsheet_patch T_FEED a01 set_spec")).toBe(
+    "AI Assistant Flowsheet updated Toluene Feed Stream 1 Specification updated",
+  ));
+
+it("formats standalone unit and stream references in diagnostics", () => {
+  expect(qualified("fs.a01")).toBe("Stream 1");
+  expect(qualified("T_FEED")).toBe("Toluene Feed");
+  expect(message("StoichiometricReactor custom.membrane:H2Membrane")).toBe(
+    "Stoichiometric Reactor Hydrogen Recovery Membrane",
+  );
 });

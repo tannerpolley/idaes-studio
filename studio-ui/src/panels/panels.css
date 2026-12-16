@@ -300,3 +300,27 @@
 .specifications input::-webkit-inner-spin-button {
   appearance: none;
 }
+.catalog-group {
+  border-bottom: 1px solid var(--border);
+}
+.sp .catalog-group summary {
+  display: list-item;
+  list-style-position: inside;
+  color: var(--text);
+  font-weight: 600;
+  padding: 11px 0;
+}
+.catalog-group summary::marker {
+  color: var(--muted);
+}
+.catalog-group summary span {
+  float: right;
+  color: var(--muted);
+  background: var(--raised);
+  border-radius: 10px;
+  padding: 1px 5px;
+  font-size: 11px;
+}
+.catalog-group .catalog-item {
+  min-height: 38px;
+}

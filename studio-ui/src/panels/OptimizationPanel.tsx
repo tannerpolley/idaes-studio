@@ -109,7 +109,7 @@ export default function OptimizationPanel() {
           <Binding equation={e} model={model} /> <Dual {...e} />
         </div>
       ))}
-      <h3>Pareto sweep</h3>
+      <h3>Trade-off Curve (Pareto)</h3>
       {study ? (
         <select
           aria-label="Study"
@@ -159,9 +159,7 @@ export default function OptimizationPanel() {
       </button>
       {run && (
         <>
-          <h3>
-            {run.status} · rev {run.rev}
-          </h3>
+          <h3>{label(run.status)}</h3>
           <ParetoChart points={run.pareto ?? []} />
         </>
       )}

@@ -1,11 +1,17 @@
-import { qualified, label } from "../utils/engineeringFormat";
+import {
+  formatUnitName,
+  message,
+  qualified,
+  label,
+} from "../utils/engineeringFormat";
+import { catalogName } from "../utils/catalogNames";
 import { useState } from "react";
 import { api } from "../api/http";
 import { setStudio, useStudioStore, showError } from "../state/studioStore";
 import { graphOf } from "../canvas/graph";
 const partitions = {
-  underconstrained: "Underconstrained",
-  overconstrained: "Overconstrained",
+  underconstrained: "Underspecified Equipment",
+  overconstrained: "Overspecified Equipment",
   square: "Square",
   well_constrained: "Well constrained",
 } as const;
@@ -61,7 +67,7 @@ export default function DiagnosticsPanel() {
       </div>
       {report && (
         <>
-          <h3>Model structure · DOF {report.dof}</h3>
+          <h3>Degrees of Freedom {report.dof}</h3>
           {(Object.keys(partitions) as (keyof typeof partitions)[]).map((k) => {
             const blocks = report.dm?.[k],
               kind =
@@ -107,31 +113,35 @@ export default function DiagnosticsPanel() {
                   )
                   .map((u) => (
                     <button key={u.name} onClick={() => focus(u.name)}>
-                      {u.name}
+                      {formatUnitName(u.name, u.type_id)}
                     </button>
                   ))}
               </div>
             );
           })}
+          <h3>Model Warnings</h3>
           {report.warnings?.map((w, i) => (
             <p key={i}>
-              <strong>{label(w.code)}</strong> · {w.message}{" "}
+              <strong>{label(w.code)}</strong> · {message(w.message)}{" "}
               {w.components?.map(qualified).join(", ")}
             </p>
           ))}
           <details>
-            <summary>Known benign · {report.known_benign?.length ?? 0}</summary>
+            <summary>
+              Expected Vapor-Only Notes · {report.known_benign?.length ?? 0}
+            </summary>
             {report.known_benign?.map((w, i) => (
               <p key={i}>
-                {label(w.code)} · {w.message} — {w.reason}{" "}
+                {label(w.code)} · {message(w.message)} — {message(w.reason)}{" "}
                 {w.components?.map(qualified).join(", ")}
               </p>
             ))}
           </details>
-          <h3>Unsupported / grey-box · {report.unsupported?.length ?? 0}</h3>
+          <h3>Custom External Models · {report.unsupported?.length ?? 0}</h3>
           {report.unsupported?.map((u) => (
             <p key={u.name}>
-              {u.name} ({u.type_id}) · {u.reason}
+              {formatUnitName(u.name, u.type_id)} ({catalogName(u.type_id)}) ·{" "}
+              {message(u.reason)}
             </p>
           ))}
           {report.jacobian && (
@@ -143,7 +153,7 @@ export default function DiagnosticsPanel() {
           )}
           {report.svd && (
             <>
-              <h3>SVD</h3>
+              <h3>Singular Values</h3>
               {report.svd.singular_values.join(", ")}
               {report.svd.near_singular?.map((b, i) => (
                 <p key={i}>
@@ -156,7 +166,9 @@ export default function DiagnosticsPanel() {
           )}
           {report.degeneracy_sets && (
             <>
-              <h3>Dependent equations · {report.degeneracy_sets.length} IDS</h3>
+              <h3>
+                Dependent equations · {report.degeneracy_sets.length} sets
+              </h3>
               {report.degeneracy_sets.map((d, i) => (
                 <p key={i}>
                   {d.equations

@@ -57,15 +57,29 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     );
     const units = page.locator("article.unit");
     await expect(units).toHaveCount(13);
-    for (const name of "T_FEED M101 H101 R101 F101 S101 C101 MEM101 C102 FUEL F102 BENZ TOL_BOT".split(
-      " ",
-    )) {
+    for (const name of [
+      "Toluene Feed",
+      "Feed Mixer",
+      "Reactor Preheater",
+      "HDA Reactor",
+      "High-Pressure Flash",
+      "Purge Splitter",
+      "Recycle Compressor",
+      "H₂ Membrane",
+      "Permeate Compressor",
+      "Fuel Gas Purge",
+      "Benzene Flash",
+      "Benzene Product",
+      "Toluene Bottoms",
+    ]) {
       await expect(units.getByText(name, { exact: true })).toBeVisible();
     }
     await expect(
       page.locator(".react-flow__edge path[marker-end]"),
     ).toHaveCount(13);
-    await expect(page.locator(".dof")).toHaveText("DOF: 0 (Ready)");
+    await expect(page.locator(".dof")).toHaveText(
+      "Degrees of Freedom: 0 (Ready)",
+    );
     await expect(page.locator(".unit-residual-ring")).toHaveCount(0);
     await expect(page.locator(".workspace")).toHaveAttribute(
       "data-theme",
@@ -77,35 +91,72 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     await expect(page.locator(".specifications")).toContainText(
       "Toluene Molar Flow",
     );
-    await page.screenshot({ path: "/tmp/studio-bw-main.png" });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const palette = page.getByRole("button", { name: "Palette", exact: true });
+    await palette.click();
+    await expect(page.locator(".catalog-group")).toHaveCount(9);
+    const search = page.getByRole("searchbox", { name: "Search catalog" });
+    await search.fill("stirred-tank");
+    await expect(
+      page.getByRole("button", { name: "Continuous Stirred-Tank Reactor" }),
+    ).toBeVisible();
+    await search.clear();
+    await expect(page.locator(".catalog-group")).toHaveCount(9);
+    await expect(
+      page.getByRole("button", { name: "Stream Mixer" }),
+    ).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(
+      /T_FEED|TOL_BOT|\ba01\b|idaes\.models|StoichiometricReactor/,
+    );
+    await expect
+      .poll(async () =>
+        units
+          .getByText("High-Pressure Flash")
+          .evaluate(
+            (el) =>
+              el.getBoundingClientRect().right <=
+              document.querySelector(".inspector")!.getBoundingClientRect()
+                .left,
+          ),
+      )
+      .toBe(true);
+    await page.screenshot({ path: "/tmp/studio-proper-palette.png" });
+    await palette.click();
     await units
-      .filter({ has: page.getByText("T_FEED", { exact: true }) })
+      .filter({ has: page.getByText("Toluene Feed", { exact: true }) })
       .click();
     await page
       .getByRole("button", { name: "Specifications", exact: true })
       .click();
+    await expect(page.locator(".inspector header")).toHaveText("Toluene Feed");
+    await page.screenshot({ path: "/tmp/studio-proper-specs.png" });
     await page
       .getByLabel("Toluene Molar Flow specification", { exact: true })
       .selectOption("Calculated");
-    await expect(page.getByText("DOF 0 → 1")).toBeVisible();
+    await expect(page.getByText("Degrees of Freedom 0 → 1")).toBeVisible();
     const commit = page.getByRole("button", { name: "Commit", exact: true });
     await expect(commit).toBeEnabled();
     const start = performance.now();
     await commit.click();
-    await expect(page.locator(".dof")).toHaveText("DOF: +1 (Underspecified)", {
-      timeout: 1000,
-    });
+    await expect(page.locator(".dof")).toHaveText(
+      "Degrees of Freedom: +1 (Underspecified)",
+      {
+        timeout: 1000,
+      },
+    );
     const latency = performance.now() - start;
     console.log("Spec flip latency (ms)", latency);
     expect(latency).toBeLessThan(1000);
     await expect(
       units
-        .filter({ has: page.getByText("M101", { exact: true }) })
+        .filter({ has: page.getByText("Feed Mixer", { exact: true }) })
         .locator(".badges .uc"),
     ).toBeVisible();
     await page.screenshot({ path: "/tmp/studio-bw-specflip.png" });
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".dof")).toHaveText("DOF: 0 (Ready)");
+    await expect(page.locator(".dof")).toHaveText(
+      "Degrees of Freedom: 0 (Ready)",
+    );
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.locator(".convergence .uplot canvas")).toBeVisible({
       timeout: 60_000,
@@ -121,9 +172,9 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
           : "python"),
       ["-c", agent, url + "/mcp", tokenFile],
     );
-    await expect(page.locator(".agent")).toHaveText("s9-editor");
+    await expect(page.locator(".agent")).toHaveText("AI Assistant");
     await expect(
-      page.locator(".entry strong").filter({ hasText: "s9-editor" }).first(),
+      page.locator(".entry strong").filter({ hasText: "AI Assistant" }).first(),
     ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {

@@ -1,3 +1,4 @@
+import { actorName, label, message } from "../utils/engineeringFormat";
 import { create } from "zustand";
 import type { WsEvent } from "../api/contracts";
 
@@ -16,21 +17,15 @@ export default function ActivityFeed() {
       {!events.length && <p>Waiting for workspace activity</p>}
       {events.map((e) => (
         <div key={e.seq} className="entry">
-          <time>{e.timestamp}</time>{" "}
-          <strong>{e.actor.replace(/^MCP:/, "")}</strong>{" "}
-          <span className="tag">
-            Revision {e.rev} · Update {e.state_seq}
-          </span>{" "}
+          <time>{new Date(e.timestamp).toLocaleTimeString()}</time>{" "}
+          <strong>{actorName(e.actor)}</strong>{" "}
           {e.type === "activity_logged"
-            ? e.message
-            : e.type.replaceAll("_", " ")}{" "}
-          {"status" in e && e.status}{" "}
-          {"diff_summary" in e && e.diff_summary && (
-            <details>
-              <summary>Technical details</summary>
-              <code>{JSON.stringify(e.diff_summary)}</code>
-            </details>
-          )}
+            ? e.message === "Applied flowsheet patch"
+              ? "updated the flowsheet"
+              : message(e.message)
+            : e.type === "solve_finished"
+              ? "Simulation " + message(e.status)
+              : label(e.type)}
         </div>
       ))}
     </div>

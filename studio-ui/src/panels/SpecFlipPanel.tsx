@@ -1,4 +1,5 @@
 import {
+  message,
   convert,
   unitName,
   units,
@@ -154,22 +155,23 @@ function Editor() {
         <div className="review" aria-live="polite">
           <strong>
             {preview
-              ? "DOF " +
+              ? "Degrees of Freedom " +
                 (preview.dof_before ?? model?.dof) +
                 " → " +
                 (preview.dof_after ?? "—")
               : ops === null
                 ? "Enter a value"
-                : error || (ops ? "Checking specifications…" : "No changes")}
+                : message(error) ||
+                  (ops ? "Checking specifications…" : "No changes")}
           </strong>
           {preview?.warnings?.map((w, i) => (
             <p className="uc" key={i}>
-              {w}
+              {message(w)}
             </p>
           ))}
           {preview?.errors?.map((e, i) => (
             <p className="oc" key={i}>
-              {e.message}
+              {message(e.message)}
             </p>
           ))}
           <div className="line">

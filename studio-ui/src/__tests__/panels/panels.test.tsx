@@ -48,7 +48,7 @@ it("previews a spec flip before committing the same batch", async () => {
     target: { value: "Calculated" },
   });
   expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(true);
-  await screen.findByText("DOF 0 → 1");
+  await screen.findByText("Degrees of Freedom 0 → 1");
   expect(screen.getByText("DM underconstrained")).toBeTruthy();
   const body = {
     expected_rev: 4,
@@ -72,7 +72,7 @@ it("discards a preview when the draft changes", async () => {
   fireEvent.change(screen.getByLabelText(/ specification$/), {
     target: { value: "Calculated" },
   });
-  await screen.findByText("DOF 0 → 1");
+  await screen.findByText("Degrees of Freedom 0 → 1");
   fireEvent.change(screen.getByLabelText("Max"), {
     target: { value: "350" },
   });
@@ -107,7 +107,8 @@ it("renders symbolic, truncated and plain equations with shadow prices", async (
   });
   const { container } = render(<Panel />);
   await screen.findByText(/Shadow Price 5.*mol/);
-  expect(container.querySelector(".katex")).toBeNull();
+  expect(container.querySelectorAll(".katex")).toHaveLength(1);
+  expect(screen.queryByText("\\unknowncommand")).toBeNull();
   fireEvent.click(screen.getByLabelText("Show technical paths"));
   expect(container.querySelectorAll(".katex")).toHaveLength(1);
   expect(screen.getByText(/Expression truncated/)).toBeTruthy();
@@ -128,12 +129,12 @@ it("shows both DM imbalances at zero DOF and preserves exclusions", () => {
   });
   render(<panels.Diagnostics />);
   for (const text of [
-    /DOF 0/,
-    /Underconstrained · 1/,
-    /Overconstrained · 1/,
-    /Known benign · 1/,
+    /Degrees of Freedom 0/,
+    /Underspecified Equipment · 1/,
+    /Overspecified Equipment · 1/,
+    /Expected Vapor-Only Notes · 1/,
     /Harmless/,
-    /box \(Grey\)/,
+    /Box \(Grey\)/,
   ])
     expect(screen.getByText(text)).toBeTruthy();
 });
@@ -180,7 +181,7 @@ it("loads only converged points into a detached preview", async () => {
   });
   render(<Panel />);
   fireEvent.click(screen.getByText("Run sweep"));
-  fireEvent.click(await screen.findByRole("img", { name: /infeasible/ }));
+  fireEvent.click(await screen.findByRole("img", { name: /Infeasible/ }));
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /ε 1/ }));
   await waitFor(() =>
@@ -197,8 +198,8 @@ it("writes the selected MCP config", async () => {
     .mockResolvedValue({ url: "http://127.0.0.1:8765/mcp" });
   render(<Panel />);
   await screen.findByText("http://127.0.0.1:8765/mcp");
-  fireEvent.click(screen.getByText("Write .cursor/mcp.json"));
-  await screen.findByText("Wrote .cursor/mcp.json");
+  fireEvent.click(screen.getByText("Configure Cursor"));
+  await screen.findByText("Cursor configured");
   expect(connect).toHaveBeenLastCalledWith({ client: "cursor" });
 });
 it("decodes SSE tool calls and assistant deltas", async () => {
@@ -223,7 +224,8 @@ it("decodes SSE tool calls and assistant deltas", async () => {
   });
   fireEvent.click(screen.getByText("Send"));
   await screen.findByText(/All square/);
-  expect(screen.getByText("run_diagnostics")).toBeTruthy();
+  expect(screen.getByText("Run Diagnostics")).toBeTruthy();
+  expect(screen.getByText("Degrees of Freedom · 0")).toBeTruthy();
   expect(fetch.mock.calls[0][0]).toBe("/api/chat");
 });
 
@@ -249,7 +251,7 @@ it("jumps from an inspected code component to a numbered read-only source line",
   vi.stubGlobal("fetch", fetch);
   render(<Panel />);
   fireEvent.click(screen.getByLabelText("Show technical paths"));
-  fireEvent.click(await screen.findByText(/custom\/reactor.py:2/));
+  fireEvent.click(await screen.findByText("View Custom Model"));
   expect(useStudioStore.getState().leftRailTab).toBe("Project Files");
   render(<Files />);
   const line = await screen.findByText("constraint");

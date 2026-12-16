@@ -1,4 +1,11 @@
-import { measurement, label, qualified } from "../utils/engineeringFormat";
+import {
+  formatStreamName,
+  formatUnitName,
+  measurement,
+  label,
+  qualified,
+} from "../utils/engineeringFormat";
+import { endpoint } from "./graph";
 import { useId, useRef } from "react";
 import {
   BaseEdge,
@@ -225,9 +232,19 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
           style={{
             transform: `translate(-50%,-50%) translate(${best.x + (best.horizontal ? 0 : 22 + (uc.length ? 11 : 0) + (oc.length ? 11 : 0))}px,${best.y - (best.horizontal ? 17 : 0)}px)`,
           }}
-          title={readout}
+          title={[
+            formatStreamName(props.id),
+            data?.source &&
+              data.destination &&
+              formatUnitName(endpoint(data.source)[0]) +
+                " → " +
+                formatUnitName(endpoint(data.destination)[0]),
+            readout,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         >
-          {data?.name}
+          {formatStreamName(props.id)}
           {!!uc.length && (
             <small className="uc" title={uc.map(qualified).join("\n")}>
               Under

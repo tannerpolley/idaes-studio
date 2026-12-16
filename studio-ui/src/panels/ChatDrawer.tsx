@@ -1,6 +1,17 @@
+import { label, message as readable } from "../utils/engineeringFormat";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { api } from "../api/http";
+import type { JsonValue } from "../api/contracts";
+function resultText(value: JsonValue): string {
+  if (Array.isArray(value)) return value.map(resultText).join("\n");
+  if (value && typeof value === "object")
+    return Object.entries(value)
+      .map(([key, item]) => label(key) + " · " + resultText(item))
+      .join("\n");
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return value == null ? "—" : readable(String(value));
+}
 type Line = {
   role: "user" | "assistant" | "tool" | "error";
   content: string;
@@ -45,7 +56,7 @@ async function send() {
         if (i >= 0)
           next[i] = {
             ...next[i],
-            result: JSON.stringify(event.result, null, 2),
+            result: resultText(event.result),
           };
       } else if (event.type === "error")
         next.push({ role: "error", content: event.error.message });
@@ -74,7 +85,7 @@ export default function ChatDrawer() {
         >
           <option value="anthropic">Anthropic</option>
           <option value="openai">OpenAI compatible</option>
-          <option value="local">Local LLM</option>
+          <option value="local">Local model</option>
         </select>
         <input
           aria-label="Model"
@@ -86,18 +97,20 @@ export default function ChatDrawer() {
       </div>
       <div role="log" ref={log}>
         <small>
-          BYOK · Configure API keys or a local LLM endpoint on the Studio
-          server. Tools use /mcp.
+          Configure your provider key or local model on the Studio server.
         </small>
         {lines.map((l, i) =>
           l.role === "tool" ? (
             <details key={i}>
-              <summary className="tag">{l.content}</summary>
+              <summary className="tag">{label(l.content)}</summary>
               <pre>{l.result ?? "Awaiting result"}</pre>
             </details>
           ) : (
             <div key={i} className={l.role === "error" ? "oc" : ""}>
-              <strong>{l.role}</strong> {l.content}
+              <strong>
+                {l.role === "assistant" ? "AI Assistant" : label(l.role)}
+              </strong>{" "}
+              {l.role === "user" ? l.content : readable(l.content)}
             </div>
           ),
         )}

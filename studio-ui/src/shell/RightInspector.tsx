@@ -1,3 +1,4 @@
+import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
 import { SlidersHorizontal } from "lucide-react";
 import { rightTabs, setStudio, useStudioStore } from "../state/studioStore";
 import { Slot, type Panels } from "./slots";
@@ -7,7 +8,11 @@ export function RightInspector({ panels }: { panels: Panels }) {
     <aside className="inspector">
       <header>
         <SlidersHorizontal />
-        {selectedUnitId ?? selectedArcId?.replace(/^fs\./, "") ?? "Flowsheet"}
+        {selectedUnitId
+          ? formatUnitName(selectedUnitId)
+          : selectedArcId
+            ? formatStreamName(selectedArcId)
+            : "Flowsheet"}
       </header>
       <nav aria-label="Inspector">
         {rightTabs.map((tab) => (

@@ -1,4 +1,98 @@
+import { catalogName, words } from "./catalogNames";
+const tags: Record<string, string> = {
+  T_FEED: "Toluene Feed",
+  H_FEED: "Hydrogen Feed",
+  TOL_BOT: "Toluene Bottoms",
+  BENZ: "Benzene Product",
+  FUEL: "Fuel Gas Purge",
+  M101: "Feed Mixer",
+  H101: "Reactor Preheater",
+  R101: "HDA Reactor",
+  F101: "High-Pressure Flash",
+  S101: "Purge Splitter",
+  C101: "Recycle Compressor",
+  MEM101: "H₂ Membrane",
+  C102: "Permeate Compressor",
+  F102: "Benzene Flash",
+};
+export function formatUnitName(id: string, typeId?: string) {
+  const key = id.replace(/^fs\./, "");
+  if (Object.hasOwn(tags, key)) return tags[key];
+  const numbered = key.match(/^(.+?)(?:_|-)?(\d+)$/);
+  if (numbered) {
+    const [, base, index] = numbered;
+    if (typeId && base.length === 1)
+      return catalogName(typeId) + " " + Number(index);
+    if (/[A-Z].*[A-Z]/.test(base) && !base.includes("_") && /[a-z]/.test(base))
+      return catalogName(base) + " " + Number(index);
+  }
+  if (/^HX_[A-Z]/.test(key)) return words(key.slice(3)) + " Heat Exchanger";
+  return words(key);
+}
+export function formatStreamName(id: string) {
+  const key = id.replace(/^fs\./, "");
+  const n = key.match(/^(?:a|s|stream|arc)_?(\d+)$/i);
+  return n
+    ? "Stream " + Number(n[1])
+    : words(key.replace(/^(?:s|a|stream|arc)_/i, "")) + " Stream";
+}
+export function actorName(actor: string) {
+  return /^(mcp|assistant|ai|chat)/i.test(actor)
+    ? "AI Assistant"
+    : /^(server|watcher|system)$/i.test(actor)
+      ? "System"
+      : "User";
+}
+export function message(text: string) {
+  return text
+    .replace(/\bMCP:[\w.-]+/gi, "AI Assistant")
+    .replace(/(?:idaes|custom)\.[\w.]+:\w+/g, catalogName)
+    .replace(/\b[A-Z][a-z]+(?:[A-Z][A-Za-z0-9]*)+\b/g, catalogName)
+    .replace(/\bfs\.[\w.]+(?:\[[^\]]*\])?/g, qualified)
+    .replace(/\b(?:[aAsS]\d+|\w+_\w+|[A-Z]+\d+|BENZ|FUEL)\b/g, (k) =>
+      Object.hasOwn(tags, k)
+        ? tags[k]
+        : /^[as]\d+$/i.test(k)
+          ? formatStreamName(k)
+          : label(k),
+    );
+}
 const labels: Record<string, string> = {
+  dof: "Degrees of Freedom",
+  dof_after: "Degrees of Freedom After Changes",
+  dof_before: "Degrees of Freedom Before Changes",
+  state_seq: "Model Update",
+  rev: "Revision",
+  loss_max: "Maximum Hydrogen Loss",
+  purity_min: "Minimum Benzene Purity",
+  rate_min: "Minimum Benzene Rate",
+  profit_vs_h2_loss: "Profit vs. Hydrogen Loss",
+  epsilon_constraint: "Trade-off Curve (Pareto)",
+  set_spec: "Specification updated",
+  unfix_spec: "Specification released",
+  apply_flowsheet_patch: "Flowsheet updated",
+  model_state_updated: "Specification updated",
+  topology_changed: "Flowsheet updated",
+  solve_started: "Simulation started",
+  solve_finished: "Simulation finished",
+  run_diagnostics: "Run Diagnostics",
+  enthalpy_balances: "Energy Balance",
+  energy_balances: "Energy Balance",
+  material_balances: "Material Balance",
+  phase_equilibrium: "Phase Equilibrium",
+  equilibrium_constraint: "Phase Equilibrium",
+  conversion_eq: "Reaction Conversion",
+  membrane_transport: "Membrane Transport",
+  transport: "Membrane Transport",
+  conversion_constraint: "Reaction Conversion",
+  flow_mol_phase: "Molar Flow",
+  flow_mol_phase_comp: "Molar Flow",
+  mass_frac_comp: "Mass Fraction",
+  mole_frac_phase_comp: "Mole Fraction",
+  phase_frac: "Phase Fraction",
+  enth_mol_phase: "Molar Enthalpy",
+  vap_outlet: "Vapor Outlet",
+  liq_outlet: "Liquid Outlet",
   flow_mol: "Molar Flow",
   flow_mass: "Mass Flow",
   enth_mol: "Molar Enthalpy",
@@ -24,14 +118,10 @@ const labels: Record<string, string> = {
   P: "Pressure",
   F: "Molar Flow",
 };
-function title(s: string) {
-  return s
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[_.,]+/g, " ")
-    .trim()
-    .replace(/\b[a-z]/g, (c) => c.toUpperCase());
-}
+
 export function label(path: string) {
+  if (/^a\d+$|^s\d+$/i.test(path) && !Object.hasOwn(tags, path))
+    return formatStreamName(path);
   const clean = path
     .replace(/^fs\.[^.]+\.|^ECON\./, "")
     .replace(/\[0(?:\.0)?\]/g, "")
@@ -57,16 +147,26 @@ export function label(path: string) {
         .replace(/[\[\]]/g, " "),
     );
   return [
-    ...location.map(title),
-    index && title(index),
-    labels[key] ?? title(key),
+    ...location.map((p) => tags[p] ?? words(p)),
+    index && words(index),
+    tags[key] ?? labels[key] ?? words(key),
   ]
     .filter(Boolean)
     .join(" ");
 }
 export function qualified(path: string) {
-  const unit = path.match(/^fs\.([^.]+)\./)?.[1];
-  return unit && unit !== "ECON" ? unit + " · " + label(path) : label(path);
+  if (!path.includes(".")) return label(path);
+  if (/^fs\.[^.]+$/.test(path)) return label(path.slice(3));
+  const unit =
+    path.match(/^fs\.([^.]+)\./)?.[1] ??
+    (Object.hasOwn(tags, path.split(".")[0]) ? path.split(".")[0] : undefined);
+  return unit && unit !== "ECON"
+    ? (/^[as]\d+$/i.test(unit) && !tags[unit]
+        ? formatStreamName(unit)
+        : formatUnitName(unit)) +
+        " · " +
+        label(path.startsWith("fs.") ? path : "fs." + path)
+    : label(path);
 }
 export function isInternal(name: string) {
   return /^fs\.(gas|liq|rxn)\.|(?:^|\.)(?:_|PR_)|(?:^|[._])(?:phase_frac|mole_frac_tdew|dh_|cp_|entr_)|(?:^|\.)(?:temperature_(?:dew|bubble)|pressure_(?:dew|bubble)|compress_fact|fug_coeff|dens_mol_phase|mole_frac_phase_comp)/i.test(

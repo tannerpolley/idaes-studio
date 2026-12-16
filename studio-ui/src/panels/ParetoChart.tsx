@@ -1,3 +1,4 @@
+import { label as statusLabel, message } from "../utils/engineeringFormat";
 import { useState, useEffect, useRef } from "react";
 import type { ParetoPoint, ModelProjection } from "../api/contracts";
 import { sessionToken } from "../api/http";
@@ -87,7 +88,7 @@ export default function ParetoChart({ points }: { points: ParetoPoint[] }) {
               "ε " +
               p.epsilon +
               " · " +
-              p.status +
+              statusLabel(p.status) +
               " · " +
               (p.objective ?? "—");
           return (
@@ -124,7 +125,8 @@ export default function ParetoChart({ points }: { points: ParetoPoint[] }) {
       </svg>
       {points.map((p, i) => (
         <div key={i} className={p.status === "converged" ? "" : "oc"}>
-          ε {p.epsilon} · {p.status} · {p.objective ?? "—"} {p.error?.message}
+          ε {p.epsilon} · {statusLabel(p.status)} · {p.objective ?? "—"}{" "}
+          {p.error && message(p.error.message)}
         </div>
       ))}
     </>

@@ -100,7 +100,7 @@ export function TopCommandBar() {
         onClick={() => setStudio({ activeRightTab: "Diagnostics" })}
       >
         <Activity />
-        DOF:{" "}
+        Degrees of Freedom:{" "}
         {dof == null
           ? "—"
           : dof === 0
@@ -139,8 +139,8 @@ export function TopCommandBar() {
         )}
       </button>
       <button
-        title="Snapshot"
-        aria-label="Snapshot"
+        title="Save Snapshot"
+        aria-label="Save Snapshot"
         disabled={locked}
         onClick={() =>
           execute(async () => {
@@ -169,11 +169,11 @@ export function TopCommandBar() {
       <button
         aria-label="Connect AI"
         className="agent"
-        title={mcpClient ?? "Connect AI"}
+        title={mcpClient ? "AI Assistant connected" : "Connect AI"}
         onClick={() => setStudio({ connectOpen: true })}
       >
         {mcpClient ? <i className="dot" /> : <Plug />}
-        <span>{mcpClient ? mcpClient : "Connect AI"}</span>
+        <span>{mcpClient ? "AI Assistant" : "Connect AI"}</span>
       </button>
       <button
         aria-label="Toggle theme"

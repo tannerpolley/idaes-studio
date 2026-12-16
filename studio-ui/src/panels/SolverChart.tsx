@@ -49,9 +49,13 @@ export default function SolverChart() {
             legend: { show: false },
             series: [
               { label: "Iteration" },
-              { label: "inf_pr", stroke: color("accent"), width: 1.6 },
               {
-                label: "inf_du",
+                label: "Constraint error",
+                stroke: color("accent"),
+                width: 1.6,
+              },
+              {
+                label: "Optimality error",
                 stroke: color("kkt"),
                 width: 1.6,
                 dash: [5, 3],
@@ -114,7 +118,7 @@ export default function SolverChart() {
         <span className="dual">┅ Optimality error</span>
         <span className="uc">│ restoration</span>
         <button aria-pressed={raw} onClick={() => toggle(!raw)}>
-          Raw log
+          Iteration details
         </button>
       </div>
       {!hasRows ? (
@@ -122,7 +126,7 @@ export default function SolverChart() {
       ) : raw || fallback ? (
         <pre>
           {[
-            "iter obj inf_pr inf_du lg_mu d_norm lg_rg alpha_du alpha_pr ls",
+            "Iteration | Objective | Constraint error | Optimality error | Log barrier | Step norm | Log regularization | Dual step | Primal step | Line searches",
             ...rows.map((r) =>
               [
                 r.iter + (r.restoration ? "r" : ""),

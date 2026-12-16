@@ -1,5 +1,6 @@
+import { formatUnitName, label, qualified } from "../utils/engineeringFormat";
+import { catalogName } from "../utils/catalogNames";
 import { useStudioStore } from "../state/studioStore";
-import { label, qualified } from "../utils/engineeringFormat";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { equipment } from "./icons";
@@ -72,7 +73,7 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
         .filter(Boolean)
         .join(" ")}
       style={{ width, height }}
-      title={heat ? "Residual " + max_residual : label(u.type_id)}
+      title={heat ? "Residual " + max_residual : catalogName(u.type_id)}
     >
       <svg className="nozzles" width={width} height={height}>
         {u.ports.map((p) => {
@@ -99,7 +100,7 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       />
       <div className="unit-caption">
         <header>
-          <b>{u.name}</b>
+          <b>{formatUnitName(u.name, u.type_id)}</b>
           {u.converged && <i className="dot" title="Converged" />}
         </header>
         <footer>
@@ -114,15 +115,17 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
         </footer>
       </div>
       <div className="badges">
-        {u.origin === "code" && <small title="Custom equipment">Custom</small>}
+        {u.origin === "code" && (
+          <small title="Custom equipment">Custom Model</small>
+        )}
         {!!ucCount && (
           <span title={uc.map(qualified).join("\n")} className="uc">
-            Variables {ucCount}
+            Under · {ucCount}
           </span>
         )}
         {!!ocCount && (
           <span title={oc.map(qualified).join("\n")} className="oc">
-            Equations {ocCount}
+            Over · {ocCount}
           </span>
         )}
         {!!active_bounds.length && (
@@ -131,7 +134,7 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
           </span>
         )}
       </div>
-      {u.client && <span className="pulse">{u.client}</span>}
+      {u.client && <span className="pulse">AI Assistant</span>}
       {u.ports.map((p) => {
         const axis = p.side === "left" || p.side === "right" ? "top" : "left";
         return (

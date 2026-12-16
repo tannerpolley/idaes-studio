@@ -6,34 +6,26 @@ import { iconFor } from "../canvas/icons";
 import { graphOf } from "../canvas/graph";
 import { paletteMime } from "../canvas/FlowsheetCanvas";
 
-const kinds = {
-  unit: "Unit models",
-  property: "Property packages",
-  reaction: "Reaction packages",
-} as const;
+import { catalogName, groupCatalog } from "../utils/catalogNames";
 export default function PalettePanel() {
   const [query, search] = useState(""),
     [items, set] = useState<CatalogEntry[]>([]);
+  const groups = groupCatalog(items, query);
   const { projection, activeJob, staleWhileRunning, paretoPreviewSnapshot } =
     useStudioStore();
   const locked = !!(activeJob || staleWhileRunning || paretoPreviewSnapshot);
   useEffect(() => {
     let valid = true;
-    const id = setTimeout(
-      () =>
-        api
-          .catalog({ query, limit: 500 })
-          .then((r) => {
-            if (valid) set(r.entries);
-          })
-          .catch(showError),
-      120,
-    );
+    api
+      .catalog({ limit: 500 })
+      .then((r) => {
+        if (valid) set(r.entries);
+      })
+      .catch(showError);
     return () => {
       valid = false;
-      clearTimeout(id);
     };
-  }, [query]);
+  }, []);
   function add({ kind, type_id, name }: CatalogEntry) {
     const used =
       kind === "unit"
@@ -62,40 +54,44 @@ export default function PalettePanel() {
         value={query}
         onChange={(e) => search(e.target.value)}
       />
-      {Object.entries(kinds).map(([kind, title]) => {
-        const group = items.filter((item) => item.kind === kind);
-        return (
-          group.length > 0 && (
-            <div key={kind}>
-              <h3>
-                {title} · {group.length}
-              </h3>
-              {group.map((item) => (
-                <button
-                  key={item.type_id}
-                  className="catalog-item"
-                  title={item.description || item.type_id}
-                  disabled={locked}
-                  onClick={() => add(item)}
-                  draggable={kind === "unit" && !locked}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData(paletteMime, item.type_id)
-                  }
-                >
-                  <span
-                    aria-hidden
-                    dangerouslySetInnerHTML={{
-                      __html: iconFor(item.icon || item.name),
-                    }}
-                  />
-                  {item.name}
-                </button>
-              ))}
-            </div>
-          )
-        );
-      })}
-      {!items.length && <p>No matching models</p>}
+      {groups.map(([title, group]) => (
+        <details
+          className="catalog-group"
+          key={title + query.trim()}
+          open={
+            !!query.trim() ||
+            title === "Streams & Terminals" ||
+            title === "Mixers & Splitters"
+          }
+        >
+          <summary>
+            <span>{group.length}</span>
+            {title}
+          </summary>
+          {group.map((item) => (
+            <button
+              key={item.type_id}
+              className="catalog-item"
+              title={catalogName(item.type_id)}
+              disabled={locked}
+              onClick={() => add(item)}
+              draggable={item.kind === "unit" && !locked}
+              onDragStart={(e) =>
+                e.dataTransfer.setData(paletteMime, item.type_id)
+              }
+            >
+              <span
+                aria-hidden
+                dangerouslySetInnerHTML={{
+                  __html: iconFor(item.icon || item.name),
+                }}
+              />
+              {catalogName(item.type_id)}
+            </button>
+          ))}
+        </details>
+      ))}
+      {!groups.length && <p>No matching models</p>}
     </div>
   );
 }

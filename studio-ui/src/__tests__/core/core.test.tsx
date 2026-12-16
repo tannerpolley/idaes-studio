@@ -183,10 +183,10 @@ it("renders all 36 theme-aware symbols, port directions and simultaneous EO badg
       container.querySelectorAll(".react-flow__handle-" + side),
     ).toHaveLength(36);
   for (const badge of [
-    "Custom",
-    "agent",
-    "Variables 1",
-    "Equations 1",
+    "Custom Model",
+    "AI Assistant",
+    "Under · 1",
+    "Over · 1",
     "Limits 1",
   ])
     expect(screen.getAllByText(badge)).toHaveLength(36);
@@ -215,8 +215,8 @@ it("counts only local underconstrained variables and overconstrained equations",
       <UnitNode {...({ id: "M", data } as NodeProps<UnitFlowNode>)} />
     </ReactFlowProvider>,
   );
-  expect(screen.getByText("Variables 2")).toBeTruthy();
-  expect(screen.getByText("Equations 3")).toBeTruthy();
+  expect(screen.getByText("Under · 2")).toBeTruthy();
+  expect(screen.getByText("Over · 3")).toBeTruthy();
   expect(container.querySelector(".unit-residual-ring")).toBeNull();
   act(() => setStudio({ solveStatus: "failed" }));
   expect(container.querySelector(".unit-residual-ring.high")).toBeTruthy();
@@ -284,7 +284,7 @@ it("switches inspector tabs and mode and dispatches solve then cancel", async ()
       <main />
     </WorkspaceLayout>,
   );
-  fireEvent.click(screen.getByText("DOF: 0 (Ready)"));
+  fireEvent.click(screen.getByText("Degrees of Freedom: 0 (Ready)"));
   expect(screen.getByText("Report")).toBeTruthy();
   fireEvent.click(screen.getAllByText("Optimization")[0]);
   await waitFor(() =>

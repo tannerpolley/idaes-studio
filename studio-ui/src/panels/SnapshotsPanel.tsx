@@ -1,3 +1,4 @@
+import { actorName, label, qualified } from "../utils/engineeringFormat";
 import { useEffect, useState } from "react";
 import { api } from "../api/http";
 import type {
@@ -75,7 +76,9 @@ export default function SnapshotsPanel() {
         >
           <option value="">Select…</option>
           {items.snapshots?.map((s) => (
-            <option key={s.name}>{s.name}</option>
+            <option key={s.name} value={s.name}>
+              {label(s.name)}
+            </option>
           ))}
         </select>
         <label>
@@ -90,11 +93,14 @@ export default function SnapshotsPanel() {
       </div>
       {items.diff && (
         <div className="entry">
-          <strong>Variable deltas</strong>
+          <strong>Variable changes</strong>
           {items.diff.map((d, i) => (
             <p key={i}>
               {Object.entries(d)
-                .map(([k, v]) => k + " " + v)
+                .map(
+                  ([k, v]) =>
+                    label(k) + " " + (typeof v === "string" ? qualified(v) : v),
+                )
                 .join(" · ")}
             </p>
           ))}
@@ -103,9 +109,9 @@ export default function SnapshotsPanel() {
       )}
       {items.snapshots?.map((s) => (
         <div className="entry" key={s.name}>
-          <strong>{s.name}</strong>
+          <strong>{label(s.name)}</strong>
           <p>
-            {s.actor} · rev {s.rev} · {s.timestamp}
+            {actorName(s.actor)} · {s.timestamp}
           </p>
           <div className="line">
             <button
@@ -131,12 +137,12 @@ export default function SnapshotsPanel() {
                 })
               }
             >
-              Diff
+              Compare
             </button>
             <button
               disabled={locked}
               onClick={() =>
-                confirm("Delete snapshot " + s.name + "?") &&
+                confirm("Delete snapshot " + label(s.name) + "?") &&
                 run({ action: "delete", name: s.name })
               }
             >
