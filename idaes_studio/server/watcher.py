@@ -28,12 +28,18 @@ class WorkspaceWatcher:
         self._ready = asyncio.Event()
 
     def _source(self, change, path):
-        relative = Path(path).relative_to(self.root)
-        return relative == Path("hooks.py") or (
-            relative.parts[0] == "custom"
-            and relative.suffix == ".py"
-            and not {"__pycache__", ".idaes-studio", "snapshots"}.intersection(
-                relative.parts
+        try:
+            relative = Path(path).relative_to(self.root)
+        except ValueError:
+            return False
+        return bool(relative.parts) and (
+            relative == Path("hooks.py")
+            or (
+                relative.parts[0] == "custom"
+                and relative.suffix == ".py"
+                and not {"__pycache__", ".idaes-studio", "snapshots"}.intersection(
+                    relative.parts
+                )
             )
         )
 

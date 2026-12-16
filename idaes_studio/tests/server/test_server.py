@@ -452,3 +452,16 @@ def objective(m):
         assert preview["variables"][0]["value"] == pytest.approx(1)
         assert client.get("/api/model").json() == before
         assert client.get("/api/activity").json()[-1]["actor"] == "MCP:fixture"
+
+
+@pytest.mark.unit
+def test_watcher_source_ignores_project_root_and_external_paths(tmp_path):
+    from types import SimpleNamespace
+    from idaes.studio.server.watcher import WorkspaceWatcher
+
+    watcher = WorkspaceWatcher(SimpleNamespace(project_dir=tmp_path))
+    assert not watcher._source(2, str(tmp_path))
+    assert not watcher._source(2, str(tmp_path.parent))
+    assert watcher._source(2, str(tmp_path / "hooks.py"))
+    assert watcher._source(2, str(tmp_path / "custom" / "membrane.py"))
+    assert not watcher._source(2, str(tmp_path / "custom" / "__pycache__" / "m.py"))
