@@ -65,9 +65,17 @@ def serve(**kwargs):
 
 @main.command()
 @project_option
-def init(project_dir):
+@click.option(
+    "--template",
+    type=click.Choice(["blank", "hda_membrane"]),
+    default="blank",
+    show_default=True,
+)
+@click.option("--name", type=str, default=None, help="Optional project display name.")
+@click.option("--force", is_flag=True, help="Overwrite an existing flowsheet.yaml.")
+def init(**kwargs):
     """Create a Studio project."""
-    _run("workspace", "init_project", project_dir=project_dir)
+    _run("workspace", "init_project", **kwargs)
 
 
 @main.command()
