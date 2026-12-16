@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -17,6 +18,7 @@ import {
 } from "../../state/studioStore";
 import { api } from "../../api/http";
 import { UnitNode, type UnitFlowNode } from "../../canvas/UnitNode";
+import { readFileSync } from "node:fs";
 import { icons } from "../../canvas/icons";
 import { layoutGraph } from "../../canvas/layoutEngine";
 import { graphOf, type Unit } from "../../canvas/graph";
@@ -137,7 +139,13 @@ it("renders all 36 theme-aware symbols, port directions and simultaneous EO badg
     ],
     overlay: { uc: ["v"], oc: ["e"], active_bounds: ["x"] },
   };
+  const unitStyle = readFileSync("src/styles/studio.css", "utf8").match(
+    /\.unit\s*\{([^}]+)\}/,
+  )?.[1];
+  expect(unitStyle).toBeDefined();
+  expect(unitStyle).not.toMatch(/(?:border|background|box-shadow)\s*:/);
   expect(Object.keys(icons)).toHaveLength(36);
+  expect(new Set(Object.values(icons)).size).toBe(36);
   const { container } = render(
     <ReactFlowProvider>
       {Object.keys(icons).map((icon) => (
@@ -153,13 +161,22 @@ it("renders all 36 theme-aware symbols, port directions and simultaneous EO badg
   );
   expect(container.querySelectorAll(".symbol svg[viewBox]")).toHaveLength(36);
   expect(
+    container.querySelector(
+      ".unit.card,.unit.box,.symbol marker,.symbol [style*=marker-]",
+    ),
+  ).toBeNull();
+  expect(container.querySelectorAll(".port-arrow.target svg")).toHaveLength(36);
+  expect(container.querySelectorAll(".port-arrow.source svg")).toHaveLength(
+    108,
+  );
+  expect(
     new Set(
       Array.from(
         container.querySelectorAll(".symbol svg"),
         (svg) => svg.outerHTML,
       ),
     ),
-  ).toHaveProperty("size", 36);
+  ).toHaveProperty("size", 34); // Exchangers 2–4 differ only in nozzle arrows.
   for (const side of ["left", "right", "top", "bottom"])
     expect(
       container.querySelectorAll(".react-flow__handle-" + side),
@@ -195,15 +212,13 @@ it("routes a recycle orthogonally between fixed ports", async () => {
 });
 it("switches inspector tabs and mode and dispatches solve then cancel", async () => {
   setStudio({ projection, rev: 3 });
-  const patch = vi
-    .spyOn(api, "patch")
-    .mockResolvedValue({
-      ok: true,
-      rev: 4,
-      state_seq: 2,
-      struct_hash: "abc",
-      dry_run: false,
-    });
+  const patch = vi.spyOn(api, "patch").mockResolvedValue({
+    ok: true,
+    rev: 4,
+    state_seq: 2,
+    struct_hash: "abc",
+    dry_run: false,
+  });
   vi.spyOn(api, "model").mockResolvedValue({
     ...projection,
     rev: 4,

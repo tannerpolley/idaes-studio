@@ -388,111 +388,166 @@ details button {
 }
 .unit {
   position: relative;
-  width: 180px;
-  height: 120px;
-  border: 1px solid var(--pipe);
-  border-radius: 8px;
-  background: var(--surface);
   color: var(--text);
-  box-shadow: 0 3px 12px #0002;
 }
-.unit.selected {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-.unit.under {
-  border: 2px dashed var(--uc);
-}
-.unit.over:before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  border: 2px solid var(--oc);
-  border-radius: 5px;
-  pointer-events: none;
-}
-.unit header {
-  padding: 5px 10px;
-  gap: 6px;
-  height: 27px;
-}
-.unit small,
-.badges span,
-.pulse {
-  background: var(--raised);
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 10px;
-}
-.unit small,
-.unitType {
-  color: var(--muted);
-}
-.symbol {
-  height: 48px;
-  color: var(--accent);
-}
-.symbol svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.unitType {
-  text-align: center;
-  font-size: 11px;
-  margin: 2px 9px;
-}
-.unit footer {
-  justify-content: space-evenly;
-  border-top: 1px solid var(--border);
-  font-size: 10px;
-  padding: 3px;
-  gap: 5px;
-}
-.unit footer:empty {
-  border: 0;
-}
+.nozzles,
+.symbol,
+.unit-caption,
 .badges,
 .pulse {
   position: absolute;
+  pointer-events: none;
+}
+.nozzles {
+  stroke: var(--pipe);
+  stroke-width: 1.8;
+}
+.symbol {
+  inset: 17px 19px;
+}
+.symbol svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.symbol :is(path, circle, ellipse, rect, polygon, line) {
+  stroke-width: 1.85px !important;
+  vector-effect: non-scaling-stroke;
+}
+.symbol :is(circle, ellipse, rect, polygon, path:first-child) {
+  fill: var(--bg) !important;
+}
+.unit.selected .symbol {
+  color: var(--accent);
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--accent) 48%, transparent)
+  );
+}
+.unit.under .symbol:before,
+.unit.over .symbol:after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--uc);
+}
+.unit.over .symbol:after {
+  inset: -4px;
+  border: 1.5px solid var(--oc);
+}
+.unit-caption,
+.badges,
+.pulse {
+  left: 50%;
+  transform: translateX(-50%);
   white-space: nowrap;
+  text-shadow:
+    0 0 4px var(--bg),
+    0 0 4px var(--bg);
+}
+.unit-caption {
+  top: calc(100% - 3px);
+  text-align: center;
+}
+.unit.side-label .unit-caption {
+  left: calc(100% + 2px);
+  top: 66%;
+  transform: none;
+}
+.unit header {
+  justify-content: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.unit .dot {
+  margin: 0;
+  width: 6px;
+  height: 6px;
+}
+.unit footer {
+  justify-content: center;
+  font-size: 11px;
+  color: var(--muted);
 }
 .badges {
-  top: calc(100% + 7px);
-  gap: 3px;
-  left: 0;
+  bottom: 100%;
+  gap: 4px;
+  pointer-events: auto;
+}
+.unit:has(.react-flow__handle-top) .badges {
+  left: 100%;
+  transform: none;
+}
+.badges span,
+.badges small,
+.pulse {
+  font: 600 11px var(--mono);
+  padding: 2px 5px;
+  border-radius: 8px;
+  background: var(--raised);
+}
+.badges small {
+  color: var(--muted);
 }
 .pulse {
-  bottom: calc(100% + 7px);
-  right: 0;
+  bottom: calc(100% + 23px);
   color: var(--ok);
 }
 .unit .react-flow__handle {
-  background: var(--pipe);
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--bg);
+  border: 0;
+  background: transparent;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
 }
 .unit .react-flow__handle.source {
-  background: var(--accent);
-  border-radius: 2px;
+  color: var(--oc);
+}
+.unit .react-flow__handle svg {
+  pointer-events: none;
+  fill: currentColor;
+  background: var(--bg);
+  display: block;
+  width: 100%;
+}
+.unit .attached svg {
+  opacity: 0;
+}
+.unit .react-flow__handle:is(:hover, .valid) svg {
+  opacity: 1;
+  color: var(--ok);
+  scale: 1.18;
+}
+.unit
+  :is(.target.react-flow__handle-right, .source.react-flow__handle-left)
+  svg {
+  rotate: 180deg;
+}
+.unit
+  :is(.target.react-flow__handle-top, .source.react-flow__handle-bottom)
+  svg {
+  rotate: 90deg;
+}
+.unit
+  :is(.target.react-flow__handle-bottom, .source.react-flow__handle-top)
+  svg {
+  rotate: -90deg;
 }
 .stream {
   height: auto;
   position: absolute;
   pointer-events: all;
-  font-size: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--muted);
-  padding: 2px 6px;
+  font-size: 12px;
+  background: var(--bg);
+  border: 0;
+  color: var(--pipe);
+  padding: 1px 4px;
   white-space: nowrap;
 }
 .stream:hover,
 .stream.selected {
   color: var(--accent);
-  border-color: currentColor;
   z-index: 3;
 }
 .stream span {
@@ -500,15 +555,31 @@ details button {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  top: 110%;
+  bottom: 110%;
   background: var(--raised);
   padding: 5px 8px;
   border-radius: 5px;
   color: var(--text);
 }
-.stream:hover span,
-.stream.selected span {
+.stream:hover span {
   display: block;
+}
+.react-flow__edge .grips {
+  opacity: 0;
+  pointer-events: none;
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.react-flow__edge:is(:hover, .selected) .grips {
+  opacity: 1;
+}
+.react-flow__edge:is(:hover, .selected) .bend {
+  pointer-events: all;
+  touch-action: none;
+}
+.canvas .react-flow__edgeupdater {
+  cursor: grab;
 }
 .error {
   position: fixed;

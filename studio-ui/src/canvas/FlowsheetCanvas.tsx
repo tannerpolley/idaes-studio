@@ -9,6 +9,7 @@ import {
   useReactFlow,
   useNodesState,
   MarkerType,
+  type Connection,
 } from "@xyflow/react";
 import { Network, Workflow } from "lucide-react";
 import {
@@ -20,7 +21,12 @@ import {
   visibleProjection,
 } from "../state/studioStore";
 import { UnitNode, type UnitFlowNode } from "./UnitNode";
-import { StreamEdge, type StreamFlowEdge } from "./StreamEdge";
+import {
+  anchorRoute,
+  ConnectionPreview,
+  StreamEdge,
+  type StreamFlowEdge,
+} from "./StreamEdge";
 import { endpoint, graphOf, height, width, type Graph } from "./graph";
 import { layoutGraph, type Layout } from "./layoutEngine";
 const nodeTypes = { unit: UnitNode },
@@ -30,6 +36,14 @@ function nextName(base: string, items: { name: string }[]) {
   let n = 1;
   while (items.some((item) => item.name === base + n)) n++;
   return base + n;
+}
+function addStream(c: Connection, name: string) {
+  return {
+    op: "add_arc" as const,
+    name,
+    source: c.source + "." + c.sourceHandle,
+    destination: c.target + "." + c.targetHandle,
+  };
 }
 function Canvas() {
   const model = useStudioStore(visibleProjection);
@@ -45,6 +59,44 @@ function Canvas() {
   const graph = useMemo(() => graphOf(model), [model]);
   const [nodes, setNodes, onNodesChange] = useNodesState<UnitFlowNode>([]);
   const [routes, setRoutes] = useState<Layout["routes"]>({});
+  const reconnecting = useRef<string | null>(null);
+  const manual = useRef<Layout["routes"]>({});
+  const positionsRef = useRef<Layout["positions"]>({});
+  const persist = (
+    positions: Layout["positions"],
+    routes: Layout["routes"],
+  ) => {
+    void patch({
+      op: "update_canvas_layout",
+      layout: { ...positions, stream_routes: routes },
+    }).catch(showError);
+  };
+  function replaceStream(name: string, connection?: Connection) {
+    const previous = manual.current[name];
+    delete manual.current[name];
+    const ops = connection ? [addStream(connection, name)] : [];
+    const layout = previous
+      ? [
+          {
+            op: "update_canvas_layout" as const,
+            layout: {
+              ...positionsRef.current,
+              stream_routes: { ...manual.current },
+            },
+          },
+        ]
+      : [];
+    void patch({ op: "remove_arc", name }, ...ops, ...layout)
+      .then(() => {
+        if (!connection && useStudioStore.getState().selectedArcId === name)
+          setStudio({ selectedArcId: null });
+      })
+      .catch((error) => {
+        if (previous) manual.current[name] = previous;
+        showError(error);
+      });
+  }
+  const resetPending = useRef(false);
   const [generation, relayout] = useState(0);
   const { fitView, screenToFlowPosition } = useReactFlow();
   const [busy, setBusy] = useState(false);
@@ -75,21 +127,62 @@ function Canvas() {
       setBusy(false);
       return;
     }
+    const saved = model?.topology?.canvas_layout as
+      (Layout["positions"] & { stream_routes?: Layout["routes"] }) | undefined;
+    if (
+      !generation &&
+      saved &&
+      !preview &&
+      !Object.keys(positionsRef.current).length
+    ) {
+      for (const u of shape.units)
+        if (saved[u.name]) positionsRef.current[u.name] ??= saved[u.name];
+      for (const arc of shape.arcs) {
+        const route = saved.stream_routes?.[arc.name];
+        if (
+          Array.isArray(route) &&
+          route.length >= 2 &&
+          route.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y))
+        )
+          manual.current[arc.name] = route;
+      }
+    }
     setBusy(true);
     layoutGraph(shape, controller.signal)
       .then(({ positions, routes }) => {
         if (controller.signal.aborted) return;
+        const custom = preview
+          ? {}
+          : { ...positionsRef.current, ...dropped.current };
+        const placed = Object.fromEntries(
+          shape.units.map((u) => [u.name, custom[u.name] ?? positions[u.name]]),
+        );
+        if (!preview) {
+          positionsRef.current = placed;
+          if (resetPending.current) {
+            resetPending.current = false;
+            persist(placed, {});
+          }
+        }
         setNodes(
           shape.units.map((u) => ({
             id: u.name,
             type: "unit",
             data: u,
-            position: dropped.current[u.name] ?? positions[u.name],
+            position: placed[u.name],
             width,
             height,
           })),
         );
-        setRoutes(Object.keys(dropped.current).length ? {} : routes);
+        const moved = shape.units.some(
+          ({ name }) =>
+            placed[name].x !== positions[name].x ||
+            placed[name].y !== positions[name].y,
+        );
+        setRoutes({
+          ...(!moved ? routes : {}),
+          ...(!preview ? manual.current : {}),
+        });
         dropped.current = {};
         requestAnimationFrame(() => {
           if (!controller.signal.aborted)
@@ -103,7 +196,7 @@ function Canvas() {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [structure, generation, fitView, setNodes]);
+  }, [structure, generation, fitView, setNodes, preview]);
   const units = nodes.flatMap((n) => {
     const u = graph.units.find((u) => u.name === n.id);
     return u
@@ -112,6 +205,11 @@ function Canvas() {
             ...n,
             data: {
               ...u,
+              connected: graph.arcs
+                .flatMap((a) => [a.source, a.destination])
+                .map(endpoint)
+                .filter(([name]) => name === u.name)
+                .map(([, port]) => port),
               overlay:
                 report?.unit_overlays?.[u.name] ??
                 report?.unit_overlays?.["fs." + u.name],
@@ -130,6 +228,11 @@ function Canvas() {
     const [source, sourceHandle] = endpoint(a.source),
       [target, targetHandle] = endpoint(a.destination);
     const route = routes[a.name];
+    const recycle =
+      a.recycle ??
+      (route?.length
+        ? route.at(-1)!.x < route[0].x
+        : positionsRef.current[target]?.x < positionsRef.current[source]?.x);
     return {
       id: a.name,
       type: "stream",
@@ -138,11 +241,27 @@ function Canvas() {
       sourceHandle: sourceHandle || null,
       targetHandle: targetHandle || null,
       selected: selectedArc === a.name,
-      markerEnd: { type: MarkerType.ArrowClosed, color: "var(--pipe)" },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color:
+          selectedArc === a.name || recycle ? "var(--accent)" : "var(--pipe)",
+        markerUnits: "userSpaceOnUse",
+        width: 32,
+        height: 32,
+      },
       data: {
         ...a,
         route,
-        recycle: a.recycle ?? (!!route && route.at(-1)!.x < route[0].x),
+        recycle,
+        move: locked
+          ? undefined
+          : (points, save) => {
+              setRoutes((r) => ({ ...r, [a.name]: points }));
+              if (save) {
+                manual.current[a.name] = points;
+                persist(positionsRef.current, manual.current);
+              }
+            },
       },
     };
   });
@@ -181,7 +300,45 @@ function Canvas() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
-        onNodeDragStart={() => setRoutes({})}
+        onNodeDragStart={(_, n, dragged) => {
+          const affected = new Set([n.id, ...dragged.map((d) => d.id)]);
+          const ids = edges
+            .filter((e) => affected.has(e.source) || affected.has(e.target))
+            .map((e) => e.id);
+
+          setRoutes((r) =>
+            Object.fromEntries(
+              Object.entries(r).filter(
+                ([id]) => !ids.includes(id) || manual.current[id],
+              ),
+            ),
+          );
+        }}
+        onNodeDragStop={(_, n, dragged) => {
+          for (const edge of edges) {
+            const route = manual.current[edge.id];
+            if (!route) continue;
+            for (const d of dragged.length ? dragged : [n]) {
+              if (d.id !== edge.source && d.id !== edge.target) continue;
+              const old = positionsRef.current[d.id];
+              const end = d.id === edge.source ? 0 : route.length - 1;
+              const prev = route[end];
+              const delta = {
+                x: d.position.x - old.x,
+                y: d.position.y - old.y,
+              };
+              manual.current[edge.id] = anchorRoute(
+                manual.current[edge.id],
+                end === 0,
+                { x: prev.x + delta.x, y: prev.y + delta.y },
+              );
+            }
+          }
+          setRoutes((r) => ({ ...r, ...manual.current }));
+          for (const d of [n, ...dragged])
+            positionsRef.current[d.id] = d.position;
+          persist(positionsRef.current, manual.current);
+        }}
         nodesConnectable={!locked}
         nodesDraggable={!locked}
         deleteKeyCode={null}
@@ -198,14 +355,44 @@ function Canvas() {
         onPaneClick={() =>
           setStudio({ selectedUnitId: null, selectedArcId: null })
         }
+        connectionLineComponent={ConnectionPreview}
+        connectionRadius={24}
+        edgesReconnectable={!locked}
+        reconnectRadius={24}
         onConnect={(c) => {
           if (!locked && c.sourceHandle && c.targetHandle)
-            void patch({
-              op: "add_arc",
-              name: nextName("S", graph.arcs),
-              source: c.source + "." + c.sourceHandle,
-              destination: c.target + "." + c.targetHandle,
-            }).catch(showError);
+            void patch(addStream(c, nextName("S", graph.arcs))).catch(
+              showError,
+            );
+        }}
+        onReconnectStart={(_, edge) => {
+          reconnecting.current = edge.id;
+        }}
+        onReconnect={(edge, c) => {
+          reconnecting.current = null;
+          if (locked || !c.sourceHandle || !c.targetHandle) return;
+          if (
+            edge.source === c.source &&
+            edge.target === c.target &&
+            edge.sourceHandle === c.sourceHandle &&
+            edge.targetHandle === c.targetHandle
+          )
+            return;
+          replaceStream(edge.id, c);
+        }}
+        onReconnectEnd={(event, edge, _, state) => {
+          const pending = reconnecting.current === edge.id;
+          reconnecting.current = null;
+          if (
+            !locked &&
+            pending &&
+            !state.toNode &&
+            !state.isValid &&
+            event.target instanceof Element &&
+            event.target.classList.contains("react-flow__pane")
+          ) {
+            replaceStream(edge.id);
+          }
         }}
         minZoom={0.08}
         maxZoom={2}
@@ -221,8 +408,13 @@ function Canvas() {
         />
         <Panel position="top-left">
           <button
-            disabled={busy || !units.length}
-            onClick={() => relayout((g) => g + 1)}
+            disabled={busy || !units.length || locked}
+            onClick={() => {
+              manual.current = {};
+              positionsRef.current = {};
+              relayout((g) => g + 1);
+              resetPending.current = true;
+            }}
           >
             <Network />
             {busy ? "Routing…" : "Auto-Layout"}

@@ -14,8 +14,10 @@ export async function computeLayout(graph: Graph): Promise<Layout> {
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
       "elk.edgeRouting": "ORTHOGONAL",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "104",
-      "elk.spacing.nodeNode": "62",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "128",
+      "elk.spacing.nodeNode": "112",
+      "elk.spacing.edgeNode": "54",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "42",
     },
     children: graph.units.map((u) => ({
       id: u.name,

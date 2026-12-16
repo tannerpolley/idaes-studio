@@ -16,6 +16,7 @@ export type Unit = {
   overlay?: UnitDiagnosticOverlay;
   client?: string;
   converged?: boolean;
+  connected?: string[];
 };
 export type Arc = {
   name: string;
@@ -25,8 +26,8 @@ export type Arc = {
   stream?: StreamInfo;
 };
 export type Graph = { units: Unit[]; arcs: Arc[] };
-export const width = 180,
-  height = 120;
+export const width = 116,
+  height = 112;
 export function offset(ports: Port[], port: Port) {
   const group = ports.filter((p) => p.side === port.side);
   return (group.indexOf(port) + 1) / (group.length + 1);
