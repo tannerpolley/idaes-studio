@@ -1,0 +1,127 @@
+# Paths are repository-relative. The renderer draws "generic" as a plain unit box.
+# Variants are alternate artwork, including equipment without a dedicated model.
+fallback:
+  icon: generic
+  anchors: &standard
+    inlet: left
+    outlet: right
+    inlet_1: left
+    inlet_2: left
+    outlet_1: right
+    outlet_2: right
+    vapor_outlet: top
+    liquid_outlet: bottom
+    vap_outlet: top
+    liq_outlet: bottom
+    permeate: bottom
+    retentate: right
+    feed: left
+    tube_inlet: left
+    tube_outlet: right
+    shell_inlet: top
+    shell_outlet: bottom
+    hot_side_inlet: left
+    hot_side_outlet: right
+    cold_side_inlet: bottom
+    cold_side_outlet: top
+units:
+  idaes.models.unit_models.mixer:Mixer:
+    icon: idaes/models/unit_models/icons/mixer.svg
+    anchors: *standard
+    variants:
+      - idaes/models_extra/power_generation/unit_models/icons/attemperator_1.svg
+  idaes.models.unit_models.separator:Separator:
+    icon: idaes/models/unit_models/icons/splitter.svg
+    anchors: *standard
+    variants:
+      - idaes/models_extra/power_generation/unit_models/icons/bag_house.svg
+  idaes.models.unit_models.flash:Flash: &flash
+    icon: idaes/models/unit_models/icons/flash.svg
+    anchors: *standard
+  idaes.models.unit_models.feed_flash:FeedFlash: *flash
+  idaes.models.unit_models.heater:Heater:
+    icon: idaes/models/unit_models/icons/heater_1.svg
+    anchors: *standard
+    variants:
+      - idaes/models/unit_models/icons/heater_2.svg
+      - idaes/models/unit_models/icons/cooler.svg
+  idaes.models.unit_models.heat_exchanger:HeatExchanger: &hx
+    icon: idaes/models/unit_models/icons/heat_exchanger_1.svg
+    anchors: *standard
+    variants:
+      - idaes/models/unit_models/icons/heat_exchanger_2.svg
+      - idaes/models/unit_models/icons/heat_exchanger_3.svg
+      - idaes/models/unit_models/icons/heat_exchanger_4.svg
+  idaes.models.unit_models.heat_exchanger_ntu:HeatExchangerNTU: *hx
+  idaes.models.unit_models.heat_exchanger_1D:HeatExchanger1D: *hx
+  idaes.models.unit_models.heat_exchanger_lc:HeatExchangerLumpedCapacitance: *hx
+  idaes.models.unit_models.shell_and_tube_1d:ShellAndTube1D: *hx
+  idaes.models.unit_models.pressure_changer:Compressor: &compressor
+    icon: idaes/models/unit_models/icons/compressor_1.svg
+    anchors: *standard
+    variants:
+      - idaes/models/unit_models/icons/compressor_2.svg
+      - idaes/models/unit_models/icons/fan.svg
+  idaes.models.unit_models.pressure_changer:PressureChanger: *compressor
+  idaes.models.unit_models.pressure_changer:Turbine: &turbine
+    icon: idaes/models/unit_models/icons/expander_1.svg
+    anchors: *standard
+    variants:
+      - idaes/models/unit_models/icons/expander_2.svg
+  idaes.models.unit_models.pressure_changer:Pump: &pump
+    icon: idaes/models/unit_models/icons/pump.svg
+    anchors: *standard
+  idaes.models.unit_models.valve:Valve: &valve
+    icon: idaes/models/unit_models/icons/valve_1.svg
+    anchors: *standard
+    variants:
+      - idaes/models/unit_models/icons/valve_2.svg
+      - idaes/models/unit_models/icons/valve_3.svg
+  idaes.models.unit_models.cstr:CSTR:
+    icon: idaes/models/unit_models/icons/reactor_c.svg
+    anchors: *standard
+  idaes.models.unit_models.equilibrium_reactor:EquilibriumReactor:
+    icon: idaes/models/unit_models/icons/reactor_e.svg
+    anchors: *standard
+  idaes.models.unit_models.gibbs_reactor:GibbsReactor:
+    icon: idaes/models/unit_models/icons/reactor_g.svg
+    anchors: *standard
+  idaes.models.unit_models.plug_flow_reactor:PFR:
+    icon: idaes/models/unit_models/icons/reactor_pfr.svg
+    anchors: *standard
+  idaes.models.unit_models.stoichiometric_reactor:StoichiometricReactor:
+    icon: idaes/models/unit_models/icons/reactor_s.svg
+    anchors: *standard
+  idaes.models_extra.power_generation.unit_models.balance:BalanceBlock:
+    icon: generic
+    anchors: *standard
+    variants:
+      - idaes/models_extra/power_generation/unit_models/icons/mill_1.svg
+      - idaes/models_extra/power_generation/unit_models/icons/mill_2.svg
+  idaes.models_extra.column_models.solvent_column:PackedColumn: &packed
+    icon: idaes/models/unit_models/icons/packed_column_1.svg
+    anchors:
+      <<: *standard
+      vapor_inlet: bottom
+      liquid_inlet: top
+    variants:
+      - idaes/models/unit_models/icons/packed_column_2.svg
+      - idaes/models/unit_models/icons/packed_column_3.svg
+      - idaes/models/unit_models/icons/packed_column_4.svg
+  idaes.models_extra.column_models.MEAsolvent_column:MEAColumn: *packed
+  idaes.models_extra.column_models.tray_column:TrayColumn:
+    icon: idaes/models/unit_models/icons/tray_column_1.svg
+    anchors:
+      <<: *standard
+      distillate: top
+      bottoms: bottom
+    variants:
+      - idaes/models/unit_models/icons/tray_column_2.svg
+      - idaes/models/unit_models/icons/tray_column_3.svg
+      - idaes/models/unit_models/icons/tray_column_4.svg
+  idaes.models_extra.power_generation.unit_models.helm.compressor:HelmIsentropicCompressor: *compressor
+  idaes.models_extra.power_generation.unit_models.helm.turbine:HelmIsentropicTurbine: *turbine
+  idaes.models_extra.power_generation.unit_models.helm.pump:HelmPump: *pump
+  idaes.models_extra.power_generation.unit_models.helm.valve_steam:HelmValve: *valve
+  idaes.models_extra.power_generation.unit_models.feedwater_heater_0D:FWHCondensing0D: *hx
+  idaes.models_extra.power_generation.unit_models.feedwater_heater_0D_dynamic:FWHCondensing0D: *hx
