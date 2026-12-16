@@ -27,7 +27,14 @@ import {
   StreamEdge,
   type StreamFlowEdge,
 } from "./StreamEdge";
-import { endpoint, graphOf, height, width, type Graph } from "./graph";
+import {
+  dmMembers,
+  endpoint,
+  graphOf,
+  height,
+  width,
+  type Graph,
+} from "./graph";
 import { layoutGraph, type Layout } from "./layoutEngine";
 const nodeTypes = { unit: UnitNode },
   edgeTypes = { stream: StreamEdge };
@@ -53,6 +60,7 @@ function Canvas() {
   const report = useStudioStore((s) =>
     preview ? model?.diagnostics : s.diagnostics,
   );
+  const members = useMemo(() => dmMembers(report?.dm), [report?.dm]);
   const client = useStudioStore((s) => s.mcpClient),
     edits = useStudioStore((s) => s.recentMcpEditUnitIds);
   const solved = useStudioStore((s) => s.solveStatus === "converged");
@@ -210,6 +218,7 @@ function Canvas() {
                 .map(endpoint)
                 .filter(([name]) => name === u.name)
                 .map(([, port]) => port),
+              members,
               overlay:
                 report?.unit_overlays?.[u.name] ??
                 report?.unit_overlays?.["fs." + u.name],
@@ -251,6 +260,9 @@ function Canvas() {
       },
       data: {
         ...a,
+        overlay:
+          report?.arc_overlays?.[a.name] ??
+          report?.arc_overlays?.["fs." + a.name],
         route,
         recycle,
         move: locked

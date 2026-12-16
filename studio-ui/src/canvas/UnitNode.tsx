@@ -9,6 +9,11 @@ const sides = {
   top: Position.Top,
   bottom: Position.Bottom,
 };
+function count(names: string[], members?: Set<string>) {
+  return members?.size
+    ? new Set(names.filter((name) => members.has(name))).size
+    : names.length;
+}
 export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
   const prefix = useId().replace(/[^a-z0-9]/gi, "");
   const svg = equipment(u.icon || u.type_id)
@@ -20,22 +25,33 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
     active_bounds = [],
     max_residual,
   } = u.overlay ?? {};
+  const ucCount = count(uc, u.members?.uc);
+  const ocCount = count(oc, u.members?.oc);
   const heat =
     max_residual && max_residual > 1e-6
       ? max_residual > 1e-3
-        ? "var(--oc)"
-        : "var(--uc)"
+        ? "high"
+        : "moderate"
       : undefined;
   const symbol = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = symbol.current?.querySelector("svg");
     if (!root?.getBBox) return;
     const { x, y, width, height } = root.getBBox();
-    if (width && height)
+    if (width && height) {
+      const scale = Math.min(
+        root.clientWidth / (width + 4),
+        root.clientHeight / (height + 4),
+      );
+      symbol.current?.parentElement?.style.setProperty(
+        "--body-radius",
+        (width * scale) / 2 + "px",
+      );
       root.setAttribute(
         "viewBox",
         [x - 2, y - 2, width + 4, height + 4].join(" "),
       );
+    }
   }, [svg]);
   const bottom = u.ports.some((p) => p.side === "bottom");
   return (
@@ -49,7 +65,7 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       ]
         .filter(Boolean)
         .join(" ")}
-      style={{ width, height, color: heat }}
+      style={{ width, height }}
       title={heat ? "Residual " + max_residual : u.type_id}
     >
       <svg className="nozzles" width={width} height={height}>
@@ -69,6 +85,7 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
           );
         })}
       </svg>
+      {heat && <div className={"unit-residual-ring " + heat} />}
       <div
         ref={symbol}
         className="symbol"
@@ -92,14 +109,14 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       </div>
       <div className="badges">
         {u.origin === "code" && <small title={u.source}>code</small>}
-        {!!uc.length && (
+        {!!ucCount && (
           <span title={uc.join("\n")} className="uc">
-            +{uc.length} uc
+            +{ucCount} uc
           </span>
         )}
-        {!!oc.length && (
+        {!!ocCount && (
           <span title={oc.join("\n")} className="oc">
-            +{oc.length} oc
+            +{ocCount} oc
           </span>
         )}
         {!!active_bounds.length && (

@@ -90,6 +90,9 @@ export default function OptimizationPanel() {
         );
       })}
       <h3>Inequalities</h3>
+      {!opt.inequalities?.length && !inequalities.length && (
+        <p>No inequality constraints</p>
+      )}
       {opt.inequalities?.map((c) => (
         <div key={c.name}>
           {c.name} · {c.target} {c.sense} {c.value} {c.units}

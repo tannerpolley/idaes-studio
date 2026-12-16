@@ -82,8 +82,10 @@ export default function DiagnosticsPanel() {
                   return (
                     <details key={i}>
                       <summary>
-                        {block.variables?.length ?? 0} variables ·{" "}
-                        {block.equations?.length ?? 0} equations
+                        {block.variables?.length ?? 0} variable
+                        {block.variables?.length === 1 ? "" : "s"} ·{" "}
+                        {block.equations?.length ?? 0} equation
+                        {block.equations?.length === 1 ? "" : "s"}
                       </summary>
                       {names.map((n) => (
                         <div key={n}>{n}</div>

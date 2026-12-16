@@ -1,10 +1,17 @@
 import type {
+  DmPartitionSummary,
   ModelProjection,
   StreamInfo,
   UnitDiagnosticOverlay,
 } from "../api/contracts";
 export type Side = "left" | "right" | "top" | "bottom";
 export type Port = { name: string; side: Side; role: "inlet" | "outlet" };
+export function dmMembers(dm?: DmPartitionSummary | null) {
+  return {
+    uc: new Set(dm?.underconstrained?.flatMap((b) => b.variables ?? [])),
+    oc: new Set(dm?.overconstrained?.flatMap((b) => b.equations ?? [])),
+  };
+}
 export type Unit = {
   name: string;
   type_id: string;
@@ -14,6 +21,7 @@ export type Unit = {
   source?: string;
   kpis?: Record<string, string | number | null>;
   overlay?: UnitDiagnosticOverlay;
+  members?: ReturnType<typeof dmMembers>;
   client?: string;
   converged?: boolean;
   connected?: string[];
@@ -24,6 +32,7 @@ export type Arc = {
   destination: string;
   recycle?: boolean;
   stream?: StreamInfo;
+  overlay?: UnitDiagnosticOverlay;
 };
 export type Graph = { units: Unit[]; arcs: Arc[] };
 export const width = 116,

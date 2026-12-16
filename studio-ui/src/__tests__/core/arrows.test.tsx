@@ -70,6 +70,44 @@ it("creates a stream and atomically moves its destination, preserving its name",
   });
   await waitFor(() => expect(api.model).toHaveBeenCalledTimes(2));
 });
+it("passes both arc diagnostics to the same stream and highlights its route", () => {
+  const overlay = { uc: ["fs.S1.flow"], oc: ["fs.S1.balance"] };
+  setStudio({
+    projection: {
+      rev: 1,
+      state_seq: 1,
+      struct_hash: "abc",
+      dof: 0,
+      topology: {
+        units: { A: {}, B: {} },
+        arcs: [{ name: "S1", source: "A.out", destination: "B.in" }],
+      },
+    },
+    diagnostics: { dof: 0, arc_overlays: { "fs.S1": overlay } },
+  });
+  render(<FlowsheetCanvas />);
+  const data = flow.edges![0].data;
+  expect(data?.overlay).toEqual(overlay);
+  const props = {
+    id: "S1",
+    data: {
+      ...data,
+      route: [
+        { x: 0, y: 10 },
+        { x: 160, y: 10 },
+      ],
+    },
+  } as EdgeProps<StreamFlowEdge>;
+  const { container } = render(
+    <svg>
+      <StreamEdge {...props} />
+    </svg>,
+  );
+  for (const kind of ["uc", "oc"])
+    expect(
+      container.querySelector(".stream-highlight." + kind)?.getAttribute("d"),
+    ).toBe("M0,10 L160,10");
+});
 it("drags a straight pipe into an orthogonal bypass and saves on release", () => {
   const move = vi.fn();
   const props = {

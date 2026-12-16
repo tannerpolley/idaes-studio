@@ -114,7 +114,7 @@ export default function ParetoChart({ points }: { points: ParetoPoint[] }) {
               ) : (
                 <path
                   d="M-4 -4L4 4M4 -4L-4 4"
-                  stroke="var(--oc)"
+                  stroke="var(--danger)"
                   strokeWidth="2"
                 />
               )}

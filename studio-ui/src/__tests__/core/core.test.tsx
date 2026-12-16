@@ -21,7 +21,7 @@ import { UnitNode, type UnitFlowNode } from "../../canvas/UnitNode";
 import { readFileSync } from "node:fs";
 import { icons } from "../../canvas/icons";
 import { layoutGraph } from "../../canvas/layoutEngine";
-import { graphOf, type Unit } from "../../canvas/graph";
+import { dmMembers, graphOf, type Unit } from "../../canvas/graph";
 import { WorkspaceLayout } from "../../shell/WorkspaceLayout";
 import type { ModelProjection, WsEvent } from "../../api/contracts";
 
@@ -184,6 +184,46 @@ it("renders all 36 theme-aware symbols, port directions and simultaneous EO badg
   for (const badge of ["code", "MCP:agent", "+1 uc", "+1 oc", "KKT 1"])
     expect(screen.getAllByText(badge)).toHaveLength(36);
   expect(screen.getAllByTitle("hooks.py:14")).toHaveLength(36);
+});
+it("counts only local underconstrained variables and overconstrained equations", () => {
+  const uc = ["fs.M.T", "fs.M.P", "fs.M.balance"];
+  const oc = ["fs.M.F", "fs.M.flow", "fs.M.spec", "fs.M.limit"];
+  const members = dmMembers({
+    underconstrained: [
+      { variables: [...uc.slice(0, 2), "fs.H.T"], equations: [uc[2]] },
+    ],
+    overconstrained: [
+      { variables: [oc[0]], equations: [...oc.slice(1), "fs.H.spec"] },
+    ],
+  });
+  const data: Unit = {
+    name: "M",
+    type_id: "Mixer",
+    ports: [],
+    members,
+    overlay: { uc, oc, max_residual: 0.02 },
+  };
+  const { container } = render(
+    <ReactFlowProvider>
+      <UnitNode {...({ id: "M", data } as NodeProps<UnitFlowNode>)} />
+    </ReactFlowProvider>,
+  );
+  expect(screen.getByText("+2 uc")).toBeTruthy();
+  expect(screen.getByText("+3 oc")).toBeTruthy();
+  expect(container.querySelector(".unit-residual-ring.high")).toBeTruthy();
+  expect(container.querySelector("article")!.style.color).toBe("");
+});
+it("uses a dedicated outlet color distinct from the overconstrained color in both themes", () => {
+  const css = readFileSync("src/styles/studio.css", "utf8");
+  expect(css).toMatch(
+    /\.unit \.react-flow__handle\.source\s*\{\s*color: var\(--port-out\)/,
+  );
+  const colors = Array.from(
+    css.matchAll(/--port-out: (#[0-9a-f]+);/g),
+    (m) => m[1],
+  );
+  expect(colors).toHaveLength(2);
+  for (const color of colors) expect(css).not.toContain("--oc: " + color);
 });
 it("routes a recycle orthogonally between fixed ports", async () => {
   const graph = graphOf({

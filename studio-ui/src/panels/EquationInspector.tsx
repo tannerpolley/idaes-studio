@@ -23,7 +23,7 @@ export function Dual({
 }) {
   return dual == null ? null : (
     <span className="dual">
-      m.dual {dual}{" "}
+      m.dual {Number(dual.toPrecision(4))}{" "}
       {units ? "objective / (" + units + ")" : "objective / constraint unit"}
     </span>
   );

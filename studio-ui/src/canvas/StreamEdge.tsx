@@ -30,7 +30,11 @@ export function ConnectionPreview(p: ConnectionLineComponentProps) {
   });
   const marker = "url(#" + id + ")";
   return (
-    <g color={p.connectionStatus === "invalid" ? "var(--oc)" : "var(--accent)"}>
+    <g
+      color={
+        p.connectionStatus === "invalid" ? "var(--danger)" : "var(--accent)"
+      }
+    >
       <defs>
         <marker
           id={id}
@@ -126,6 +130,7 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
     };
   });
   const best = segments.reduce((a, b) => (a.length >= b.length ? a : b));
+  const { uc = [], oc = [] } = data?.overlay ?? {};
   const stream = data?.stream;
   const readout = Object.entries(stream?.values ?? {})
     .filter(([k]) => /flow|temp|press|^[FTP]$/i.test(k))
@@ -161,6 +166,8 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
           strokeDasharray: data?.recycle ? "7 5" : undefined,
         }}
       />
+      {!!oc.length && <path className="stream-highlight oc" d={path} />}
+      {!!uc.length && <path className="stream-highlight uc" d={path} />}
       {data?.move && (
         <g
           className="grips"
@@ -222,11 +229,21 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
           }
           className={"stream nodrag nopan" + (selected ? " selected" : "")}
           style={{
-            transform: `translate(-50%,-50%) translate(${best.x + (best.horizontal ? 0 : 22)}px,${best.y - (best.horizontal ? 17 : 0)}px)`,
+            transform: `translate(-50%,-50%) translate(${best.x + (best.horizontal ? 0 : 22 + (uc.length ? 11 : 0) + (oc.length ? 11 : 0))}px,${best.y - (best.horizontal ? 17 : 0)}px)`,
           }}
           title={readout}
         >
           {data?.name}
+          {!!uc.length && (
+            <small className="uc" title={uc.join("\n")}>
+              uc
+            </small>
+          )}
+          {!!oc.length && (
+            <small className="oc" title={oc.join("\n")}>
+              oc
+            </small>
+          )}
           {readout && <span>{readout}</span>}
         </button>
       </EdgeLabelRenderer>

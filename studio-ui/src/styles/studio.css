@@ -14,6 +14,10 @@
   --pipe: #80a6c0;
   --mask: #10151ca6;
   --ok: #59dfb1;
+  --port-in: var(--accent);
+  --port-out: #49d5d7;
+  --heat: #ff935a;
+  --danger: #ff947e;
   --uc: #ffc05e;
   --oc: #ff728a;
   --kkt: #c2a0ff;
@@ -48,6 +52,9 @@
   --pipe: #466e8c;
   --mask: #e8eff6aa;
   --ok: #007356;
+  --port-out: #007579;
+  --heat: #c34b10;
+  --danger: #b13721;
   --uc: #965600;
   --oc: #be193c;
   --kkt: #7541c3;
@@ -181,9 +188,11 @@ details button {
 .uc {
   color: var(--uc);
 }
-.oc,
-.error {
+.oc {
   color: var(--oc);
+}
+.error {
+  color: var(--danger);
 }
 .kkt {
   color: var(--kkt);
@@ -204,7 +213,7 @@ details button {
   padding: 0 14px;
 }
 .cancel {
-  background: var(--oc);
+  background: var(--danger);
 }
 .command :is(.run, .cancel):enabled:hover {
   background: var(--text);
@@ -424,6 +433,17 @@ details button {
     0 0 4px color-mix(in srgb, var(--accent) 48%, transparent)
   );
 }
+.unit-residual-ring {
+  position: absolute;
+  pointer-events: none;
+  inset: 17px 19px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--heat);
+  opacity: 0.4;
+}
+.unit-residual-ring.high {
+  opacity: 0.85;
+}
 .unit.under .symbol:before,
 .unit.over .symbol:after {
   content: "";
@@ -451,7 +471,7 @@ details button {
   text-align: center;
 }
 .unit.side-label .unit-caption {
-  left: calc(100% + 2px);
+  left: calc(50% + var(--body-radius, 39px) + 8px);
   top: 66%;
   transform: none;
 }
@@ -499,10 +519,10 @@ details button {
   background: transparent;
   width: 20px;
   height: 20px;
-  color: var(--accent);
+  color: var(--port-in);
 }
 .unit .react-flow__handle.source {
-  color: var(--oc);
+  color: var(--port-out);
 }
 .unit .react-flow__handle svg {
   pointer-events: none;
@@ -533,6 +553,22 @@ details button {
   :is(.target.react-flow__handle-bottom, .source.react-flow__handle-top)
   svg {
   rotate: -90deg;
+}
+.stream-highlight {
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+.stream-highlight.uc {
+  stroke-dasharray: 7 5;
+}
+.stream small {
+  font: 600 11px var(--mono);
+  background: var(--raised);
+  padding: 1px 3px;
+  border-radius: 5px;
+  margin-left: 3px;
 }
 .stream {
   height: auto;
