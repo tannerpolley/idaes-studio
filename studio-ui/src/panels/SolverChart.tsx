@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from "react";
+import { useStudioStore } from "../state/studioStore";
+import type uPlot from "uplot";
+import "uplot/dist/uPlot.min.css";
+export default function SolverChart() {
+  const rows = useStudioStore((s) => s.iterations),
+    theme = useStudioStore((s) => s.theme);
+  const [raw, toggle] = useState(false),
+    [fallback, fail] = useState(false);
+  const root = useRef<HTMLDivElement>(null),
+    plot = useRef<uPlot | null>(null);
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    const el = root.current;
+    if (!el || !hasRows || raw || fallback) return;
+    if (!window.ResizeObserver || !el.clientWidth || !el.clientHeight) {
+      fail(true);
+      return;
+    }
+    let closed = false,
+      observer: ResizeObserver | undefined;
+    import("uplot")
+      .then(({ default: Plot }) => {
+        if (closed) return;
+        const color = (name: string) =>
+          getComputedStyle(el)
+            .getPropertyValue("--" + name)
+            .trim();
+        const axis = {
+          stroke: color("muted"),
+          grid: { stroke: color("border") },
+          ticks: { show: false },
+          font: "10px monospace",
+        };
+        const chart = (plot.current = new Plot(
+          {
+            width: el.clientWidth,
+            height: el.clientHeight,
+            padding: [8, 12, 0, 0],
+            scales: { x: { time: false }, y: { distr: 3 } },
+            axes: [
+              { ...axis, size: 22 },
+              {
+                ...axis,
+                size: 64,
+                values: (_, vals) => vals.map((v) => v?.toExponential() ?? ""),
+              },
+            ],
+            legend: { show: false },
+            series: [
+              { label: "Iteration" },
+              { label: "inf_pr", stroke: color("accent"), width: 1.6 },
+              {
+                label: "inf_du",
+                stroke: color("kkt"),
+                width: 1.6,
+                dash: [5, 3],
+              },
+            ],
+            hooks: {
+              draw: [
+                (u) => {
+                  const ctx = u.ctx;
+                  ctx.save();
+                  ctx.strokeStyle = color("uc");
+                  for (const row of useStudioStore.getState().iterations)
+                    if (row.restoration) {
+                      const x = u.valToPos(row.iter, "x", true);
+                      ctx.beginPath();
+                      ctx.moveTo(x, u.bbox.top);
+                      ctx.lineTo(x, u.bbox.top + u.bbox.height);
+                      ctx.stroke();
+                    }
+                  ctx.restore();
+                },
+              ],
+            },
+          },
+          undefined,
+          el,
+        ));
+        observer = new ResizeObserver(() => {
+          if (el.clientHeight && el.clientWidth)
+            chart.setSize({ width: el.clientWidth, height: el.clientHeight });
+        });
+        observer.observe(el);
+        update();
+      })
+      .catch(() => {
+        if (!closed) fail(true);
+      });
+    return () => {
+      closed = true;
+      observer?.disconnect();
+      plot.current?.destroy();
+      plot.current = null;
+    };
+  }, [raw, theme, hasRows, fallback]);
+  function update() {
+    const rows = useStudioStore.getState().iterations;
+    // Zero has no position on a log scale. Preserve it in the iteration log.
+    plot.current?.setData([
+      rows.map((r) => r.iter),
+      ...(["inf_pr", "inf_du"] as const).map((k) =>
+        rows.map((r) => (r[k] > 0 ? r[k] : null)),
+      ),
+    ]);
+  }
+  useEffect(update, [rows]);
+  return (
+    <div className="sp convergence">
+      <div className="line">
+        <span className="primal">━ inf_pr</span>
+        <span className="dual">┅ inf_du</span>
+        <span className="uc">│ restoration</span>
+        <button aria-pressed={raw} onClick={() => toggle(!raw)}>
+          Raw log
+        </button>
+      </div>
+      {!hasRows ? (
+        <p>Waiting for IPOPT iterations</p>
+      ) : raw || fallback ? (
+        <pre>
+          {[
+            "iter obj inf_pr inf_du lg_mu d_norm lg_rg alpha_du alpha_pr ls",
+            ...rows.map((r) =>
+              [
+                r.iter + (r.restoration ? "r" : ""),
+                r.obj,
+                r.inf_pr,
+                r.inf_du,
+                r.lg_mu,
+                r.d_norm,
+                r.lg_rg,
+                r.alpha_du,
+                r.alpha_pr,
+                r.ls,
+              ]
+                .map((v) => v ?? "—")
+                .join(" "),
+            ),
+          ].join("\n")}
+        </pre>
+      ) : (
+        <div
+          ref={root}
+          className="plot"
+          aria-label="IPOPT log infeasibility by iteration"
+        />
+      )}
+    </div>
+  );
+}

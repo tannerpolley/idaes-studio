@@ -1,3 +1,4 @@
+import { recordActivity } from "./panels/ActivityFeed";
 import { useEffect } from "react";
 import { api } from "./api/http";
 import { connectWs } from "./api/ws";
@@ -41,6 +42,7 @@ export default function App({
     };
     const close = connectWs(
       (event) => {
+        recordActivity(event);
         setStudio((s) => applyWsEvent(s, event));
         if (event.actor.toLowerCase().startsWith("mcp:")) {
           clearTimeout(timer);
