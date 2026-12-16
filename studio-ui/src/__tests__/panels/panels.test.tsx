@@ -1,0 +1,267 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { api } from "../../api/http";
+import {
+  initialState,
+  setStudio,
+  useStudioStore,
+} from "../../state/studioStore";
+import panels from "../../panels";
+import type { ModelProjection } from "../../api/contracts";
+const model: ModelProjection = {
+  rev: 4,
+  state_seq: 2,
+  dof: 0,
+  struct_hash: "abc",
+  variables: [{ name: "fs.H.T", value: 300, fixed: true }],
+};
+beforeEach(() =>
+  setStudio({ ...initialState, projection: model, rev: 4, stateSeq: 2 }),
+);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+it("previews a spec flip before committing the same batch", async () => {
+  const Panel = panels["Specs & Flip"];
+  const patch = vi
+    .spyOn(api, "patch")
+    .mockResolvedValueOnce({
+      ...model,
+      dry_run: true,
+      ok: true,
+      dof_before: 0,
+      dof_after: 1,
+      warnings: ["DM underconstrained"],
+    })
+    .mockResolvedValueOnce({ ...model, rev: 5, dry_run: false, ok: true });
+  vi.spyOn(api, "model").mockResolvedValue({ ...model, rev: 5 });
+  render(<Panel />);
+  fireEvent.click(screen.getByText("Unfix"));
+  expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(true);
+  await screen.findByText("DOF 0 → 1");
+  expect(screen.getByText("DM underconstrained")).toBeTruthy();
+  const body = {
+    expected_rev: 4,
+    ops: [{ op: "unfix_spec", target: "fs.H.T" }],
+  };
+  expect(patch).toHaveBeenCalledExactlyOnceWith({ ...body, dry_run: true });
+  fireEvent.click(screen.getByText("Commit"));
+  await waitFor(() => expect(useStudioStore.getState().rev).toBe(5));
+  expect(patch).toHaveBeenLastCalledWith(body);
+});
+it("discards a preview when the draft changes", async () => {
+  const Panel = panels["Specs & Flip"];
+  vi.spyOn(api, "patch").mockResolvedValue({
+    ...model,
+    dry_run: true,
+    ok: true,
+    dof_before: 0,
+    dof_after: 1,
+  });
+  render(<Panel />);
+  fireEvent.click(screen.getByText("Unfix"));
+  await screen.findByText("DOF 0 → 1");
+  fireEvent.change(screen.getByLabelText("Upper"), {
+    target: { value: "350" },
+  });
+  expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByText("Discard"));
+  expect(screen.queryByText("Commit")).toBeNull();
+});
+it("renders symbolic, truncated and plain equations with shadow prices", async () => {
+  const Panel = panels["Equations & Duals"];
+  vi.spyOn(api, "inspect").mockResolvedValue({
+    total: 3,
+    projection: {
+      ...model,
+      equations: [
+        {
+          active: true,
+          name: "eq",
+          latex: "x^2=1",
+          dual: 5,
+          units: "mol",
+          residual: -0.01,
+        },
+        {
+          active: true,
+          name: "large",
+          latex_truncated: true,
+          latex: "Too large",
+        },
+        { active: true, name: "fallback", latex: "\\unknowncommand" },
+      ],
+    },
+  });
+  const { container } = render(<Panel />);
+  await screen.findByText(/m.dual 5.*mol/);
+  expect(container.querySelectorAll(".katex")).toHaveLength(1);
+  expect(screen.getByText(/Expression truncated/)).toBeTruthy();
+  expect(screen.getByText("\\unknowncommand")).toBeTruthy();
+  expect(screen.getByText(/1.000e-2/)).toBeTruthy();
+});
+it("shows both DM imbalances at zero DOF and preserves exclusions", () => {
+  setStudio({
+    diagnostics: {
+      dof: 0,
+      dm: {
+        underconstrained: [{ variables: ["fs.H.x"] }],
+        overconstrained: [{ equations: ["fs.M.c"] }],
+      },
+      known_benign: [{ code: "B", message: "Harmless", reason: "boundary" }],
+      unsupported: [{ name: "box", reason: "external", type_id: "Grey" }],
+    },
+  });
+  render(<panels.Diagnostics />);
+  for (const text of [
+    /DOF 0/,
+    /Underconstrained · 1/,
+    /Overconstrained · 1/,
+    /Known benign · 1/,
+    /Harmless/,
+    /box \(Grey\)/,
+  ])
+    expect(screen.getByText(text)).toBeTruthy();
+});
+it("retains restoration rows and exact zeros without a canvas", () => {
+  setStudio({
+    iterations: [
+      { iter: 4, obj: 5, inf_pr: 0, inf_du: 0.2, restoration: true },
+    ],
+  });
+  render(<panels.Solver />);
+  expect(screen.getByText(/4r 5 0 0.2/)).toBeTruthy();
+});
+it("loads only converged points into a detached preview", async () => {
+  const Panel = panels["Optimize & Pareto"];
+  const snapshot = { ...model, rev: 1, topology: { units: { H: {} } } };
+  const fetch = vi
+    .fn()
+    .mockResolvedValue({ ok: true, json: async () => snapshot });
+  vi.stubGlobal("fetch", fetch);
+  vi.spyOn(api, "solve").mockResolvedValue({
+    job_id: "a",
+    status: "converged",
+    run: {
+      ...model,
+      actor: "ui",
+      job_id: "a",
+      started_at: "",
+      finished_at: "",
+      mode: "optimize",
+      status: "converged",
+      pareto: [
+        { epsilon: 1, status: "converged", objective: 42, snapshot: "first" },
+        { epsilon: 2, status: "infeasible" },
+      ],
+    },
+  });
+  setStudio({
+    projection: {
+      ...model,
+      topology: {
+        optimization: { studies: [{ name: "demo", values: [1, 2] }] },
+      },
+    },
+  });
+  render(<Panel />);
+  fireEvent.click(screen.getByText("Run sweep"));
+  fireEvent.click(await screen.findByRole("img", { name: /infeasible/ }));
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /ε 1/ }));
+  await waitFor(() =>
+    expect(useStudioStore.getState().paretoPreviewSnapshot).toEqual(snapshot),
+  );
+  expect(useStudioStore.getState().paretoPreviewSnapshot).not.toBe(snapshot);
+  expect(useStudioStore.getState().rev).toBe(4);
+  expect(fetch.mock.calls[0][0]).toContain("/first/model");
+});
+it("writes the selected MCP config", async () => {
+  const Panel = panels["Connect Agent"];
+  const connect = vi
+    .spyOn(api, "connect")
+    .mockResolvedValue({ url: "http://127.0.0.1:8765/mcp" });
+  render(<Panel />);
+  await screen.findByText("http://127.0.0.1:8765/mcp");
+  fireEvent.click(screen.getByText("Write .cursor/mcp.json"));
+  await screen.findByText("Wrote .cursor/mcp.json");
+  expect(connect).toHaveBeenLastCalledWith({ client: "cursor" });
+});
+it("decodes SSE tool calls and assistant deltas", async () => {
+  const events = [
+    { type: "tool_call", name: "run_diagnostics", arguments: {}, call_id: "a" },
+    { type: "tool_result", call_id: "a", result: { dof: 0 } },
+    { type: "delta", text: "All " },
+    { type: "delta", text: "square" },
+    { type: "done", tool_calls: 1 },
+  ];
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(
+        events.map((e) => "data: " + JSON.stringify(e) + "\r\n\r\n").join(""),
+      ),
+    );
+  vi.stubGlobal("fetch", fetch);
+  render(<panels.Chat />);
+  fireEvent.change(screen.getByLabelText("Message"), {
+    target: { value: "Check DOF" },
+  });
+  fireEvent.click(screen.getByText("Send"));
+  await screen.findByText(/All square/);
+  expect(screen.getByText("run_diagnostics")).toBeTruthy();
+  expect(fetch.mock.calls[0][0]).toBe("/api/chat");
+});
+
+it("jumps from an inspected code component to a numbered read-only source line", async () => {
+  const Files = panels["Project Files"];
+  const Panel = panels["Equations & Duals"];
+  vi.spyOn(api, "inspect").mockResolvedValue({
+    total: 1,
+    projection: {
+      ...model,
+      equations: [
+        {
+          active: true,
+          name: "eq",
+          origin: "code",
+          source: "custom/reactor.py:2",
+        },
+      ],
+    },
+  });
+  vi.spyOn(api, "files").mockResolvedValue({ files: ["custom/reactor.py"] });
+  const fetch = vi.fn().mockResolvedValue(new Response("first\nconstraint\n"));
+  vi.stubGlobal("fetch", fetch);
+  render(<Panel />);
+  fireEvent.click(await screen.findByText(/custom\/reactor.py:2/));
+  expect(useStudioStore.getState().leftRailTab).toBe("Project Files");
+  render(<Files />);
+  const line = await screen.findByText("constraint");
+  expect(line.className).toBe("highlight");
+  expect(line.textContent).toBe("2constraint");
+  expect(fetch.mock.calls[0][0]).toBe("/api/files?path=custom%2Freactor.py");
+});
+it("labels a binding inequality using the inspected body and bound", () => {
+  const Panel = panels["Optimize & Pareto"];
+  setStudio({
+    projection: {
+      ...model,
+      topology: { equation_bodies: { limit: 0.250000001 } },
+      equations: [
+        { active: true, name: "limit", ub: 0.25, dual: -2, units: "mol/s" },
+      ],
+    },
+  });
+  render(<Panel />);
+  expect(screen.getByText("Active bound")).toBeTruthy();
+  expect(screen.getByText(/m.dual -2/)).toBeTruthy();
+});
