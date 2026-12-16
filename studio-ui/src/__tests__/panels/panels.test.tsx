@@ -30,7 +30,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 it("previews a spec flip before committing the same batch", async () => {
-  const Panel = panels["Specs & Flip"];
+  const Panel = panels["Specifications"];
   const patch = vi
     .spyOn(api, "patch")
     .mockResolvedValueOnce({
@@ -44,7 +44,9 @@ it("previews a spec flip before committing the same batch", async () => {
     .mockResolvedValueOnce({ ...model, rev: 5, dry_run: false, ok: true });
   vi.spyOn(api, "model").mockResolvedValue({ ...model, rev: 5 });
   render(<Panel />);
-  fireEvent.click(screen.getByText("Unfix"));
+  fireEvent.change(screen.getByLabelText(/ specification$/), {
+    target: { value: "Calculated" },
+  });
   expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(true);
   await screen.findByText("DOF 0 → 1");
   expect(screen.getByText("DM underconstrained")).toBeTruthy();
@@ -58,7 +60,7 @@ it("previews a spec flip before committing the same batch", async () => {
   expect(patch).toHaveBeenLastCalledWith(body);
 });
 it("discards a preview when the draft changes", async () => {
-  const Panel = panels["Specs & Flip"];
+  const Panel = panels["Specifications"];
   vi.spyOn(api, "patch").mockResolvedValue({
     ...model,
     dry_run: true,
@@ -67,9 +69,11 @@ it("discards a preview when the draft changes", async () => {
     dof_after: 1,
   });
   render(<Panel />);
-  fireEvent.click(screen.getByText("Unfix"));
+  fireEvent.change(screen.getByLabelText(/ specification$/), {
+    target: { value: "Calculated" },
+  });
   await screen.findByText("DOF 0 → 1");
-  fireEvent.change(screen.getByLabelText("Upper"), {
+  fireEvent.change(screen.getByLabelText("Max"), {
     target: { value: "350" },
   });
   expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(true);
@@ -77,7 +81,7 @@ it("discards a preview when the draft changes", async () => {
   expect(screen.queryByText("Commit")).toBeNull();
 });
 it("renders symbolic, truncated and plain equations with shadow prices", async () => {
-  const Panel = panels["Equations & Duals"];
+  const Panel = panels["Equations"];
   vi.spyOn(api, "inspect").mockResolvedValue({
     total: 3,
     projection: {
@@ -102,7 +106,9 @@ it("renders symbolic, truncated and plain equations with shadow prices", async (
     },
   });
   const { container } = render(<Panel />);
-  await screen.findByText(/m.dual 5.*mol/);
+  await screen.findByText(/Shadow Price 5.*mol/);
+  expect(container.querySelector(".katex")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Show technical paths"));
   expect(container.querySelectorAll(".katex")).toHaveLength(1);
   expect(screen.getByText(/Expression truncated/)).toBeTruthy();
   expect(screen.getByText("\\unknowncommand")).toBeTruthy();
@@ -141,7 +147,7 @@ it("retains restoration rows and exact zeros without a canvas", () => {
   expect(screen.getByText(/4r 5 0 0.2/)).toBeTruthy();
 });
 it("loads only converged points into a detached preview", async () => {
-  const Panel = panels["Optimize & Pareto"];
+  const Panel = panels["Optimization"];
   const snapshot = { ...model, rev: 1, topology: { units: { H: {} } } };
   const fetch = vi
     .fn()
@@ -185,7 +191,7 @@ it("loads only converged points into a detached preview", async () => {
   expect(fetch.mock.calls[0][0]).toContain("/first/model");
 });
 it("writes the selected MCP config", async () => {
-  const Panel = panels["Connect Agent"];
+  const Panel = panels["Connect AI"];
   const connect = vi
     .spyOn(api, "connect")
     .mockResolvedValue({ url: "http://127.0.0.1:8765/mcp" });
@@ -223,7 +229,7 @@ it("decodes SSE tool calls and assistant deltas", async () => {
 
 it("jumps from an inspected code component to a numbered read-only source line", async () => {
   const Files = panels["Project Files"];
-  const Panel = panels["Equations & Duals"];
+  const Panel = panels["Equations"];
   vi.spyOn(api, "inspect").mockResolvedValue({
     total: 1,
     projection: {
@@ -242,6 +248,7 @@ it("jumps from an inspected code component to a numbered read-only source line",
   const fetch = vi.fn().mockResolvedValue(new Response("first\nconstraint\n"));
   vi.stubGlobal("fetch", fetch);
   render(<Panel />);
+  fireEvent.click(screen.getByLabelText("Show technical paths"));
   fireEvent.click(await screen.findByText(/custom\/reactor.py:2/));
   expect(useStudioStore.getState().leftRailTab).toBe("Project Files");
   render(<Files />);
@@ -251,7 +258,7 @@ it("jumps from an inspected code component to a numbered read-only source line",
   expect(fetch.mock.calls[0][0]).toBe("/api/files?path=custom%2Freactor.py");
 });
 it("labels a binding inequality using the inspected body and bound", () => {
-  const Panel = panels["Optimize & Pareto"];
+  const Panel = panels["Optimization"];
   setStudio({
     projection: {
       ...model,
@@ -263,5 +270,55 @@ it("labels a binding inequality using the inspected body and bound", () => {
   });
   render(<Panel />);
   expect(screen.getByText("Active bound")).toBeTruthy();
-  expect(screen.getByText(/m.dual -2/)).toBeTruthy();
+  expect(screen.getByText(/Shadow Price -2/)).toBeTruthy();
+});
+it("converts displayed pressure and bounds only when edited", async () => {
+  const Panel = panels.Specifications;
+  const target = "fs.H.pressure";
+  setStudio({
+    projection: {
+      ...model,
+      variables: [
+        {
+          name: target,
+          value: 800000,
+          units: "kg/m/s**2",
+          lb: 20000,
+          ub: 2000000,
+          fixed: true,
+        },
+        { name: "fs.gas.PR_kappa", fixed: true, value: 1 },
+      ],
+    },
+  });
+  const patch = vi
+    .spyOn(api, "patch")
+    .mockResolvedValue({ ...model, dry_run: true, ok: true });
+  render(<Panel />);
+  expect(screen.getAllByLabelText("Value")).toHaveLength(1);
+  expect(screen.getByDisplayValue("8.0")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Pressure unit/), {
+    target: { value: "kPa" },
+  });
+  expect(screen.getByDisplayValue("800")).toBeTruthy();
+  expect(patch).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Min"), { target: { value: "30" } });
+  fireEvent.change(screen.getByLabelText("Value"), {
+    target: { value: "750" },
+  });
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith({
+      expected_rev: 4,
+      dry_run: true,
+      ops: [
+        { op: "set_bounds", target, lb: 30000, ub: 2000000 },
+        { op: "set_spec", target, value: 750000, fixed: true },
+      ],
+    }),
+  );
+  fireEvent.click(screen.getByLabelText("Show advanced / internal variables"));
+  expect(screen.getAllByLabelText("Value")).toHaveLength(2);
+  expect(screen.queryByText("fs.gas.PR_kappa")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Show technical paths"));
+  expect(screen.getByText("fs.gas.PR_kappa")).toBeTruthy();
 });

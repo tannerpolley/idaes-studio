@@ -2,25 +2,25 @@
   box-sizing: border-box;
 }
 .workspace {
-  --bg: #10151c;
-  --surface: #181f28;
-  --raised: #222d39;
-  --border: #303c49;
-  --text: #e4ebf4;
-  --muted: #9baec2;
-  --accent: #79c7ff;
-  --ink: #092136;
-  --grid: #344151;
-  --pipe: #80a6c0;
-  --mask: #10151ca6;
-  --ok: #59dfb1;
+  --bg: #111111;
+  --surface: #1c1c1c;
+  --raised: #303030;
+  --border: #434343;
+  --text: #f4f4f5;
+  --muted: #b4b4b4;
+  --accent: #f4f4f5;
+  --ink: #111111;
+  --grid: #303030;
+  --pipe: #f4f4f5;
+  --mask: #111111a6;
+  --ok: #77af89;
   --port-in: var(--accent);
-  --port-out: #49d5d7;
-  --heat: #ff935a;
-  --danger: #ff947e;
-  --uc: #ffc05e;
-  --oc: #ff728a;
-  --kkt: #c2a0ff;
+  --port-out: #d4d4d8;
+  --heat: #c59153;
+  --danger: #e18d89;
+  --uc: #d8a64e;
+  --oc: #e18d89;
+  --kkt: #b4b4b4;
   color-scheme: dark;
   font:
     13px/1.4 "IBM Plex Sans",
@@ -40,24 +40,24 @@
 }
 .workspace[data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f6fa;
-  --surface: #fff;
-  --raised: #e8eff6;
-  --border: #cfdae5;
-  --text: #142639;
-  --muted: #52687d;
-  --accent: #0067ab;
-  --ink: white;
-  --grid: #c3cfda;
-  --pipe: #466e8c;
-  --mask: #e8eff6aa;
-  --ok: #007356;
-  --port-out: #007579;
-  --heat: #c34b10;
-  --danger: #b13721;
-  --uc: #965600;
-  --oc: #be193c;
-  --kkt: #7541c3;
+  --bg: #ffffff;
+  --surface: #f8f8f8;
+  --raised: #eaeaea;
+  --border: #d4d4d8;
+  --text: #18181b;
+  --muted: #52525b;
+  --accent: #111111;
+  --ink: #ffffff;
+  --grid: #e5e7eb;
+  --pipe: #18181b;
+  --mask: #ffffffaa;
+  --ok: #39734c;
+  --port-out: #3f3f46;
+  --heat: #a66a22;
+  --danger: #a13232;
+  --uc: #996000;
+  --oc: #b43232;
+  --kkt: #52525b;
 }
 .workspace > * {
   min-width: 0;
@@ -148,7 +148,7 @@ aside header svg {
 details {
   position: relative;
 }
-details > div {
+.command details > div {
   position: absolute;
   top: 40px;
   background: var(--surface);
@@ -183,7 +183,7 @@ details button {
   font-weight: 600;
 }
 .ok {
-  color: var(--ok);
+  color: var(--text);
 }
 .uc {
   color: var(--uc);
@@ -429,9 +429,8 @@ details button {
 }
 .unit.selected .symbol {
   color: var(--accent);
-  filter: drop-shadow(
-    0 0 4px color-mix(in srgb, var(--accent) 48%, transparent)
-  );
+  outline: 1px dotted var(--muted);
+  outline-offset: 5px;
 }
 .unit-residual-ring {
   position: absolute;
@@ -469,6 +468,9 @@ details button {
 .unit-caption {
   top: calc(100% - 3px);
   text-align: center;
+}
+.unit.terminal .unit-caption {
+  top: calc(100% - 20px);
 }
 .unit.side-label .unit-caption {
   left: calc(50% + var(--body-radius, 39px) + 8px);
@@ -664,4 +666,25 @@ details button {
   .agent {
     max-width: 126px;
   }
+}
+.command > button:not(.run, .cancel),
+.sp button:not(.catalog-item),
+.segmented button[aria-pressed="true"] {
+  background: var(--bg);
+  border-color: var(--border);
+}
+.command > button:not(.run, .cancel):enabled:hover,
+.sp button:enabled:hover {
+  background: var(--raised);
+}
+.segmented {
+  background: var(--raised);
+}
+.inspector nav button {
+  flex: 1 0 29%;
+}
+.unit .react-flow__handle.target svg {
+  fill: var(--bg);
+  stroke: var(--port-in);
+  stroke-width: 1.4;
 }

@@ -4,7 +4,7 @@ type SlotName =
   | (typeof bottomTabs)[number]
   | (typeof leftTabs)[number]
   | (typeof rightTabs)[number]
-  | "Connect Agent";
+  | "Connect AI";
 export type Panels = Partial<Record<SlotName, ComponentType>>;
 export function Slot({ panels, name }: { panels: Panels; name: SlotName }) {
   const Component = panels[name];

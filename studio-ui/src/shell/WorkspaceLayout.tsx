@@ -14,7 +14,7 @@ export function WorkspaceLayout({
   panels?: Panels;
 }) {
   const { theme, error, connectOpen } = useStudioStore();
-  const ConnectAgent = panels["Connect Agent"];
+  const ConnectAgent = panels["Connect AI"];
   return (
     <div className="workspace" data-theme={theme}>
       <TopCommandBar />
@@ -38,7 +38,7 @@ export function WorkspaceLayout({
           <ConnectAgent />
         ) : (
           <div className="error">
-            Connect Agent panel unavailable
+            Connect AI panel unavailable
             <button
               aria-label="Close"
               onClick={() => setStudio({ connectOpen: false })}

@@ -10,11 +10,11 @@ import type {
 } from "../api/contracts";
 import { api } from "../api/http";
 export const rightTabs = [
-  "Specs & Flip",
+  "Specifications",
   "Streams",
-  "Equations & Duals",
+  "Equations",
   "Diagnostics",
-  "Optimize & Pareto",
+  "Optimization",
 ] as const;
 export const bottomTabs = ["Solver", "Activity", "Chat"] as const;
 export const leftTabs = ["Palette", "Project Files", "Snapshots"] as const;
@@ -62,8 +62,8 @@ export const initialState: StudioState = {
   activeBottomTab: bottomTabs[0],
   leftRailTab: leftTabs[0],
   leftRailOpen: false,
-  bottomDrawerOpen: true,
-  theme: "dark",
+  bottomDrawerOpen: false,
+  theme: "light",
   paretoPreviewSnapshot: null,
   mcpActivityFeed: [],
   recentMcpEditUnitIds: [],

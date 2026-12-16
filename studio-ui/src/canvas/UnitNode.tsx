@@ -1,3 +1,5 @@
+import { useStudioStore } from "../state/studioStore";
+import { label, qualified } from "../utils/engineeringFormat";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { equipment } from "./icons";
@@ -27,8 +29,11 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
   } = u.overlay ?? {};
   const ucCount = count(uc, u.members?.uc);
   const ocCount = count(oc, u.members?.oc);
+  const hasResult = useStudioStore(
+    (s) => s.solveStatus !== null && !s.paretoPreviewSnapshot,
+  );
   const heat =
-    max_residual && max_residual > 1e-6
+    hasResult && max_residual && max_residual > 1e-6
       ? max_residual > 1e-3
         ? "high"
         : "moderate"
@@ -62,11 +67,12 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
         uc.length && "under",
         oc.length && "over",
         bottom && "side-label",
+        u.ports.every((p) => p.role === "inlet") && "terminal",
       ]
         .filter(Boolean)
         .join(" ")}
       style={{ width, height }}
-      title={heat ? "Residual " + max_residual : u.type_id}
+      title={heat ? "Residual " + max_residual : label(u.type_id)}
     >
       <svg className="nozzles" width={width} height={height}>
         {u.ports.map((p) => {
@@ -101,38 +107,38 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
             .slice(0, 2)
             .map(([k, v]) =>
               typeof v === "number"
-                ? k + " " + Number(v.toPrecision(4))
+                ? label(k) + " " + Number(v.toPrecision(4))
                 : (v ?? "—"),
             )
             .join(" · ")}
         </footer>
       </div>
       <div className="badges">
-        {u.origin === "code" && <small title={u.source}>code</small>}
+        {u.origin === "code" && <small title="Custom equipment">Custom</small>}
         {!!ucCount && (
-          <span title={uc.join("\n")} className="uc">
-            +{ucCount} uc
+          <span title={uc.map(qualified).join("\n")} className="uc">
+            Variables {ucCount}
           </span>
         )}
         {!!ocCount && (
-          <span title={oc.join("\n")} className="oc">
-            +{ocCount} oc
+          <span title={oc.map(qualified).join("\n")} className="oc">
+            Equations {ocCount}
           </span>
         )}
         {!!active_bounds.length && (
-          <span className="kkt" title={active_bounds.join("\n")}>
-            KKT {active_bounds.length}
+          <span className="kkt" title={active_bounds.map(qualified).join("\n")}>
+            Limits {active_bounds.length}
           </span>
         )}
       </div>
-      {u.client && <span className="pulse">MCP:{u.client}</span>}
+      {u.client && <span className="pulse">{u.client}</span>}
       {u.ports.map((p) => {
         const axis = p.side === "left" || p.side === "right" ? "top" : "left";
         return (
           <Handle
             key={p.name}
             id={p.name}
-            title={p.name}
+            title={label(p.name)}
             className={
               u.connected?.includes(p.name) ? "attached" : "port-arrow"
             }

@@ -263,3 +263,40 @@
 .rail .sp .entry .line {
   flex-wrap: wrap;
 }
+.sp input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin: 5px 7px 5px 0;
+  accent-color: var(--accent);
+}
+.specifications h3:first-child {
+  margin-top: 0;
+}
+.specifications input[type="search"] {
+  margin-bottom: 10px;
+}
+.specifications .entry strong {
+  font-family: inherit;
+  font-weight: 600;
+}
+.specifications .line > select {
+  width: 105px;
+  flex-shrink: 0;
+}
+.specifications .line + .line {
+  margin-top: 4px;
+}
+.specifications label select {
+  margin: 3px 0;
+}
+.specifications .line label:first-child {
+  flex: 1.35;
+}
+.specifications input[type="number"] {
+  font-family: inherit;
+  padding: 4px;
+}
+.specifications input::-webkit-inner-spin-button {
+  appearance: none;
+}

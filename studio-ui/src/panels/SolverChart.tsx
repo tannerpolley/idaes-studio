@@ -110,15 +110,15 @@ export default function SolverChart() {
   return (
     <div className="sp convergence">
       <div className="line">
-        <span className="primal">━ inf_pr</span>
-        <span className="dual">┅ inf_du</span>
+        <span className="primal">━ Constraint error</span>
+        <span className="dual">┅ Optimality error</span>
         <span className="uc">│ restoration</span>
         <button aria-pressed={raw} onClick={() => toggle(!raw)}>
           Raw log
         </button>
       </div>
       {!hasRows ? (
-        <p>Waiting for IPOPT iterations</p>
+        <p>Run the simulation to view convergence.</p>
       ) : raw || fallback ? (
         <pre>
           {[

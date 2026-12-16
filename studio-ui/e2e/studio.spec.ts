@@ -65,22 +65,36 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     await expect(
       page.locator(".react-flow__edge path[marker-end]"),
     ).toHaveCount(13);
-    await expect(page.locator(".dof")).toHaveText("DOF: 0");
-    await page.screenshot({ path: "/tmp/s9-live-hda-dark.png" });
+    await expect(page.locator(".dof")).toHaveText("DOF: 0 (Ready)");
+    await expect(page.locator(".unit-residual-ring")).toHaveCount(0);
+    await expect(page.locator(".workspace")).toHaveAttribute(
+      "data-theme",
+      "light",
+    );
+    await expect(page.locator("body")).not.toContainText(
+      /fs\.gas|kg\/m\/s|m\.dual|properties\[0/,
+    );
+    await expect(page.locator(".specifications")).toContainText(
+      "Toluene Molar Flow",
+    );
+    await page.screenshot({ path: "/tmp/studio-bw-main.png" });
     await units
       .filter({ has: page.getByText("T_FEED", { exact: true }) })
       .click();
-    await page.getByText("Specs & Flip", { exact: true }).click();
     await page
-      .getByPlaceholder("Filter variables")
-      .fill("flow_mol_comp[toluene]");
-    await page.getByRole("button", { name: "Unfix", exact: true }).click();
+      .getByRole("button", { name: "Specifications", exact: true })
+      .click();
+    await page
+      .getByLabel("Toluene Molar Flow specification", { exact: true })
+      .selectOption("Calculated");
     await expect(page.getByText("DOF 0 → 1")).toBeVisible();
     const commit = page.getByRole("button", { name: "Commit", exact: true });
     await expect(commit).toBeEnabled();
     const start = performance.now();
     await commit.click();
-    await expect(page.locator(".dof")).toHaveText("DOF: 1", { timeout: 1000 });
+    await expect(page.locator(".dof")).toHaveText("DOF: +1 (Underspecified)", {
+      timeout: 1000,
+    });
     const latency = performance.now() - start;
     console.log("Spec flip latency (ms)", latency);
     expect(latency).toBeLessThan(1000);
@@ -89,15 +103,15 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
         .filter({ has: page.getByText("M101", { exact: true }) })
         .locator(".badges .uc"),
     ).toBeVisible();
-    await page.screenshot({ path: "/tmp/s9-live-hda-specflip.png" });
+    await page.screenshot({ path: "/tmp/studio-bw-specflip.png" });
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".dof")).toHaveText("DOF: 0");
-    await page.getByRole("button", { name: "Run Staged Solve" }).click();
+    await expect(page.locator(".dof")).toHaveText("DOF: 0 (Ready)");
+    await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.locator(".convergence .uplot canvas")).toBeVisible({
       timeout: 60_000,
     });
     await expect(
-      page.getByRole("button", { name: "Run Staged Solve" }),
+      page.getByRole("button", { name: "Run", exact: true }),
     ).toBeEnabled();
     await page.getByText("Activity", { exact: true }).click();
     await run(
@@ -107,12 +121,9 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
           : "python"),
       ["-c", agent, url + "/mcp", tokenFile],
     );
-    await expect(page.locator(".agent")).toHaveText("MCP:s9-editor");
+    await expect(page.locator(".agent")).toHaveText("s9-editor");
     await expect(
-      page
-        .locator(".entry strong")
-        .filter({ hasText: "MCP:s9-editor" })
-        .first(),
+      page.locator(".entry strong").filter({ hasText: "s9-editor" }).first(),
     ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {

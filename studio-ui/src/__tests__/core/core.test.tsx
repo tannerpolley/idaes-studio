@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -181,9 +182,15 @@ it("renders all 36 theme-aware symbols, port directions and simultaneous EO badg
     expect(
       container.querySelectorAll(".react-flow__handle-" + side),
     ).toHaveLength(36);
-  for (const badge of ["code", "MCP:agent", "+1 uc", "+1 oc", "KKT 1"])
+  for (const badge of [
+    "Custom",
+    "agent",
+    "Variables 1",
+    "Equations 1",
+    "Limits 1",
+  ])
     expect(screen.getAllByText(badge)).toHaveLength(36);
-  expect(screen.getAllByTitle("hooks.py:14")).toHaveLength(36);
+  expect(screen.getAllByTitle("Custom equipment")).toHaveLength(36);
 });
 it("counts only local underconstrained variables and overconstrained equations", () => {
   const uc = ["fs.M.T", "fs.M.P", "fs.M.balance"];
@@ -208,8 +215,10 @@ it("counts only local underconstrained variables and overconstrained equations",
       <UnitNode {...({ id: "M", data } as NodeProps<UnitFlowNode>)} />
     </ReactFlowProvider>,
   );
-  expect(screen.getByText("+2 uc")).toBeTruthy();
-  expect(screen.getByText("+3 oc")).toBeTruthy();
+  expect(screen.getByText("Variables 2")).toBeTruthy();
+  expect(screen.getByText("Equations 3")).toBeTruthy();
+  expect(container.querySelector(".unit-residual-ring")).toBeNull();
+  act(() => setStudio({ solveStatus: "failed" }));
   expect(container.querySelector(".unit-residual-ring.high")).toBeTruthy();
   expect(container.querySelector("article")!.style.color).toBe("");
 });
@@ -275,20 +284,20 @@ it("switches inspector tabs and mode and dispatches solve then cancel", async ()
       <main />
     </WorkspaceLayout>,
   );
-  fireEvent.click(screen.getByText("DOF: 0"));
+  fireEvent.click(screen.getByText("DOF: 0 (Ready)"));
   expect(screen.getByText("Report")).toBeTruthy();
-  fireEvent.click(screen.getByText("Optimize"));
+  fireEvent.click(screen.getAllByText("Optimization")[0]);
   await waitFor(() =>
-    expect(screen.getByText("Optimize").getAttribute("aria-pressed")).toBe(
-      "true",
-    ),
+    expect(
+      screen.getAllByText("Optimization")[0].getAttribute("aria-pressed"),
+    ).toBe("true"),
   );
   expect(patch).toHaveBeenCalledWith({
     expected_rev: 3,
     ops: [{ op: "set_mode", mode: "optimize" }],
   });
-  fireEvent.click(screen.getByText("Run Staged Solve"));
-  fireEvent.click(await screen.findByText("Cancel"));
+  fireEvent.click(screen.getByText("Run"));
+  fireEvent.click(await screen.findByText("Stop"));
   expect(solve).toHaveBeenCalledWith({
     mode: "optimize",
     wait: false,
@@ -314,7 +323,7 @@ it("joins qualified stream names to keyed topology without changing the projecti
     ],
   };
   const graph = graphOf(model);
-  expect(graph.units[0].kpis).toEqual({ T: "354 K", P: "2 bar" });
+  expect(graph.units[0].kpis).toEqual({ T: "354 K", P: "2.0 bar" });
   expect(graph.arcs[0].stream?.name).toBe("fs.pipe");
   expect(model.topology.arcs.pipe).not.toHaveProperty("stream");
 });

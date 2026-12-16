@@ -1,3 +1,9 @@
+import {
+  label,
+  qualified,
+  unitName,
+  measurement,
+} from "../utils/engineeringFormat";
 import { useEffect, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -23,8 +29,10 @@ export function Dual({
 }) {
   return dual == null ? null : (
     <span className="dual">
-      m.dual {Number(dual.toPrecision(4))}{" "}
-      {units ? "objective / (" + units + ")" : "objective / constraint unit"}
+      Shadow Price {Number(dual.toPrecision(4))}{" "}
+      {units
+        ? "objective / (" + unitName(units) + ")"
+        : "objective / constraint unit"}
     </span>
   );
 }
@@ -89,6 +97,7 @@ function Page() {
   const unit = useStudioStore((s) => s.selectedUnitId),
     model = useStudioStore(visibleProjection),
     preview = useStudioStore((s) => s.paretoPreviewSnapshot);
+  const [paths, toggle] = useState(false);
   const [target, choose] = useState<"variables" | "equations">("equations"),
     [offset, move] = useState(0),
     [result, set] = useState<InspectModelOutput>();
@@ -121,10 +130,18 @@ function Page() {
   const start = result ? 0 : offset;
   return (
     <div className="sp">
+      <label>
+        <input
+          type="checkbox"
+          checked={paths}
+          onChange={(e) => toggle(e.target.checked)}
+        />
+        Show technical paths
+      </label>
       <div className="line">
         {(["equations", "variables"] as const).map((t) => (
           <button
-            key={t}
+            key={label(t)}
             aria-pressed={target === t}
             onClick={() => {
               if (t === target && offset === 0) return;
@@ -133,7 +150,7 @@ function Page() {
               move(0);
             }}
           >
-            {t}
+            {label(t)}
           </button>
         ))}
       </div>
@@ -157,10 +174,11 @@ function Page() {
               const body = extra(data, "equation_bodies", e.name);
               return (
                 <div className="entry" key={e.name}>
-                  <strong>{e.name}</strong> {!e.active && "Inactive"}
-                  <SourceLink {...e} />
-                  {expression(e)}
-                  {(!e.latex || e.latex_truncated) && body != null && (
+                  <strong>{paths ? e.name : qualified(e.name)}</strong>{" "}
+                  {!e.active && "Inactive"}
+                  {paths && <SourceLink {...e} />}
+                  {paths && expression(e)}
+                  {paths && (!e.latex || e.latex_truncated) && body != null && (
                     <code>Body {String(body)}</code>
                   )}
                   <p>
@@ -168,7 +186,7 @@ function Page() {
                     {e.residual == null
                       ? "—"
                       : Math.abs(e.residual).toExponential(3)}{" "}
-                    {e.units}
+                    {unitName(e.units)}
                   </p>
                   <Binding equation={e} model={data} /> <Dual {...e} />
                 </div>
@@ -181,10 +199,12 @@ function Page() {
               const dual = extra(data, "variable_duals", v.name);
               return (
                 <div className="entry" key={v.name}>
-                  <strong>{v.name}</strong>
-                  <SourceLink {...v} />
+                  <strong>{paths ? v.name : qualified(v.name)}</strong>
+                  {paths && <SourceLink {...v} />}
                   <p>
-                    {v.value ?? "—"} {v.units} · [{v.lb ?? "−∞"}, {v.ub ?? "∞"}]{" "}
+                    {measurement(v.value, v.units)} · [
+                    {v.lb == null ? "−∞" : measurement(v.lb, v.units)},{" "}
+                    {v.ub == null ? "∞" : measurement(v.ub, v.units)}]{" "}
                     {v.fixed && "fixed"}
                   </p>
                   {v.active_bound && (

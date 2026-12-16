@@ -100,7 +100,14 @@ export function TopCommandBar() {
         onClick={() => setStudio({ activeRightTab: "Diagnostics" })}
       >
         <Activity />
-        DOF: {dof ?? "—"}
+        DOF:{" "}
+        {dof == null
+          ? "—"
+          : dof === 0
+            ? "0 (Ready)"
+            : dof > 0
+              ? "+" + dof + " (Underspecified)"
+              : dof + " (Overspecified)"}
       </button>
       <div className="segmented">
         {(["simulate", "optimize"] as const).map((mode) => (
@@ -110,7 +117,7 @@ export function TopCommandBar() {
             aria-pressed={(projection?.mode ?? "simulate") === mode}
             onClick={() => execute(() => patch({ op: "set_mode", mode }))}
           >
-            {mode === "simulate" ? "Simulate" : "Optimize"}
+            {mode === "simulate" ? "Simulation" : "Optimization"}
           </button>
         ))}
       </div>
@@ -122,12 +129,12 @@ export function TopCommandBar() {
         {activeJob ? (
           <>
             <Square />
-            Cancel
+            Stop
           </>
         ) : (
           <>
             <Play />
-            Run Staged Solve
+            Run
           </>
         )}
       </button>
@@ -160,13 +167,13 @@ export function TopCommandBar() {
         <Undo2 />
       </button>
       <button
-        aria-label="Connect Agent"
+        aria-label="Connect AI"
         className="agent"
-        title={mcpClient ?? "Connect Agent"}
+        title={mcpClient ?? "Connect AI"}
         onClick={() => setStudio({ connectOpen: true })}
       >
         {mcpClient ? <i className="dot" /> : <Plug />}
-        <span>{mcpClient ? "MCP:" + mcpClient : "Connect Agent"}</span>
+        <span>{mcpClient ? mcpClient : "Connect AI"}</span>
       </button>
       <button
         aria-label="Toggle theme"

@@ -1,3 +1,12 @@
+import {
+  convert,
+  unitName,
+  units,
+  label,
+  qualified,
+  isInternal,
+  isKeySpec,
+} from "../utils/engineeringFormat";
 import { useState, useEffect, useMemo } from "react";
 import type {
   VariableInfo,
@@ -37,6 +46,10 @@ function Editor() {
     paretoPreviewSnapshot,
     rev,
   } = useStudioStore();
+  const [editing, focus] = useState("");
+  const [advanced, expand] = useState(false),
+    [paths, technical] = useState(false),
+    [displayUnits, choose] = useState<Record<string, string>>({});
   const [drafts, set] = useState<Record<string, Draft>>({}),
     [preview, display] = useState<PatchResult>(),
     [error, fail] = useState(""),
@@ -56,8 +69,13 @@ function Editor() {
       v.name.startsWith("fs." + unit + ".") ||
       v.name.startsWith(unit + "."),
   );
-  const filtered = vars.filter((v) =>
-    v.name.toLowerCase().includes(query.toLowerCase()),
+  const filtered = vars.filter(
+    (v) =>
+      (advanced ||
+        (!isInternal(v.name) && (unit || (v.fixed && isKeySpec(v.name))))) &&
+      (qualified(v.name) + " " + v.name)
+        .toLowerCase()
+        .includes(query.toLowerCase()),
   );
   const ops = useMemo(() => {
     const changes: FlowsheetOp[] = [];
@@ -114,7 +132,14 @@ function Editor() {
     set(next);
   }
   return (
-    <div className="sp">
+    <div className="sp specifications">
+      <h3>
+        {unit
+          ? "Specifications"
+          : advanced
+            ? "All Flowsheet Variables"
+            : "Flowsheet Key Specifications"}
+      </h3>
       <input
         type="search"
         placeholder="Filter variables"
@@ -171,45 +196,88 @@ function Editor() {
           </div>
         </div>
       )}
-      <h3>
-        {vars.length} variables · {vars.filter((v) => v.fixed).length} fixed
-      </h3>
-      {!vars.length && (
-        <p>Select a unit with variables to edit its specifications.</p>
+      {!filtered.length && (
+        <p>No matching specifications. Try showing advanced variables.</p>
       )}
       {filtered.slice(0, shown).map((v) => {
+        const base = unitName(v.units),
+          choices = units(v.units),
+          selected = displayUnits[v.name] ?? choices[0];
+        const name = unit ? label(v.name) : qualified(v.name);
         const d = drafts[v.name] ?? fields(v);
         const change = (part: Partial<Draft>) =>
           edit({ ...drafts, [v.name]: { ...d, ...part } });
         return (
           <div key={v.name} className="entry">
             <div className="line">
-              <strong>{v.name}</strong>
-              <button
+              <strong>{name}</strong>
+              <select
+                aria-label={name + " specification"}
                 disabled={locked}
-                aria-pressed={d.fixed}
-                onClick={() => change({ fixed: !d.fixed })}
+                value={d.fixed ? "Fixed" : "Calculated"}
+                onChange={(e) => change({ fixed: e.target.value === "Fixed" })}
               >
-                {d.fixed ? "Unfix" : "Fix"}
-              </button>
+                <option>Fixed</option>
+                <option>Calculated</option>
+              </select>
             </div>
-            <SourceLink {...v} />
+            {paths && (
+              <>
+                <code>{v.name}</code>
+                <SourceLink {...v} />
+              </>
+            )}
             <div className="line">
-              {(["value", "lb", "ub"] as const).map((key, i) => (
-                <label key={key}>
-                  {["Value", "Lower", "Upper"][i]}
-                  <input
-                    type="number"
-                    step="any"
-                    disabled={locked}
-                    placeholder="—"
-                    value={d[key]}
-                    onChange={(e) => change({ [key]: e.target.value })}
-                  />
-                </label>
-              ))}
+              {(["value", "lb", "ub"] as const).map((key, i) => {
+                const n = convert(+d[key], base, selected);
+                return (
+                  <label key={key}>
+                    {["Value", "Min", "Max"][i]}
+                    <input
+                      type="number"
+                      step="any"
+                      onFocus={() => focus(v.name + ":" + key)}
+                      onBlur={() => focus("")}
+                      disabled={locked}
+                      placeholder="—"
+                      value={
+                        d[key] === ""
+                          ? ""
+                          : editing !== v.name + ":" + key &&
+                              selected === "bar" &&
+                              Number.isInteger(n)
+                            ? n.toFixed(1)
+                            : n
+                      }
+                      onChange={(e) =>
+                        change({
+                          [key]:
+                            e.target.value === ""
+                              ? ""
+                              : String(
+                                  convert(+e.target.value, selected, base),
+                                ),
+                        })
+                      }
+                    />
+                  </label>
+                );
+              })}
+              <label>
+                Unit
+                <select
+                  aria-label={name + " unit"}
+                  value={selected}
+                  onChange={(e) =>
+                    choose({ ...displayUnits, [v.name]: e.target.value })
+                  }
+                >
+                  {choices.map((u) => (
+                    <option key={u}>{u}</option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <small>{v.units}</small>
           </div>
         );
       })}
@@ -218,6 +286,22 @@ function Editor() {
           Show more · {filtered.length - shown} remaining
         </button>
       )}
+      <label>
+        <input
+          type="checkbox"
+          checked={advanced}
+          onChange={(e) => expand(e.target.checked)}
+        />
+        Show advanced / internal variables
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={paths}
+          onChange={(e) => technical(e.target.checked)}
+        />
+        Show technical paths
+      </label>
     </div>
   );
 }

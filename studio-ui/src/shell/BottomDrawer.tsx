@@ -41,7 +41,7 @@ export function BottomDrawer({ panels }: { panels: Panels }) {
               setStudio({ activeBottomTab: tab, bottomDrawerOpen: true })
             }
           >
-            {tab}
+            {tab === "Chat" ? "AI Assistant" : tab}
           </button>
         ))}
         <small>

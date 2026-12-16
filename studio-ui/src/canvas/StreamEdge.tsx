@@ -1,3 +1,4 @@
+import { measurement, label, qualified } from "../utils/engineeringFormat";
 import { useId, useRef } from "react";
 import {
   BaseEdge,
@@ -134,14 +135,7 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   const stream = data?.stream;
   const readout = Object.entries(stream?.values ?? {})
     .filter(([k]) => /flow|temp|press|^[FTP]$/i.test(k))
-    .map(
-      ([k, v]) =>
-        k +
-        " " +
-        (v == null ? "—" : Number(v.toPrecision(4))) +
-        " " +
-        (stream?.units?.[k] ?? ""),
-    )
+    .map(([k, v]) => label(k) + " " + measurement(v, stream?.units?.[k]))
     .join(" · ");
   function move(e: React.PointerEvent, save: boolean) {
     if (!drag.current) return;
@@ -235,13 +229,13 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
         >
           {data?.name}
           {!!uc.length && (
-            <small className="uc" title={uc.join("\n")}>
-              uc
+            <small className="uc" title={uc.map(qualified).join("\n")}>
+              Under
             </small>
           )}
           {!!oc.length && (
-            <small className="oc" title={oc.join("\n")}>
-              oc
+            <small className="oc" title={oc.map(qualified).join("\n")}>
+              Over
             </small>
           )}
           {readout && <span>{readout}</span>}

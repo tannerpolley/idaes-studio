@@ -1,3 +1,4 @@
+import { qualified, label, measurement } from "../utils/engineeringFormat";
 import { useState } from "react";
 import { create } from "zustand";
 import { api } from "../api/http";
@@ -59,11 +60,12 @@ export default function OptimizationPanel() {
     <div className="sp">
       <h3>Objective</h3>
       <strong>
-        {opt.objective?.sense} {opt.objective?.target}
+        {opt.objective && label(opt.objective.sense ?? "")}{" "}
+        {opt.objective && qualified(opt.objective.target ?? "")}
       </strong>
       {Object.entries(model?.topology?.kpis ?? {}).map(([key, value]) => (
         <div key={key}>
-          {key} · {String(value)}
+          {label(key)} · {String(value)}
         </div>
       ))}
       {!opt.objective &&
@@ -79,12 +81,14 @@ export default function OptimizationPanel() {
         const v = model?.variables?.find(
           (v) => v.name === name || v.name === "fs." + name,
         );
-        if (!v) return <p key={name}>{name} · Bounds unavailable</p>;
+        if (!v) return <p key={name}>{qualified(name)} · Bounds unavailable</p>;
         return (
           <div className="entry" key={name}>
-            {name}
+            {qualified(name)}
             <p>
-              {v?.lb ?? "−∞"} ≤ {v?.value ?? "—"} ≤ {v?.ub ?? "∞"} {v?.units}
+              {v.lb == null ? "−∞" : measurement(v.lb, v.units)} ≤{" "}
+              {measurement(v.value, v.units)} ≤{" "}
+              {v.ub == null ? "∞" : measurement(v.ub, v.units)}
             </p>
           </div>
         );
@@ -95,12 +99,13 @@ export default function OptimizationPanel() {
       )}
       {opt.inequalities?.map((c) => (
         <div key={c.name}>
-          {c.name} · {c.target} {c.sense} {c.value} {c.units}
+          {label(c.name)} · {qualified(c.target)} {c.sense}{" "}
+          {measurement(c.value, c.units)}
         </div>
       ))}
       {inequalities.map((e) => (
         <div className="entry" key={e.name}>
-          {e.name} · [{e.lb ?? "−∞"}, {e.ub ?? "∞"}]{" "}
+          {qualified(e.name)} · [{e.lb ?? "−∞"}, {e.ub ?? "∞"}]{" "}
           <Binding equation={e} model={model} /> <Dual {...e} />
         </div>
       ))}
@@ -113,7 +118,7 @@ export default function OptimizationPanel() {
         >
           {opt.studies?.map((s, i) => (
             <option key={i} value={i}>
-              {String(s.name ?? s.constraint)}
+              {label(String(s.name ?? s.constraint))}
             </option>
           ))}
         </select>
@@ -121,7 +126,18 @@ export default function OptimizationPanel() {
         <>
           <label>
             Constraint
-            <input value={constraint} onChange={(e) => set(e.target.value)} />
+            {opt.inequalities?.length ? (
+              <select value={constraint} onChange={(e) => set(e.target.value)}>
+                <option value="">Choose a constraint</option>
+                {opt.inequalities.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {label(c.name)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input value={constraint} onChange={(e) => set(e.target.value)} />
+            )}
           </label>
           <label>
             ε values, comma separated

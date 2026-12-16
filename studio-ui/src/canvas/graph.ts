@@ -1,3 +1,4 @@
+import { measurement } from "../utils/engineeringFormat";
 import type {
   DmPartitionSummary,
   ModelProjection,
@@ -121,11 +122,7 @@ export function graphOf(model: ModelProjection | null): Graph {
     ]) {
       const value = stream.values?.[key];
       if (value == null) continue;
-      const bar = key === "pressure" && stream.units?.[key] === "Pa";
-      kpis[label] =
-        Number((bar ? value / 1e5 : value).toPrecision(4)) +
-        " " +
-        (bar ? "bar" : (stream.units?.[key] ?? ""));
+      kpis[label] = measurement(value, stream.units?.[key]);
     }
     unit.kpis = kpis;
   }

@@ -7,9 +7,9 @@ export function RightInspector({ panels }: { panels: Panels }) {
     <aside className="inspector">
       <header>
         <SlidersHorizontal />
-        {selectedUnitId ?? selectedArcId ?? "Flowsheet"}
+        {selectedUnitId ?? selectedArcId?.replace(/^fs\./, "") ?? "Flowsheet"}
       </header>
-      <nav>
+      <nav aria-label="Inspector">
         {rightTabs.map((tab) => (
           <button
             key={tab}

@@ -1,3 +1,4 @@
+import { label, measurement, qualified } from "../utils/engineeringFormat";
 import { useState } from "react";
 import { useStudioStore, visibleProjection } from "../state/studioStore";
 import { endpoint } from "../canvas/graph";
@@ -34,8 +35,13 @@ export default function StreamsPanel() {
               <tr>
                 <th>Property</th>
                 {rows.map((r) => (
-                  <th title={r.source + " → " + r.destination} key={r.name}>
-                    {r.name}
+                  <th
+                    title={
+                      qualified(r.source) + " → " + qualified(r.destination)
+                    }
+                    key={r.name}
+                  >
+                    {r.name.replace(/^fs\./, "")}
                   </th>
                 ))}
               </tr>
@@ -43,11 +49,10 @@ export default function StreamsPanel() {
             <tbody>
               {[...keys].map((k) => (
                 <tr key={k}>
-                  <th>{k}</th>
+                  <th>{label(k)}</th>
                   {rows.map((r) => (
                     <td key={r.name}>
-                      {r.values?.[k]?.toPrecision(5) ?? "—"}{" "}
-                      <small>{r.units?.[k]}</small>
+                      {measurement(r.values?.[k], r.units?.[k])}
                     </td>
                   ))}
                 </tr>

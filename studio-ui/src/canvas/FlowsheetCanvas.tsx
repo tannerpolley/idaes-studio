@@ -113,7 +113,7 @@ function Canvas() {
   useEffect(() => {
     if (!canvas.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      void fitView({ padding: 42, maxZoom: 1.1 });
+      void fitView({ padding: 60, maxZoom: 1.1 });
     });
     observer.observe(canvas.current);
     return () => observer.disconnect();
@@ -194,7 +194,7 @@ function Canvas() {
         dropped.current = {};
         requestAnimationFrame(() => {
           if (!controller.signal.aborted)
-            void fitView({ padding: 42, maxZoom: 1.1 });
+            void fitView({ padding: 60, maxZoom: 1.1 });
         });
       })
       .catch((error) => {

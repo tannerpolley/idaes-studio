@@ -1,3 +1,4 @@
+import { qualified, label } from "../utils/engineeringFormat";
 import { useState } from "react";
 import { api } from "../api/http";
 import { setStudio, useStudioStore, showError } from "../state/studioStore";
@@ -52,15 +53,15 @@ export default function DiagnosticsPanel() {
           Run Diagnostics
         </button>
         <button disabled={locked} onClick={() => run(["svd", "jacobian_cond"])}>
-          SVD
+          Conditioning
         </button>
         <button disabled={locked} onClick={() => run(["degeneracy"])}>
-          IDS
+          Dependencies
         </button>
       </div>
       {report && (
         <>
-          <h3>Dulmage–Mendelsohn · DOF {report.dof}</h3>
+          <h3>Model structure · DOF {report.dof}</h3>
           {(Object.keys(partitions) as (keyof typeof partitions)[]).map((k) => {
             const blocks = report.dm?.[k],
               kind =
@@ -88,7 +89,7 @@ export default function DiagnosticsPanel() {
                         {block.equations?.length === 1 ? "" : "s"}
                       </summary>
                       {names.map((n) => (
-                        <div key={n}>{n}</div>
+                        <div key={n}>{qualified(n)}</div>
                       ))}
                     </details>
                   );
@@ -114,14 +115,16 @@ export default function DiagnosticsPanel() {
           })}
           {report.warnings?.map((w, i) => (
             <p key={i}>
-              <strong>{w.code}</strong> · {w.message} {w.components?.join(", ")}
+              <strong>{label(w.code)}</strong> · {w.message}{" "}
+              {w.components?.map(qualified).join(", ")}
             </p>
           ))}
           <details>
             <summary>Known benign · {report.known_benign?.length ?? 0}</summary>
             {report.known_benign?.map((w, i) => (
               <p key={i}>
-                {w.code} · {w.message} — {w.reason} {w.components?.join(", ")}
+                {label(w.code)} · {w.message} — {w.reason}{" "}
+                {w.components?.map(qualified).join(", ")}
               </p>
             ))}
           </details>
@@ -144,18 +147,20 @@ export default function DiagnosticsPanel() {
               {report.svd.singular_values.join(", ")}
               {report.svd.near_singular?.map((b, i) => (
                 <p key={i}>
-                  {[...(b.variables ?? []), ...(b.equations ?? [])].join(", ")}
+                  {[...(b.variables ?? []), ...(b.equations ?? [])]
+                    .map(qualified)
+                    .join(", ")}
                 </p>
               ))}
             </>
           )}
           {report.degeneracy_sets && (
             <>
-              <h3>DegeneracyHunter · {report.degeneracy_sets.length} IDS</h3>
+              <h3>Dependent equations · {report.degeneracy_sets.length} IDS</h3>
               {report.degeneracy_sets.map((d, i) => (
                 <p key={i}>
                   {d.equations
-                    .map((n) => n + " " + (d.multipliers?.[n] ?? ""))
+                    .map((n) => qualified(n) + " " + (d.multipliers?.[n] ?? ""))
                     .join(", ")}
                 </p>
               ))}

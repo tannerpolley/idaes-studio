@@ -16,16 +16,20 @@ export default function ActivityFeed() {
       {!events.length && <p>Waiting for workspace activity</p>}
       {events.map((e) => (
         <div key={e.seq} className="entry">
-          <time>{e.timestamp}</time> <strong>{e.actor}</strong>{" "}
+          <time>{e.timestamp}</time>{" "}
+          <strong>{e.actor.replace(/^MCP:/, "")}</strong>{" "}
           <span className="tag">
-            rev {e.rev} · state_seq {e.state_seq}
+            Revision {e.rev} · Update {e.state_seq}
           </span>{" "}
           {e.type === "activity_logged"
             ? e.message
             : e.type.replaceAll("_", " ")}{" "}
           {"status" in e && e.status}{" "}
           {"diff_summary" in e && e.diff_summary && (
-            <code>{JSON.stringify(e.diff_summary)}</code>
+            <details>
+              <summary>Technical details</summary>
+              <code>{JSON.stringify(e.diff_summary)}</code>
+            </details>
           )}
         </div>
       ))}

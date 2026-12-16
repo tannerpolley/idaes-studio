@@ -37,11 +37,11 @@ export default function ConnectAgentModal() {
       }
       ref={ref}
       className="sp agent-modal"
-      aria-label="Connect Agent"
+      aria-label="Connect AI"
       onClose={() => setStudio({ connectOpen: false })}
     >
       <div className="line">
-        <strong>Connect Agent</strong>
+        <strong>Connect AI</strong>
         <button onClick={() => setStudio({ connectOpen: false })}>Close</button>
       </div>
       <p>{client ? "Active · " + client : "No active MCP client"}</p>
