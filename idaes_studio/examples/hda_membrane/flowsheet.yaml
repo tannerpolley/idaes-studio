@@ -1,0 +1,140 @@
+version: 1
+name: HDA with hydrogen recovery
+description: Illustrative Peng–Robinson process and annual economics. See README.md.
+mode: simulate
+property_packages:
+  gas:
+    type_id: &thermo idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock
+    config:
+      $ref: custom:gas
+      $override:
+        pressure_ref: {$q: [101325, Pa]}
+        base_units: {amount: {$units: mol}}
+  hda_vle: {type_id: *thermo, config: {$ref: 'custom:hda_vle'}}
+  bt_vle: {type_id: *thermo, config: {$ref: 'custom:bt_vle'}}
+  bt_vapor: {type_id: *thermo, config: {$ref: 'custom:bt_vapor'}}
+  bt_liquid: {type_id: *thermo, config: {$ref: 'custom:bt_liquid'}}
+reaction_packages:
+  hda_rxn:
+    type_id: idaes.models.properties.modular_properties.base.generic_reaction:GenericReactionParameterBlock
+    config:
+      $ref: custom:hda_rxn
+      $override: {property_package: {$ref: gas}}
+units:
+  T_FEED:
+    type_id: idaes.models.unit_models.feed:Feed
+    config: &gas {property_package: {$ref: gas}}
+  M101:
+    type_id: idaes.models.unit_models.mixer:Mixer
+    config:
+      property_package: {$ref: gas}
+      inlet_list: [toluene_feed, H_FEED, recycle, recovered]
+      momentum_mixing_type: {$ref: 'idaes.models.unit_models.mixer:MomentumMixingType.equality'}
+  H101:
+    type_id: idaes.models.unit_models.heater:Heater
+    config: *gas
+  R101:
+    type_id: idaes.models.unit_models.stoichiometric_reactor:StoichiometricReactor
+    config: {property_package: {$ref: gas}, reaction_package: {$ref: hda_rxn}}
+  F101:
+    type_id: &flash idaes.models.unit_models.flash:Flash
+    config: {property_package: {$ref: hda_vle}, has_pressure_change: true}
+  S101:
+    type_id: idaes.models.unit_models.separator:Separator
+    config: {property_package: {$ref: gas}, outlet_list: [purge, recycle]}
+  C101:
+    type_id: &compressor idaes.models.unit_models.pressure_changer:Compressor
+    config: *gas
+  MEM101:
+    type_id: custom.membrane:H2Membrane
+    config: *gas
+  C102:
+    type_id: *compressor
+    config: *gas
+  FUEL:
+    type_id: &product idaes.models.unit_models.product:Product
+    config: *gas
+  F102:
+    type_id: *flash
+    config: {property_package: {$ref: bt_vle}, has_pressure_change: true}
+  BENZ:
+    type_id: *product
+    config: {property_package: {$ref: bt_vapor}}
+  TOL_BOT:
+    type_id: *product
+    config: {property_package: {$ref: bt_liquid}}
+arcs:
+  a01: {source: T_FEED.outlet, destination: M101.toluene_feed}
+  a02: {source: M101.outlet, destination: H101.inlet}
+  a03: {source: H101.outlet, destination: R101.inlet}
+  a04: {source: R101.outlet, destination: F101.inlet}
+  a05: {source: F101.vap_outlet, destination: S101.inlet}
+  a06: {source: S101.recycle, destination: C101.inlet}
+  a07: {source: C101.outlet, destination: M101.recycle}
+  a08: {source: S101.purge, destination: MEM101.inlet}
+  a09: {source: MEM101.permeate, destination: C102.inlet}
+  a10: {source: C102.outlet, destination: M101.recovered}
+  a11: {source: MEM101.retentate, destination: FUEL.inlet}
+  # The F101 liquid crosses a package boundary via hooks.post_build.
+  a12: {source: F102.vap_outlet, destination: BENZ.inlet}
+  a13: {source: F102.liq_outlet, destination: TOL_BOT.inlet}
+specs:
+  - {target: 'T_FEED.temperature[0]', value: 510, units: K}
+  - {target: 'T_FEED.pressure[0]', value: 800000, units: Pa}
+  - {target: 'T_FEED.flow_mol_comp[0,toluene]', value: 1, units: mol/s}
+  - {target: 'T_FEED.flow_mol_comp[0,benzene]', value: 0.0001, units: mol/s}
+  - {target: 'T_FEED.flow_mol_comp[0,hydrogen]', value: 0.0001, units: mol/s}
+  - {target: 'T_FEED.flow_mol_comp[0,methane]', value: 0.0001, units: mol/s}
+  - {target: 'M101.H_FEED_state[0].temperature', value: 330, units: K}
+  - {target: 'M101.H_FEED_state[0].flow_mol_comp[toluene]', value: 0.0001, units: mol/s}
+  - {target: 'M101.H_FEED_state[0].flow_mol_comp[benzene]', value: 0.0001, units: mol/s}
+  - {target: 'M101.H_FEED_state[0].flow_mol_comp[methane]', value: 0.01, units: mol/s}
+  - {target: &heater 'H101.control_volume.properties_out[0].temperature', value: 800, units: K}
+  - {target: &flash_t 'F101.control_volume.properties_out[0].temperature', value: 320, units: K}
+  - {target: &flash_dp 'F101.deltaP[0]', value: -200000, units: Pa}
+  - {target: 'F102.control_volume.properties_out[0].temperature', value: 350, units: K}
+  - {target: 'F102.control_volume.properties_out[0].pressure', value: 70000, units: Pa}
+  - {target: &purge 'S101.split_fraction[0,purge]', value: 0.35}
+  - {target: 'C101.efficiency_isentropic[0]', value: 0.8}
+  - {target: 'C102.efficiency_isentropic[0]', value: 0.8}
+  - {target: &area MEM101.area, value: 10, units: m**2}
+  - {target: &permeate_p 'MEM101.permeate_state[0].pressure', value: 100000, units: Pa}
+  - {op: set_bounds, target: *heater, lb: 770, ub: 835, units: K}
+  - {op: set_bounds, target: *flash_t, lb: 310, ub: 335, units: K}
+  - {op: set_bounds, target: *flash_dp, lb: -350000, ub: -50000, units: Pa}
+  - {op: set_bounds, target: *area, lb: 2, ub: 35, units: m**2}
+  - {op: set_bounds, target: *permeate_p, lb: 50000, ub: 200000, units: Pa}
+  - {op: set_bounds, target: *purge, lb: 0.18, ub: 0.5}
+optimization:
+  objective: {target: ECON.profit_millions, sense: maximize}
+  decisions: [*heater, *flash_t, *flash_dp, *area, *permeate_p, *purge]
+  inequalities:
+    - {name: purity_min, target: ECON.purity, sense: '>=', value: 0.80}
+    - {name: rate_min, target: ECON.benzene_rate, sense: '>=', value: 0.50, units: mol/s}
+    - {name: loss_max, target: ECON.h2_loss, sense: '<=', value: 0.25, units: mol/s}
+  studies:
+    - name: profit_vs_h2_loss
+      kind: epsilon_constraint
+      constraint: loss_max
+      values: [0.32, 0.295, 0.27, 0.245, 0.22, 0.195, 0.17, 0.145]
+      warm_start: true
+solver:
+  name: ipopt
+  writer_config: {linear_presolve: false}
+  options: {tol: 1.0e-10, acceptable_tol: 1.0e-10, bound_relax_factor: 1.0e-10, bound_push: 1.0e-9, max_iter: 200}
+initialization: {strategy: hook}
+canvas:
+  positions:
+    T_FEED: {x: 0, y: 360}
+    M101: {x: 200, y: 360}
+    H101: {x: 400, y: 360}
+    R101: {x: 600, y: 360}
+    F101: {x: 800, y: 360}
+    S101: {x: 1000, y: 200}
+    C101: {x: 600, y: 160}
+    MEM101: {x: 1200, y: 200}
+    C102: {x: 400, y: 0}
+    FUEL: {x: 1400, y: 200}
+    F102: {x: 1000, y: 520}
+    BENZ: {x: 1200, y: 420}
+    TOL_BOT: {x: 1200, y: 620}
