@@ -89,15 +89,13 @@ assert "idaes.studio" not in sys.modules
 
 @pytest.fixture
 def live_project(tmp_path):
+    sibling = Path(sys.executable).parent / "idaes-studio"
+    cli = str(sibling) if sibling.exists() else "idaes-studio"
     args = ["--project", str(tmp_path)]
-    subprocess.run(
-        ["idaes-studio", "init", *args, "--template", "hda_membrane"], check=True
-    )
+    subprocess.run([cli, "init", *args, "--template", "hda_membrane"], check=True)
     runtime = tmp_path / ".idaes-studio"
     discovery = runtime / "server.json"
-    with subprocess.Popen(
-        ["idaes-studio", "serve", *args, "--port", "0", "--no-open"]
-    ) as server:
+    with subprocess.Popen([cli, "serve", *args, "--port", "0", "--no-open"]) as server:
         try:
             deadline = time.monotonic() + 90
             while not discovery.exists():

@@ -318,16 +318,16 @@ class KernelSession:
                 diff_summary=summary,
             )
             if not request.dry_run:
+                _INCREMENTAL_SAFE_OPS = {
+                    "unfix_spec",
+                    "set_bounds",
+                    "add_decision",
+                    "update_canvas_layout",
+                    "update_solver_config",
+                    "update_init_config",
+                }
                 values_changed = structural or any(
-                    op.op
-                    in (
-                        "set_spec",
-                        "add_inequality",
-                        "remove_inequality",
-                        "set_objective",
-                        "set_mode",
-                    )
-                    for op in request.ops
+                    op.op not in _INCREMENTAL_SAFE_OPS for op in request.ops
                 )
                 cache = self._capture(
                     model,

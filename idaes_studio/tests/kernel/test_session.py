@@ -412,3 +412,39 @@ def test_oversized_event_does_not_drop_ipc_client(project):
         # Client must remain alive and responsive to subsequent requests
         status = client.request("status")
         assert status.ok
+
+
+@pytest.mark.component
+def test_remove_spec_and_scale_spec_refresh_equation_projection(studio_project_dir):
+    (studio_project_dir / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "def post_build(m):\n"
+        "    m.fs.x = pyo.Var(initialize=4)\n"
+        "    m.fs.x.fix(4)\n"
+        "    m.fs.y = pyo.Var(initialize=2)\n"
+        "def custom_constraints(m):\n"
+        "    m.fs.balance = pyo.Constraint(expr=m.fs.x == m.fs.y**2)\n"
+    )
+    save_flowsheet_atomic(studio_project_dir, FlowsheetDocument())
+    session = KernelSession(studio_project_dir)
+    assert call(
+        session,
+        "apply_patch",
+        expected_rev=0,
+        ops=[dict(op="set_spec", target="x", value=9)],
+    ).ok
+    assert session.projection.equations[0].residual == pytest.approx(5.0)
+    assert call(
+        session,
+        "apply_patch",
+        expected_rev=1,
+        ops=[dict(op="remove_spec", target="x")],
+    ).ok
+    assert session.projection.equations[0].residual == pytest.approx(0.0)
+    assert call(
+        session,
+        "apply_patch",
+        expected_rev=2,
+        ops=[dict(op="scale_spec", target="balance", factor=0.25)],
+    ).ok
+    assert session.projection.equations[0].scaling_factor == pytest.approx(0.25)

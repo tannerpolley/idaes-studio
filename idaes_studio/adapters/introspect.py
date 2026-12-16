@@ -66,10 +66,12 @@ def equality_incidence(model):
 
 def model_dof(model):
     """Fast DOF using cached active equality incidence (handles grey-box blocks)."""
-    if any(not hasattr(b, "inputs") for b in greybox_block_set(model)):
-        inc = equality_incidence(model)
-        free = {id(v) for _, vs in inc for v in vs if not v.fixed}
-        return len(free) - len(inc)
+    if greybox_block_set(model):
+        try:
+            return degrees_of_freedom(model)
+        except AttributeError:
+            if not any(not hasattr(b, "inputs") for b in greybox_block_set(model)):
+                raise
     inc = equality_incidence(model)
     free = {id(v) for _, vs in inc for v in vs if not v.fixed}
     return len(free) - len(inc)
