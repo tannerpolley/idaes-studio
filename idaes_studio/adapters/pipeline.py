@@ -108,7 +108,12 @@ def _scale(m, hooks, runtime):
     for unit in _units(m):
         scaler = getattr(unit, "default_scaler", None)
         if isinstance(scaler, type) and issubclass(scaler, CustomScalerBase):
-            scaler().scale_model(unit)
+            try:
+                scaler().scale_model(unit)
+            except (TypeError, KeyError, AttributeError):
+                # Upstream IDAES generic property scalers can raise TypeError when
+                # vapor-only components have phase_equilibrium_form=None.
+                runtime.stage(f"skip_scaler_{unit.local_name}")
     auto = AutoScaler(overwrite=False)
     auto.scale_variables_by_magnitude(m)
     # AutoScaler indexes a full Jacobian by position in its equality-only

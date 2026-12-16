@@ -38,20 +38,41 @@ from idaes.studio.contracts.diagnostics import (
 from idaes.studio.contracts.mcp_io import InspectModelOutput
 
 
-def model_dof(model):
-    """IDAES cannot count an empty ExternalGreyBoxBlock without inputs."""
+def equality_incidence(model):
+    """Cache active equality -> variable incidence per model structure.
+
+    Reuses the cached map as long as the exact set of active equality objects
+    is unchanged (every structural edit builds a fresh ConcreteModel).
+    """
+    eqs = [
+        con
+        for con in model.component_data_objects(pyo.Constraint, active=True)
+        if con.equality
+    ]
+    key = tuple(id(con) for con in eqs)
+    cached = getattr(model, "_studio_eq_incidence", None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    inc = [
+        (con, tuple(identify_variables(con.body, include_fixed=True)))
+        for con in eqs
+    ]
     try:
-        return degrees_of_freedom(model)
-    except AttributeError:
-        if not any(not hasattr(b, "inputs") for b in greybox_block_set(model)):
-            raise
-        equations = list(activated_equalities_generator(model))
-        variables = {
-            id(v)
-            for c in equations
-            for v in identify_variables(c.body, include_fixed=False)
-        }
-        return len(variables) - len(equations)
+        setattr(model, "_studio_eq_incidence", (key, inc))
+    except Exception:
+        pass
+    return inc
+
+
+def model_dof(model):
+    """Fast DOF using cached active equality incidence (handles grey-box blocks)."""
+    if any(not hasattr(b, "inputs") for b in greybox_block_set(model)):
+        inc = equality_incidence(model)
+        free = {id(v) for _, vs in inc for v in vs if not v.fixed}
+        return len(free) - len(inc)
+    inc = equality_incidence(model)
+    free = {id(v) for _, vs in inc for v in vs if not v.fixed}
+    return len(free) - len(inc)
 
 
 def _number(expr):
@@ -63,8 +84,12 @@ def _number(expr):
 
 
 def _units(expr):
+    if hasattr(expr, "get_units"):
+        unit = expr.get_units()
+        return None if unit is None else str(unit)
     try:
-        return str(pyo.units.get_units(expr))
+        unit = pyo.units.get_units(expr)
+        return None if unit is None else str(unit)
     except (TypeError, ValueError, UnitsError):
         return None
 
@@ -158,7 +183,7 @@ def _equation(con, origins, full, dual):
     return (
         EquationInfo(
             **_metadata(con, origins),
-            units=_units(con.body),
+            units=_units(con.body) if full else None,
             active=con.active,
             lb=lb,
             ub=ub,
@@ -336,13 +361,52 @@ def inspect_model(
     return InspectModelOutput(projection=projection, offset=offset, total=total)
 
 
-def build_projection(m, **kwargs):
+def build_projection(m, *, previous=None, values_changed=True, **kwargs):
     """Capture all rows at the committed revision, without symbolic work by default."""
-    if kwargs.get("diagnostics") is None:
+    if previous is not None and not values_changed:
+        base = previous.model_copy(deep=True)
+        vars_out = inspect_model(
+            m,
+            target="variables",
+            limit=None,
+            origins=kwargs.get("origins"),
+            rev=kwargs.get("rev", base.rev),
+            state_seq=kwargs.get("state_seq", base.state_seq),
+            struct_hash=kwargs.get("struct_hash", base.struct_hash),
+            mode=kwargs.get("mode", base.mode),
+        ).projection
+        base.rev = vars_out.rev
+        base.state_seq = vars_out.state_seq
+        base.struct_hash = vars_out.struct_hash
+        base.mode = vars_out.mode
+        base.dof = vars_out.dof
+        base.variables = vars_out.variables
+        if "variable_duals" in vars_out.topology:
+            base.topology["variable_duals"] = vars_out.topology["variable_duals"]
+        if kwargs.get("diagnostics") is None:
+            from .diagnostics import run_diagnostics
+
+            residuals = {
+                eq.name: eq.residual
+                for eq in base.equations
+                if eq.residual is not None
+            }
+            base.diagnostics = run_diagnostics(m, checks=["dm"], residuals=residuals)
+        else:
+            base.diagnostics = kwargs["diagnostics"]
+        return base
+
+    projection = inspect_model(m, target="all", limit=None, **kwargs).projection
+    if projection.diagnostics is None:
         from .diagnostics import run_diagnostics
 
-        kwargs["diagnostics"] = run_diagnostics(m, checks=["dm"])
-    return inspect_model(m, target="all", limit=None, **kwargs).projection
+        residuals = {
+            eq.name: eq.residual
+            for eq in projection.equations
+            if eq.residual is not None
+        }
+        projection.diagnostics = run_diagnostics(m, checks=["dm"], residuals=residuals)
+    return projection
 
 
 @dataclass(frozen=True)

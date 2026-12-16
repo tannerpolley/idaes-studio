@@ -180,6 +180,22 @@ export async function patch(...ops: [FlowsheetOp, ...FlowsheetOp[]]) {
   const result = await api.patch({ expected_rev: s.rev, ops });
   if (!result.ok)
     throw new Error(result.errors?.[0]?.message ?? "Edit rejected");
+  if (result.dof_after !== undefined) {
+    setStudio((cur) =>
+      cur.projection
+        ? {
+            rev: Math.max(cur.rev, result.rev),
+            stateSeq: Math.max(cur.stateSeq, result.state_seq),
+            projection: {
+              ...cur.projection,
+              rev: Math.max(cur.projection.rev, result.rev),
+              state_seq: Math.max(cur.projection.state_seq, result.state_seq),
+              dof: result.dof_after!,
+            },
+          }
+        : {},
+    );
+  }
   await refreshModel();
   return result;
 }

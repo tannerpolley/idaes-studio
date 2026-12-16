@@ -150,7 +150,7 @@ def _edit(doc, ops):
 
 
 @contextmanager
-def _transaction(model, checkpoint):
+def _transaction(model, checkpoint, *, rollback_only=False):
     """Undo additions, detachments and numerical edits if publication fails."""
     components = {
         id(c): (c.parent_block(), c.local_name, c) for c in model.component_objects()
@@ -160,22 +160,26 @@ def _transaction(model, checkpoint):
     bounds = [(v, v.lower, v.upper) for v in model.component_data_objects(pyo.Var)]
     overrides = model._studio_overrides
     origins = model._studio_tracker.origins.copy()
+    failed = False
     try:
         yield
     except BaseException:
-        for c in reversed(list(model.component_objects())):
-            if id(c) not in components:
-                c.parent_block().del_component(c)
-        for parent, name, c in components.values():
-            if c.parent_block() is None:
-                parent.add_component(name, c)
-        model._studio_overrides = overrides
-        model._studio_tracker.origins = origins
-        restore_checkpoint(model, checkpoint)
-        for var, lower, upper in bounds:
-            var.setlb(lower)
-            var.setub(upper)
+        failed = True
         raise
+    finally:
+        if failed or rollback_only:
+            for c in reversed(list(model.component_objects())):
+                if id(c) not in components:
+                    c.parent_block().del_component(c)
+            for parent, name, c in components.values():
+                if c.parent_block() is None:
+                    parent.add_component(name, c)
+            model._studio_overrides = overrides
+            model._studio_tracker.origins = origins
+            restore_checkpoint(model, checkpoint)
+            for var, lower, upper in bounds:
+                var.setlb(lower)
+                var.setub(upper)
 
 
 @contextmanager
@@ -232,7 +236,7 @@ class KernelSession:
         self._cancel_pending = False
 
     @staticmethod
-    def _capture(model, doc, rev, state_seq, struct_hash):
+    def _capture(model, doc, rev, state_seq, struct_hash, **kwargs):
         return ProjectionCache.capture(
             model,
             origins=model._studio_tracker.origins,
@@ -240,6 +244,7 @@ class KernelSession:
             state_seq=state_seq,
             struct_hash=struct_hash,
             mode=doc.mode,
+            **kwargs,
         )
 
     def _publish_state(self, model):
@@ -282,11 +287,8 @@ class KernelSession:
                 summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
             except Exception as exc:
                 raise _Fault("BUILD_ERROR", str(exc)) from exc
-        elif request.dry_run and change:
-            model = self.model.clone()
-
         undo = (
-            _transaction(model, checkpoint)
+            _transaction(model, checkpoint, rollback_only=request.dry_run)
             if change and model is self.model
             else nullcontext()
         )
@@ -316,7 +318,26 @@ class KernelSession:
                 diff_summary=summary,
             )
             if not request.dry_run:
-                cache = self._capture(model, doc, rev, seq, struct_hash)
+                values_changed = structural or any(
+                    op.op
+                    in (
+                        "set_spec",
+                        "add_inequality",
+                        "remove_inequality",
+                        "set_objective",
+                        "set_mode",
+                    )
+                    for op in request.ops
+                )
+                cache = self._capture(
+                    model,
+                    doc,
+                    rev,
+                    seq,
+                    struct_hash,
+                    previous=None if structural else self.projection,
+                    values_changed=values_changed,
+                )
                 # Last fallible operation. No provisional YAML is ever visible.
                 save_flowsheet_atomic(self.project_dir, doc)
                 self.document, self.model, self._cache = doc, model, cache

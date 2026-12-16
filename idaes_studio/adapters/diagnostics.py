@@ -14,9 +14,11 @@
 
 import math
 
-from pyomo.contrib.incidence_analysis import IncidenceGraphInterface
+from pyomo.contrib.incidence_analysis.connected import get_independent_submatrices
+from pyomo.contrib.incidence_analysis.dulmage_mendelsohn import dulmage_mendelsohn
 import pyomo.environ as pyo
 from pyomo.network import Arc
+from scipy.sparse import coo_matrix
 
 from idaes.core.scaling.util import jacobian_cond
 from idaes.core.util.diagnostics_tools import (
@@ -38,37 +40,73 @@ from idaes.studio.contracts.diagnostics import (
     UnsupportedBlockItem,
     WarningItem,
 )
-from .introspect import active_bound, equation_values, model_dof
+from .introspect import active_bound, equality_incidence, equation_values, model_dof
 
 
 def dm_partition(model):
     """Partition the equality graph independently of the net degrees of freedom."""
-    graph = IncidenceGraphInterface(model, include_inequality=False)
-    variables, equations = graph.dulmage_mendelsohn()
+    inc = equality_incidence(model)
+    eqs = [con for con, _ in inc]
+    var_to_col = {}
+    free_vars = []
+    rows, cols = [], []
+    for r, (_, vs) in enumerate(inc):
+        for var in vs:
+            if var.fixed:
+                continue
+            vid = id(var)
+            col = var_to_col.get(vid)
+            if col is None:
+                col = len(free_vars)
+                var_to_col[vid] = col
+                free_vars.append(var)
+            rows.append(r)
+            cols.append(col)
 
-    def blocks(vs, cs):
-        vblocks, cblocks = graph.get_connected_components(vs, cs)
-        return [
-            DmBlock(
-                variables=[v.name for v in vblock], equations=[c.name for c in cblock]
+    if not eqs and not free_vars:
+        return DmPartitionSummary(
+            underconstrained=[], overconstrained=[], square=[], well_constrained=[]
+        )
+
+    mat = coo_matrix(([1] * len(rows), (rows, cols)), shape=(len(eqs), len(free_vars)))
+    row_p, col_p = dulmage_mendelsohn(mat)
+    csc = mat.tocsc()
+
+    def blocks(col_indices, row_indices):
+        if not col_indices and not row_indices:
+            return []
+        if not row_indices:
+            return [DmBlock(variables=[free_vars[j].name], equations=[]) for j in col_indices]
+        if not col_indices:
+            return [DmBlock(variables=[], equations=[eqs[i].name]) for i in row_indices]
+        sub = csc[row_indices, :][:, col_indices]
+        r_blocks, c_blocks = get_independent_submatrices(sub)
+        out = []
+        for rb, cb in zip(r_blocks, c_blocks):
+            out.append(
+                DmBlock(
+                    variables=[free_vars[col_indices[j]].name for j in cb],
+                    equations=[eqs[row_indices[i]].name for i in rb],
+                )
             )
-            for vblock, cblock in zip(vblocks, cblocks)
-        ]
+        return out
 
-    square = blocks(variables.square, equations.square)
+    square = blocks(list(col_p.square), list(row_p.square))
     return DmPartitionSummary(
         underconstrained=blocks(
-            variables.unmatched + variables.underconstrained, equations.underconstrained
+            list(col_p.unmatched) + list(col_p.underconstrained),
+            list(row_p.underconstrained),
         ),
         overconstrained=blocks(
-            variables.overconstrained, equations.overconstrained + equations.unmatched
+            list(col_p.overconstrained),
+            list(row_p.overconstrained) + list(row_p.unmatched),
         ),
         square=square,
         well_constrained=square,
     )
 
 
-def _overlays(model, report):
+def _overlays(model, report, residuals=None):
     fs = getattr(model.model(), "fs", model.model())
     prefix = "" if fs is fs.model() else fs.name + "."
     expanded = {
@@ -104,12 +142,18 @@ def _overlays(model, report):
             overlay = owner(var.name)
             if overlay is not None:
                 overlay.active_bounds.append(var.name)
-    for con in model.component_data_objects(pyo.Constraint, active=True):
-        residual = equation_values(con)[-1]
-        if residual is not None:
-            overlay = owner(con.name)
+    if residuals is not None:
+        for name, residual in residuals.items():
+            overlay = owner(name)
             if overlay is not None:
                 overlay.max_residual = max(overlay.max_residual or 0, residual)
+    else:
+        for con in model.component_data_objects(pyo.Constraint, active=True):
+            residual = equation_values(con)[-1]
+            if residual is not None:
+                overlay = owner(con.name)
+                if overlay is not None:
+                    overlay.max_residual = max(overlay.max_residual or 0, residual)
 
 
 def _vapor_only_dew(var):
@@ -225,7 +269,9 @@ def _degeneracy(model):
             yield DegeneracySet(equations=list(multipliers), multipliers=multipliers)
 
 
-def run_diagnostics(m, scope="model", checks=("structural", "numerical"), options=None):
+def run_diagnostics(
+    m, scope="model", checks=("structural", "numerical"), options=None, residuals=None
+):
     """Return an S0 DiagnosticsReport. A failed check leaves other evidence intact."""
     options = options or {}
     model = m if scope == "model" else m.find_component(scope)
@@ -243,7 +289,11 @@ def run_diagnostics(m, scope="model", checks=("structural", "numerical"), option
         )
     if report.unsupported:
         return report
-    toolbox = DiagnosticsToolbox(model)
+    toolbox = (
+        DiagnosticsToolbox(model)
+        if any(c in checks for c in ("structural", "numerical"))
+        else None
+    )
     if "structural" in checks or "dm" in checks or "dm_partition" in checks:
         report.dm = dm_partition(model)
     for check in checks:
@@ -269,5 +319,5 @@ def run_diagnostics(m, scope="model", checks=("structural", "numerical"), option
                     code=f"{check}_failed", message=f"{type(error).__name__}: {error}"
                 )
             )
-    _overlays(model, report)
+    _overlays(model, report, residuals=residuals)
     return report
