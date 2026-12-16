@@ -1,0 +1,40 @@
+{
+  "name": "idaes-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "bundle-icons": "node scripts/bundle-icons.mjs",
+    "sync-contracts": "node scripts/sync-contracts.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "^13.1.0",
+    "elkjs": "~0.12.2",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.92.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "uplot": "^1.6.32",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/katex": "^0.16.8",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^27.4.0",
+    "json-schema-to-typescript": "^16.0.0",
+    "prettier": "^3.10.3",
+    "svgo": "^4.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12"
+  }
+}
