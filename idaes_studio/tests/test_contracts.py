@@ -28,10 +28,14 @@ from pydantic import TypeAdapter, ValidationError
 import idaes.studio as studio
 from idaes.studio.cli import main
 from idaes.studio.contracts import (
+    BuildRequest,
     ChatEvent,
     FlowsheetOp,
     KernelMessage,
     PatchRequest,
+    PlanRequest,
+    PlanResponse,
+    StudioManifest,
     TOOL_MODELS,
     WsEvent,
     export_schema,
@@ -271,6 +275,102 @@ TOOLS = {
 }
 
 
+WORKSTATION = [
+    (
+        StudioManifest,
+        dict(
+            rev=1,
+            struct_hash="abc",
+            property_packages=[
+                dict(
+                    name="gas",
+                    type_id="idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+                    components=["toluene"],
+                    phases=[dict(name="Vap", kind="vapor", eos="peng_robinson")],
+                    state_definition="FcTP",
+                    used_by=["H101"],
+                )
+            ],
+            reaction_packages=[
+                dict(
+                    name="hda_rxn",
+                    type_id="idaes.models.properties.modular_properties.base.generic_reaction:GenericReactionParameterBlock",
+                    property_package="gas",
+                    reactions=[
+                        dict(
+                            name="R1",
+                            kind="rate",
+                            stoichiometry={"Vap:toluene": -1.0},
+                        )
+                    ],
+                    used_by=["R101"],
+                )
+            ],
+            units=[
+                dict(
+                    name="H101",
+                    type_id="idaes.models.unit_models.heater:Heater",
+                    property_package="gas",
+                    ports=[dict(name="inlet", direction="inlet")],
+                    energy=[
+                        dict(
+                            id="H101.heat_duty",
+                            unit="H101",
+                            kind="heat",
+                            variable="fs.H101.control_volume.heat[0.0]",
+                            target="H101.control_volume.heat[0.0]",
+                        )
+                    ],
+                )
+            ],
+        ),
+    ),
+    (
+        PlanRequest,
+        dict(message="Add a cooler after Recycle Compressor", provider="builtin"),
+    ),
+    (
+        PlanResponse,
+        dict(
+            plan=dict(
+                plan_id="p1",
+                request="Add a cooler",
+                summary="Insert cooler",
+                planner="builtin",
+                rev=1,
+                ops=[dict(op="set_spec", target="H101.heat_duty[0]", value=0.0, units="W")],
+                assumptions=[
+                    dict(
+                        key="duty",
+                        label="Cooler heat duty",
+                        value=0.0,
+                        units="W",
+                        op_index=0,
+                    )
+                ],
+                changes=[dict(kind="specify", description="Set Cooler heat duty")],
+                preview=dict(ok=True, dry_run=True, **STATE),
+            ),
+            message="",
+        ),
+    ),
+    (
+        BuildRequest,
+        dict(
+            plan=dict(
+                plan_id="p1",
+                request="Add a cooler",
+                summary="Insert cooler",
+                planner="builtin",
+                rev=1,
+                ops=[dict(op="set_spec", target="H101.heat_duty[0]", value=0.0, units="W")],
+            ),
+            values={"duty": -1000.0},
+        ),
+    ),
+]
+
+
 def _examples():
     for i, event in enumerate(EVENTS):
         yield WsEvent, dict(
@@ -285,6 +385,7 @@ def _examples():
             yield model, item
     for tool, samples in TOOLS.items():
         yield from zip(TOOL_MODELS[tool], samples, strict=True)
+    yield from WORKSTATION
 
 
 def _roundtrip(value, seen):
