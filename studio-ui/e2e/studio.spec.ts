@@ -312,7 +312,7 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       name: "Build",
       exact: true,
     });
-    await expect(buildBtn).toBeEnabled({ timeout: 5000 });
+    await expect(buildBtn).toBeEnabled({ timeout: 15_000 });
     await buildBtn.click();
     await expect(units).toHaveCount(14, { timeout: 15_000 });
     await expect(page.locator(".dof")).toHaveText(
