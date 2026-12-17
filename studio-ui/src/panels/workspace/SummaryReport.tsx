@@ -27,7 +27,9 @@ export default function SummaryReport() {
         : null;
   const specs =
     model?.variables?.filter((v) => v.fixed && !isInternal(v.name)) ?? [];
-  const streams = model?.streams ?? [];
+  const streams = (model?.streams ?? []).filter(
+    (st) => st.source !== st.destination,
+  );
   const sources = new Set(streams.map((st) => endpoint(st.source)[0])),
     sinks = new Set(streams.map((st) => endpoint(st.destination)[0]));
   const boundary = streams.filter(

@@ -32,7 +32,9 @@ export function duties(s: StudioState) {
   );
 }
 function matrix(s: StudioState) {
-  const streams = visibleProjection(s)?.streams ?? [];
+  const streams = (visibleProjection(s)?.streams ?? []).filter(
+    (st) => st.source !== st.destination,
+  );
   const components = new Set(
     streams.flatMap((st) =>
       Object.keys(st.values ?? {}).filter((k) =>
