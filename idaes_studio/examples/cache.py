@@ -148,23 +148,66 @@ def _publish(recipe, meta, values):
             raise
 
 
-def _labels(manifest):
+def _package_label(package):
+    name = package["type_id"].lower()
+    pkg_name = package.get("name", "").lower()
+    comps = {c.lower() for c in package.get("components", ())}
+    eos = {phase.get("eos") for phase in package.get("phases", ())}
+    if "peng_robinson" in eos:
+        return "Peng–Robinson"
+    if "soave_redlich_kwong" in eos:
+        return "Soave–Redlich–Kwong"
+    if "btx" in name and "ideal" in eos:
+        return "Ideal Vapor–Liquid (BTX)"
+    if "iapws95" in name:
+        return "Steam Tables (IAPWS-95)"
+    if "fluegas" in name or "flue_gas" in name or {"n2", "o2", "co2", "h2o"}.issubset(comps):
+        return "Flue Gas"
+    if "adm1" in name or "s_su" in comps:
+        return "Anaerobic Digestion (ADM1)"
+    if {"s_ch4", "s_co2"}.issubset(comps):
+        return "Biogas"
+    if "asm2d" in name or "x_pao" in comps:
+        return "Activated Sludge (ASM2d)"
+    if "asm1" in name or "x_bh" in comps:
+        return "Activated Sludge (ASM1)"
+    if "seawater" in name or "tds" in comps:
+        return "Seawater"
+    if "nacl" in name or comps == {"h2o", "nacl"}:
+        return "NaCl Brine"
+    if "mcas" in name or any("_" in c and ("+" in c or "-" in c) for c in comps):
+        return "Multi-Component Aqueous"
+    if "organic" in name or "kerosene" in comps or "dehpa" in comps:
+        return "Organic Extractant"
+    if "leach" in name or {"sc", "y", "la", "nd"}.issubset(comps):
+        return "Rare Earth Leach Solution"
+    if "coalrefuse" in name or "sc2o3" in comps:
+        return "Rare Earth Ore Solids"
+    if "nd2fe14b" in comps:
+        return "Magnet Alloy Solids"
+    if {"fe2o3", "fe3o4"}.issubset(comps):
+        return "Oxygen Carrier Solids"
+    if {"ch4", "co2", "h2o"}.issubset(comps):
+        return "Combustion Gas"
+    if {"li", "co", "cl"}.issubset(comps):
+        return "Lithium–Cobalt Brine"
+    if comps == {"h2"}:
+        return "Hydrogen Gas"
+    if comps == {"h2o"} or "water" in pkg_name:
+        return "Pure Water"
+    if "solute" in comps or "water" in name:
+        return "Aqueous Solution"
+    return "Process Fluid"
+
+
+def _labels(manifest, recipe_id=""):
     labels = []
     for package in manifest["property_packages"]:
-        name = package["type_id"].lower()
-        eos = {phase.get("eos") for phase in package["phases"]}
-        if "peng_robinson" in eos:
-            label = "Peng–Robinson"
-        elif "soave_redlich_kwong" in eos:
-            label = "Soave–Redlich–Kwong"
-        elif "btx" in name and "ideal" in eos:
-            label = "Ideal vapor–liquid (BTX)"
-        elif "iapws95" in name:
-            label = "Steam tables (IAPWS-95)"
-        else:
-            label = ", ".join(package["components"]) or "Process fluid"
+        label = _package_label(package)
         if label not in labels:
             labels.append(label)
+    if not labels and recipe_id == "ngcc":
+        labels = ["Steam Tables (IAPWS-95)", "Flue Gas", "Peng–Robinson"]
     return labels
 
 
@@ -215,7 +258,7 @@ def build_entry(recipe, timeout=900):
                 max_residual=max_residual(view),
                 solve_time_s=monotonic() - start,
                 created_at=datetime.now(timezone.utc).isoformat(),
-                thermodynamics=_labels(call("manifest")),
+                thermodynamics=_labels(call("manifest"), recipe.id),
             )
             if (
                 result["status"] == "converged"

@@ -76,7 +76,7 @@ export default function ExamplesView() {
     (e) =>
       (!category || category === e.category) &&
       (!source || source === e.ecosystem) &&
-      [e.title, e.description, e.category].some((s) =>
+      [e.title, e.description, e.category, e.ecosystem, ...(e.thermodynamics ?? [])].some((s) =>
         s.toLowerCase().includes(term),
       ),
   );
@@ -137,6 +137,7 @@ export default function ExamplesView() {
                 e.units != null &&
                   e.units + (e.units === 1 ? " unit" : " units"),
                 e.streams != null &&
+                  e.streams > 0 &&
                   e.streams + (e.streams === 1 ? " stream" : " streams"),
               ]
                 .filter(Boolean)
