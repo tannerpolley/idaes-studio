@@ -15,7 +15,7 @@
 import math
 import re
 from hashlib import sha256
-from idaes.studio.contracts import BuildPlan
+from idaes_studio.contracts import BuildPlan
 
 CAPABILITIES = "I can plan: adding a heater or cooler before or after equipment; changing a fixed equipment specification; changing a feed condition."
 _NUMBER = r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([°a-z/%]*)"

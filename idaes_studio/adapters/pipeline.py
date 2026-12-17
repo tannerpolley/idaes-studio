@@ -29,9 +29,9 @@ from idaes.core.initialization import BlockTriangularizationInitializer
 from idaes.core.scaling import AutoScaler, CustomScalerBase
 from idaes.core.solvers.homotopy import homotopy as continue_solution
 from idaes.core.util.model_statistics import degrees_of_freedom
-from idaes.studio.contracts.kernel_msgs import ErrorDetail
-from idaes.studio.contracts.mcp_io import ParetoPoint
-from idaes.studio.kernel.checkpoint import (
+from idaes_studio.contracts.kernel_msgs import ErrorDetail
+from idaes_studio.contracts.mcp_io import ParetoPoint
+from idaes_studio.kernel.checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
     restore_checkpoint,

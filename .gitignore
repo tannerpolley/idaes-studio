@@ -1,0 +1,11 @@
+.venv/
+node_modules/
+idaes_studio/static/*
+!idaes_studio/static/.gitignore
+*.egg-info/
+dist/
+build/
+__pycache__/
+.pytest_cache/
+playwright-report/
+test-results/

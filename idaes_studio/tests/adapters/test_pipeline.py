@@ -19,12 +19,12 @@ import pyomo.environ as pyo
 import pytest
 
 pytest.importorskip("fastapi")
-from idaes.studio.adapters.pipeline import (
+from idaes_studio.adapters.pipeline import (
     initialize_flowsheet,
     run_pareto_sweep,
     run_solve_pipeline,
 )
-from idaes.studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.kernel.solver_runtime import SolverRuntime
 
 
 @pytest.fixture

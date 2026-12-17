@@ -25,11 +25,11 @@ from pyomo.common.fileutils import Executable
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
 from pyomo.environ import Objective, value
 
-from idaes.studio.adapters.snapshots import SnapshotStore
-from idaes.studio.contracts.kernel_msgs import ErrorDetail, JobProgress
-from idaes.studio.contracts.mcp_io import SolveRunRecord
-from idaes.studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
-from idaes.studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
+from idaes_studio.adapters.snapshots import SnapshotStore
+from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
+from idaes_studio.contracts.mcp_io import SolveRunRecord
+from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
+from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
 
 
 class _Interrupted(Exception):

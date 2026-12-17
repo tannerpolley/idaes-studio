@@ -17,10 +17,10 @@ import pyomo.environ as pyo
 
 pytest.importorskip("fastapi")
 
-from idaes.studio.contracts.ops import PatchRequest
-from idaes.studio.kernel.builder import build_model
-from idaes.studio.kernel.session import KernelSession
-from idaes.studio.workspace import FlowsheetDocument, save_flowsheet_atomic
+from idaes_studio.contracts.ops import PatchRequest
+from idaes_studio.kernel.builder import build_model
+from idaes_studio.kernel.session import KernelSession
+from idaes_studio.workspace import FlowsheetDocument, save_flowsheet_atomic
 
 UNIT = """
 from pyomo.environ import Var, Constraint

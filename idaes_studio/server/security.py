@@ -22,7 +22,7 @@ from starlette.responses import JSONResponse
 from starlette.websockets import WebSocket
 
 import idaes
-from idaes.studio.workspace.project import atomic_write_text, project_path
+from idaes_studio.workspace.project import atomic_write_text, project_path
 
 
 def _private(project_dir, name):

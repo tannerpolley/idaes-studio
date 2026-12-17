@@ -283,7 +283,7 @@ def render(topology, positions=None):
 
 
 def write(root: Path, topology: dict, positions: dict | None = None) -> Path:
-    from idaes.studio.workspace import atomic_write_text
+    from idaes_studio.workspace import atomic_write_text
 
     path = root / "preview.svg"
     atomic_write_text(path, render(topology, positions))

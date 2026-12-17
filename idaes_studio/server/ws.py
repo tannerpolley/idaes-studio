@@ -21,7 +21,7 @@ from anyio import create_task_group
 from pydantic import TypeAdapter
 from starlette.websockets import WebSocketDisconnect
 
-from idaes.studio.contracts.events import WsEvent
+from idaes_studio.contracts.events import WsEvent
 
 _EVENT = TypeAdapter(WsEvent)
 

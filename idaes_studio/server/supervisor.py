@@ -15,12 +15,12 @@
 import asyncio
 from pathlib import Path
 
-from idaes.studio.contracts.diagnostics import ModelProjection
-from idaes.studio.contracts.kernel_msgs import ErrorDetail
-from idaes.studio.contracts.mcp_io import ReloadWorkspaceOutput
-from idaes.studio.kernel import KernelClient
-from idaes.studio.workspace import load_flowsheet
-from idaes.studio.workspace.project import project_path
+from idaes_studio.contracts.diagnostics import ModelProjection
+from idaes_studio.contracts.kernel_msgs import ErrorDetail
+from idaes_studio.contracts.mcp_io import ReloadWorkspaceOutput
+from idaes_studio.kernel import KernelClient
+from idaes_studio.workspace import load_flowsheet
+from idaes_studio.workspace.project import project_path
 
 
 class StudioError(Exception):

@@ -17,11 +17,11 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("fastmcp")
 from idaes.models.properties.modular_properties.eos.ceos import cubic_roots_available
-from idaes.studio.chat import providers
-from idaes.studio.chat.planner import plan_builtin, CAPABILITIES
-from idaes.studio.contracts.mcp_io import ChatToolCall
-from idaes.studio.tests.server.test_server import client_for, post
-from idaes.studio.workspace import init_project
+from idaes_studio.chat import providers
+from idaes_studio.chat.planner import plan_builtin, CAPABILITIES
+from idaes_studio.contracts.mcp_io import ChatToolCall
+from idaes_studio.tests.server.test_server import client_for, post
+from idaes_studio.workspace import init_project
 
 NAMES = {
     "C101": "Recycle Compressor",

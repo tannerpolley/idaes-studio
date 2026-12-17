@@ -21,8 +21,8 @@ import time
 
 import pytest
 
-from idaes.studio.examples import catalog, cache, ecosystem
-from idaes.studio.workspace import init_project
+from idaes_studio.examples import catalog, cache, ecosystem
+from idaes_studio.workspace import init_project
 
 
 @pytest.mark.unit
@@ -51,8 +51,8 @@ def test_server_import():
             "-c",
             """
 import sys
-import idaes.studio.server
-from idaes.studio.examples.catalog import available
+import idaes_studio.server
+from idaes_studio.examples.catalog import available
 available()
 assert not {"watertap","prommis","idaes_examples"}.intersection(sys.modules)
 """,

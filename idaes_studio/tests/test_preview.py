@@ -18,7 +18,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from idaes.studio.examples import catalog, preview
+from idaes_studio.examples import catalog, preview
 
 pytestmark = pytest.mark.unit
 

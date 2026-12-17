@@ -73,7 +73,7 @@ def check_standalone(path, values):
     # Check the script's public stdout too. The export tool verifies fixed specs.
     script = """import runpy, sys
 runpy.run_path(sys.argv[1], run_name="__main__")
-assert "idaes.studio" not in sys.modules
+assert "idaes_studio" not in sys.modules
 """
     output = subprocess.check_output([sys.executable, "-c", script, path], text=True)
     streams = {

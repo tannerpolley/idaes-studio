@@ -23,11 +23,11 @@ class StudioUnavailable(ImportError):
 
 
 def _entrypoint(component, name):
-    module_name = f"idaes.studio.{component}"
+    module_name = f"idaes_studio.{component}"
     try:
         module = import_module(module_name)
     except ModuleNotFoundError as exc:
-        if exc.name and exc.name.startswith("idaes.studio."):
+        if exc.name and exc.name.startswith("idaes_studio."):
             raise StudioUnavailable(f"{exc.name} is not implemented yet.") from exc
         if exc.name in {
             "fastapi",
@@ -38,7 +38,7 @@ def _entrypoint(component, name):
             "httpx",
             "yaml",
         }:
-            raise StudioUnavailable("Install idaes-pse[studio] to use Studio.") from exc
+            raise StudioUnavailable("Install idaes-studio to use Studio.") from exc
         raise
     try:
         return getattr(module, name)

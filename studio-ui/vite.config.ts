@@ -2,6 +2,6 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
-  build: { outDir: "../idaes/studio/static", emptyOutDir: false },
+  build: { outDir: "../idaes_studio/static", emptyOutDir: false },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

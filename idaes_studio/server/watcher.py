@@ -17,7 +17,7 @@ from pathlib import Path
 
 from watchfiles import awatch
 
-from idaes.studio.workspace import code_fingerprint
+from idaes_studio.workspace import code_fingerprint
 from .supervisor import StudioError
 
 

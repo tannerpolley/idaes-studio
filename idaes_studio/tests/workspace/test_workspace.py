@@ -31,7 +31,7 @@ from idaes.models.properties.modular_properties import (
 )
 from idaes.models.properties.modular_properties.eos.ceos import cubic_roots_available
 from idaes.models.properties.modular_properties.examples import BT_PR
-from idaes.studio.workspace import (
+from idaes_studio.workspace import (
     FlowsheetDocument,
     WorkspaceSecurityError,
     code_fingerprint,
@@ -110,7 +110,7 @@ def test_reaction_package_with_local_binding():
         "pyomo.environx:Var",
         "custom.foo:bar()",
         "custom.foo:__builtins__",
-        "idaes.studio.cli:main",
+        "idaes_studio.cli:main",
         "idaes.core:foo;print(1)",
     ],
 )
@@ -331,7 +331,7 @@ def test_standalone_heater(tmp_path, heater):
     out = export_python(tmp_path)
     path = Path(out.path)
     assert path.read_text() == generate_python(heater)
-    assert "idaes.studio" not in path.read_text()
+    assert "idaes_studio" not in path.read_text()
     run = subprocess.run(
         [
             sys.executable,
@@ -339,7 +339,7 @@ def test_standalone_heater(tmp_path, heater):
             """
 import runpy, sys
 model = runpy.run_path(sys.argv[1], run_name="__main__")["m"]
-assert "idaes.studio" not in sys.modules
+assert "idaes_studio" not in sys.modules
 heater = model.fs.H
 assert heater.heat_duty[0].lb == -10000
 assert abs(heater.outlet.temperature[0].value - 358.6) < 0.1
@@ -433,7 +433,7 @@ def test_reject_imported_module_alias():
 
 @pytest.mark.unit
 def test_example_copy_preserves_existing_code(tmp_path, monkeypatch):
-    from idaes.studio.workspace import project
+    from idaes_studio.workspace import project
 
     example = tmp_path / "examples" / "hda_membrane"
     (example / "custom").mkdir(parents=True)

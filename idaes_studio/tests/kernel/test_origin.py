@@ -16,8 +16,8 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-from idaes.studio.kernel.session import KernelSession
-from idaes.studio.workspace import init_project
+from idaes_studio.kernel.session import KernelSession
+from idaes_studio.workspace import init_project
 
 
 @pytest.mark.component

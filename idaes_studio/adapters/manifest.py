@@ -21,7 +21,7 @@ from idaes.core import (
     UnitModelBlockData,
 )
 from .introspect import _type_id
-from idaes.studio.contracts import StudioManifest
+from idaes_studio.contracts import StudioManifest
 
 
 def _references(value):

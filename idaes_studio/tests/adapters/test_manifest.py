@@ -14,10 +14,10 @@
 
 import pytest
 from idaes.models.properties.modular_properties.eos.ceos import cubic_roots_available
-from idaes.studio.adapters.manifest import build_manifest
-from idaes.studio.kernel.session import KernelSession
-from idaes.studio.contracts import PatchRequest
-from idaes.studio.workspace import init_project
+from idaes_studio.adapters.manifest import build_manifest
+from idaes_studio.kernel.session import KernelSession
+from idaes_studio.contracts import PatchRequest
+from idaes_studio.workspace import init_project
 
 
 @pytest.mark.component

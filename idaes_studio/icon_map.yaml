@@ -1,4 +1,4 @@
-# Paths are repository-relative. The renderer draws "generic" as a plain unit box.
+# Paths are relative to the installed idaes package parent. The renderer draws "generic" as a plain unit box.
 # Variants are alternate artwork, including equipment without a dedicated model.
 fallback:
   icon: generic

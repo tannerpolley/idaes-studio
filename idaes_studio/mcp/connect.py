@@ -20,7 +20,7 @@ import click
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from idaes.studio.workspace.project import atomic_write_text, project_path
+from idaes_studio.workspace.project import atomic_write_text, project_path
 from .stdio_bridge import discover
 
 _FILES = {"claude": ".mcp.json", "cursor": ".cursor/mcp.json"}

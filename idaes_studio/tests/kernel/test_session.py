@@ -18,10 +18,10 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-from idaes.studio.contracts.kernel_msgs import KernelRequest
-from idaes.studio.kernel import KernelClient
-from idaes.studio.kernel.session import KernelSession
-from idaes.studio.workspace import FlowsheetDocument, save_flowsheet_atomic
+from idaes_studio.contracts.kernel_msgs import KernelRequest
+from idaes_studio.kernel import KernelClient
+from idaes_studio.kernel.session import KernelSession
+from idaes_studio.workspace import FlowsheetDocument, save_flowsheet_atomic
 
 HOOKS = """import pyomo.environ as pyo
 def post_build(m):
@@ -101,7 +101,7 @@ def test_patch_atomicity(project, monkeypatch):
         raise OSError("disk full")
 
     with monkeypatch.context() as patch:
-        patch.setattr("idaes.studio.kernel.session.save_flowsheet_atomic", fail_write)
+        patch.setattr("idaes_studio.kernel.session.save_flowsheet_atomic", fail_write)
         failed = call(session, "apply_patch", expected_rev=0, ops=[unfix])
         assert not failed.ok and "disk full" in failed.error.message
         unchanged()
@@ -390,16 +390,16 @@ def test_decision_ops_normalize_fs_prefix(project):
 
 @pytest.mark.component
 def test_oversized_event_does_not_drop_ipc_client(project):
-    from idaes.studio.contracts.kernel_msgs import KernelEvent, MAX_FRAME_BYTES
-    from idaes.studio.kernel import KernelClient
+    from idaes_studio.contracts.kernel_msgs import KernelEvent, MAX_FRAME_BYTES
+    from idaes_studio.kernel import KernelClient
 
     with KernelClient(project, allow_exec=True) as client:
         # Trigger a live worker request emitting an oversized event via session callback
         # by verifying the worker stays alive after emitting an oversized event.
         oversized = (
-            "from idaes.studio.contracts.kernel_msgs import KernelEvent, MAX_FRAME_BYTES\n"
+            "from idaes_studio.contracts.kernel_msgs import KernelEvent, MAX_FRAME_BYTES\n"
             "import gc\n"
-            "from idaes.studio.kernel.session import KernelSession\n"
+            "from idaes_studio.kernel.session import KernelSession\n"
             "sess = next(o for o in gc.get_objects() if isinstance(o, KernelSession))\n"
             "sess._on_event(KernelEvent(type='event', event='job_finished', request_id='bg', payload={'blob': 'x' * (MAX_FRAME_BYTES + 1024)}))\n"
         )

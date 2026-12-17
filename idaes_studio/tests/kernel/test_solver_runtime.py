@@ -24,8 +24,8 @@ from pyomo.contrib.solver.common.results import TerminationCondition
 from pyomo.contrib.solver.solvers.ipopt import Ipopt
 
 pytest.importorskip("fastapi")
-from idaes.studio.kernel.ipopt import ManagedIpopt, parse_iteration
-from idaes.studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.kernel.ipopt import ManagedIpopt, parse_iteration
+from idaes_studio.kernel.solver_runtime import SolverRuntime
 
 
 @pytest.fixture
@@ -167,7 +167,7 @@ def test_sigkill_escalation(tmp_path):
     exe = tmp_path / "stubborn"
     exe.write_text("#!/bin/sh\ntrap '' INT\necho ready\nexec sleep 30\n")
     exe.chmod(0o700)
-    from idaes.studio.kernel.ipopt import _run_process
+    from idaes_studio.kernel.ipopt import _run_process
 
     ids, lines = [], []
     start = time.monotonic()

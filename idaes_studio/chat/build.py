@@ -21,7 +21,7 @@ from uuid import uuid4
 import httpx
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, ValidationError
-from idaes.studio.contracts import (
+from idaes_studio.contracts import (
     BuildPlan,
     BuildRequest,
     FlowsheetOp,
@@ -32,7 +32,7 @@ from idaes.studio.contracts import (
     PlanRequest,
     PlanResponse,
 )
-from idaes.studio.server.supervisor import StudioError
+from idaes_studio.server.supervisor import StudioError
 from . import providers
 from .loop import _client
 from .planner import plan_builtin

@@ -18,8 +18,8 @@ from uuid import uuid4
 
 import httpx
 
-from idaes.studio.contracts.mcp_io import ChatDelta, ChatToolCall
-from idaes.studio.mcp.prompts import GUIDANCE
+from idaes_studio.contracts.mcp_io import ChatDelta, ChatToolCall
+from idaes_studio.mcp.prompts import GUIDANCE
 
 
 class ProviderError(Exception):

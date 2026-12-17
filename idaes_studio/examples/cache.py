@@ -81,7 +81,7 @@ def read_canvas(id):
 
 
 def write_canvas(id, canvas):
-    from idaes.studio.workspace import atomic_write_text
+    from idaes_studio.workspace import atomic_write_text
 
     root = cache_dir(id)
     root.mkdir(parents=True, exist_ok=True)
@@ -227,8 +227,8 @@ def _labels(manifest, recipe_id=""):
 
 
 def build_entry(recipe, timeout=900):
-    from idaes.studio.contracts.kernel_msgs import KernelRequest
-    from idaes.studio.kernel.session import KernelSession
+    from idaes_studio.contracts.kernel_msgs import KernelRequest
+    from idaes_studio.kernel.session import KernelSession
 
     with TemporaryDirectory() as tmp:
         catalog.stage(recipe, tmp)
@@ -293,7 +293,7 @@ def build_entry(recipe, timeout=900):
 
 
 def _preview_entry(recipe):
-    from idaes.studio.kernel.session import KernelSession
+    from idaes_studio.kernel.session import KernelSession
 
     with TemporaryDirectory() as tmp:
         catalog.stage(recipe, tmp)

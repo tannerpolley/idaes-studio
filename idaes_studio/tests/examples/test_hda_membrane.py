@@ -27,7 +27,7 @@ from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes.models.properties.modular_properties.eos.ceos import cubic_roots_available
 
 pytest.importorskip("yaml")
-from idaes.studio.examples.hda_membrane import reference_flowsheet as ref
+from idaes_studio.examples.hda_membrane import reference_flowsheet as ref
 
 pytestmark = pytest.mark.skipif(
     not cubic_roots_available(), reason="Requires IDAES cubic roots"

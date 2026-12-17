@@ -27,7 +27,7 @@ if __name__ != "__main__":
     from pyomo.contrib.solver.solvers import ipopt as pyomo_ipopt
     from pyomo.environ import Suffix
 
-    from idaes.studio.contracts.kernel_msgs import IpoptIterationRow
+    from idaes_studio.contracts.kernel_msgs import IpoptIterationRow
 
 
 def _signal_group(pgid, sig):

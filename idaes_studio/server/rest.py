@@ -15,8 +15,8 @@
 from fastapi import APIRouter, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse
 
-from idaes.studio.contracts import LoadExampleInput, PatchRequest
-from idaes.studio.contracts import mcp_io as io
+from idaes_studio.contracts import LoadExampleInput, PatchRequest
+from idaes_studio.contracts import mcp_io as io
 
 
 def create_router(service, *, connect=True, chat=True):

@@ -27,20 +27,20 @@ import pyomo.environ as pyo
 from pydantic import BaseModel
 
 import idaes
-from idaes.studio.adapters.catalog import catalog_search
-from idaes.studio.adapters.diagnostics import run_diagnostics
-from idaes.studio.adapters.introspect import (
+from idaes_studio.adapters.catalog import catalog_search
+from idaes_studio.adapters.diagnostics import run_diagnostics
+from idaes_studio.adapters.introspect import (
     ProjectionCache,
     _matches,
     inspect_model,
     model_dof,
 )
-from idaes.studio.adapters.pipeline import initialize_flowsheet, run_solve_pipeline
-from idaes.studio.contracts import mcp_io as io
-from idaes.studio.contracts.events import SolveIteration, SolveStageChanged
-from idaes.studio.contracts.kernel_msgs import KernelEvent, KernelResponse, WorkerHello
-from idaes.studio.contracts.ops import PatchRequest, PatchResult
-from idaes.studio.workspace import (
+from idaes_studio.adapters.pipeline import initialize_flowsheet, run_solve_pipeline
+from idaes_studio.contracts import mcp_io as io
+from idaes_studio.contracts.events import SolveIteration, SolveStageChanged
+from idaes_studio.contracts.kernel_msgs import KernelEvent, KernelResponse, WorkerHello
+from idaes_studio.contracts.ops import PatchRequest, PatchResult
+from idaes_studio.workspace import (
     FlowsheetDocument,
     code_fingerprint,
     compute_struct_hash,
@@ -49,7 +49,7 @@ from idaes.studio.workspace import (
     load_flowsheet,
     save_flowsheet_atomic,
 )
-from idaes.studio.workspace.project import project_path
+from idaes_studio.workspace.project import project_path
 
 from .builder import build_model
 from .checkpoint import (
@@ -450,7 +450,7 @@ class KernelSession:
         if self._job_id:
             raise _Fault("JOB_RUNNING", f"Job {self._job_id} is running")
         if method == "manifest":
-            from idaes.studio.adapters.manifest import build_manifest
+            from idaes_studio.adapters.manifest import build_manifest
 
             return build_manifest(self.model, self.document, self.rev, self.struct_hash)
         if method == "apply_patch":

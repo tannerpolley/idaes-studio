@@ -17,13 +17,14 @@ from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from importlib import import_module
 from pathlib import Path
 import socket
+import sys
 import webbrowser
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from idaes.studio import DEFAULT_PORT
+from idaes_studio import DEFAULT_PORT
 from .rest import create_router
 from .security import StudioGuard, ensure_token, remove_server_json, write_server_json
 from .service import StudioService
@@ -33,6 +34,9 @@ _STATIC = Path(__file__).resolve().parents[1] / "static"
 
 
 def _optional(name):
+    # Both MCP and chat require FastMCP 4 and HTTPX2.
+    if sys.version_info < (3, 11):
+        return None
     try:
         return import_module(name)
     except ModuleNotFoundError as exc:
@@ -114,8 +118,8 @@ def create_app(
             {"error": exc.error.model_dump(mode="json")}, status_code=status
         )
 
-    mcp = _optional("idaes.studio.mcp") if mount_mcp else None
-    chat = _optional("idaes.studio.chat")
+    mcp = _optional("idaes_studio.mcp") if mount_mcp else None
+    chat = _optional("idaes_studio.chat")
     if mcp:
         app.state.mcp = mcp.create_mcp(service)
         transport = app.state.mcp.http_app(path="/")

@@ -18,7 +18,7 @@ from pyomo.environ import ConcreteModel, TransformationFactory
 from pyomo.network import Arc, Port
 
 from idaes.core import FlowsheetBlock, ProcessBlock
-from idaes.studio.workspace import load_hooks, resolve_config, resolve_ref
+from idaes_studio.workspace import load_hooks, resolve_config, resolve_ref
 
 from .origin import OriginTracker
 from .specs import apply_specs, find_target

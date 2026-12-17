@@ -1,6 +1,6 @@
 # Hydrodealkylation with hydrogen recovery
 
-Run `python idaes/studio/examples/hda_membrane/reference_flowsheet.py` from
+Run `python idaes_studio/examples/hda_membrane/reference_flowsheet.py` from
 the repository root to regenerate [the numerical record](reference_results.json).
 The reference uses IDAES, Pyomo, PyYAML, IPOPT, the IDAES cubic-root library
 and PyNumero ASL. It reads the SI specs, arcs, operating limits and study

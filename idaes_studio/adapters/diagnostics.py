@@ -28,7 +28,7 @@ from idaes.core.util.diagnostics_tools import (
 )
 from idaes.core.util.diagnostics_tools.utils import vars_violating_bounds
 from idaes.core.util.model_statistics import greybox_block_set
-from idaes.studio.contracts.diagnostics import (
+from idaes_studio.contracts.diagnostics import (
     DegeneracySet,
     DiagnosticsReport,
     DmBlock,

@@ -1,12 +1,7 @@
-# IDAES Studio
+# Studio command and runtime reference
 
-Studio is a local flowsheet editor for trusted IDAES projects. This scaffold
-provides the CLI and wire contracts. Commands report missing runtime components
-until the workspace, server and MCP packages are installed.
+See the [installation and development guide](../README.md) to get started.
 
-## Getting started
-
-Install from the repository root with `python -m pip install -e '.[studio]'`.
 Use `idaes-studio --help` or the following commands from a project directory.
 Every command accepts `--project DIR` (default `.`).
 
@@ -49,13 +44,13 @@ code and runs without Studio.
 
 ## Development
 
-Run `python -m idaes.studio.contracts --out contracts.schema.json` for the
+Run `python -m idaes_studio.contracts --out contracts.schema.json` for the
 TypeScript generator. Use the named unions in `$defs` and the `op` and `type`
 tags. The MCP adapter can obtain compact input schemas via
 `tool_input_schema(tool_name)` and validate with `TOOL_MODELS`. Run
-`python -m pytest idaes/studio/tests/test_contracts.py` to check the wire formats.
+`python -m pytest idaes_studio/tests/test_contracts.py` to check the wire formats.
 
 The lazy command targets are `server.serve`, `server.get_token`,
 `workspace.init_project`, `workspace.export_python`, `mcp.connect` and
 `mcp.mcp_stdio`. Each receives `project_dir` as a Python path. The Python
-entry point is `idaes.studio.launch(project_dir, open_browser=False)`.
+entry point is `idaes_studio.launch(project_dir, open_browser=False)`.

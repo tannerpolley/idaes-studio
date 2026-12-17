@@ -26,8 +26,8 @@ from fastmcp.server.dependencies import get_context
 import httpx
 import httpx2
 
-from idaes.studio.server.security import read_token
-from idaes.studio.workspace.project import project_path
+from idaes_studio.server.security import read_token
+from idaes_studio.workspace.project import project_path
 
 
 def discover(project_dir):

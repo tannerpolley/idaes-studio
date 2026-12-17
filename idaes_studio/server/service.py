@@ -23,7 +23,7 @@ from uuid import uuid4
 from anyio import CancelScope
 from pydantic import ValidationError
 
-from idaes.studio.contracts import (
+from idaes_studio.contracts import (
     StudioManifest,
     ExampleSummary,
     ExamplesListOutput,
@@ -34,15 +34,15 @@ from idaes.studio.contracts import (
     PatchRequest,
     PatchResult,
 )
-from idaes.studio.contracts import mcp_io as io
-from idaes.studio.examples import cache, catalog
-from idaes.studio.workspace import (
+from idaes_studio.contracts import mcp_io as io
+from idaes_studio.examples import cache, catalog
+from idaes_studio.workspace import (
     code_fingerprint,
     list_project_files,
     load_flowsheet,
     save_flowsheet_atomic,
 )
-from idaes.studio.workspace.project import project_path
+from idaes_studio.workspace.project import project_path
 
 from .supervisor import KernelSupervisor, StudioError, result
 from .watcher import WorkspaceWatcher

@@ -21,7 +21,7 @@ from pyomo.contrib.pynumero.asl import AmplInterface
 pytest.importorskip("fastapi")
 
 from idaes.core import LiquidPhase, VaporPhase
-from idaes.studio.adapters.diagnostics import run_diagnostics
+from idaes_studio.adapters.diagnostics import run_diagnostics
 
 
 @pytest.mark.unit

@@ -25,9 +25,9 @@ import pytest
 pytest.importorskip("pydantic", minversion="2")
 from pydantic import TypeAdapter, ValidationError
 
-import idaes.studio as studio
-from idaes.studio.cli import main
-from idaes.studio.contracts import (
+import idaes_studio as studio
+from idaes_studio.cli import main
+from idaes_studio.contracts import (
     ExampleSummary,
     ExamplesListOutput,
     LoadExampleInput,
@@ -45,7 +45,7 @@ from idaes.studio.contracts import (
     export_schema,
     tool_input_schema,
 )
-from idaes.studio.contracts.kernel_msgs import (
+from idaes_studio.contracts.kernel_msgs import (
     Contract,
     MAX_FRAME_BYTES,
     encode_frame,
@@ -57,11 +57,19 @@ from idaes.studio.contracts.kernel_msgs import (
 def test_lazy_import():
     script = """
 import sys
-import idaes.studio
+import idaes_studio
 loaded = {"fastapi", "uvicorn", "fastmcp", "mcp"}.intersection(sys.modules)
 assert not loaded, loaded
 """
     subprocess.run([sys.executable, "-c", script], check=True)
+
+
+@pytest.mark.unit
+def test_missing_idaes(monkeypatch):
+    monkeypatch.setitem(sys.modules, "idaes", None)
+    result = CliRunner().invoke(main, ["serve", "--no-open"])
+    assert result.exit_code == 1
+    assert "pip install 'idaes-studio[idaes]'" in result.output
 
 
 COMMANDS = {"serve", "init", "connect", "mcp-stdio", "export", "token"}
@@ -90,7 +98,7 @@ def test_missing_component(monkeypatch, command):
     monkeypatch.setattr(studio, "import_module", missing)
     result = CliRunner().invoke(main, [command])
     assert result.exit_code == 1
-    assert "Error: idaes.studio." in result.output
+    assert "Error: idaes_studio." in result.output
     assert "not implemented yet" in result.output
 
 
@@ -496,7 +504,7 @@ def test_socket_framing():
 def test_schema_cli(tmp_path):
     jsonschema = pytest.importorskip("jsonschema")
     subprocess.run(
-        [sys.executable, "-m", "idaes.studio.contracts", "--out", str(tmp_path)],
+        [sys.executable, "-m", "idaes_studio.contracts", "--out", str(tmp_path)],
         check=True,
     )
     bundle = json.loads(

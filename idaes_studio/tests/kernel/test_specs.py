@@ -18,9 +18,9 @@ import pytest
 pytest.importorskip("fastapi")
 
 from idaes.core.scaling import get_scaling_factor
-from idaes.studio.workspace import FlowsheetDocument
-from idaes.studio.kernel.builder import build_model
-from idaes.studio.kernel.specs import apply_specs, detect_spec_drift
+from idaes_studio.workspace import FlowsheetDocument
+from idaes_studio.kernel.builder import build_model
+from idaes_studio.kernel.specs import apply_specs, detect_spec_drift
 
 
 @pytest.mark.unit

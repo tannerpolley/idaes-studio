@@ -17,11 +17,12 @@ from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
 
+import idaes
 import yaml
 
-from idaes.studio.contracts.mcp_io import CatalogEntry, CatalogSearchOutput
+from idaes_studio.contracts.mcp_io import CatalogEntry, CatalogSearchOutput
 
-_IDAES = Path(__file__).resolve().parents[2]
+_IDAES = Path(idaes.__file__).parent
 _ROOTS = ("models/unit_models", "models_extra", "models/properties")
 _BASES = {
     "UnitModelBlockData": "unit",
@@ -32,7 +33,8 @@ _BASES = {
 
 @lru_cache(maxsize=1)
 def _icons():
-    return yaml.safe_load((_IDAES / "studio/icon_map.yaml").read_text(encoding="utf-8"))
+    path = Path(__file__).parents[1] / "icon_map.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def _metadata(body):

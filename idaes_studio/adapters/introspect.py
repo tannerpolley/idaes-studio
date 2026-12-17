@@ -28,13 +28,13 @@ from idaes.core.util.model_statistics import (
     degrees_of_freedom,
     greybox_block_set,
 )
-from idaes.studio.contracts.diagnostics import (
+from idaes_studio.contracts.diagnostics import (
     EquationInfo,
     ModelProjection,
     StreamInfo,
     VariableInfo,
 )
-from idaes.studio.contracts.mcp_io import InspectModelOutput
+from idaes_studio.contracts.mcp_io import InspectModelOutput
 
 
 def equality_incidence(model):

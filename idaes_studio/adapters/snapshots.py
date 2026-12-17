@@ -19,12 +19,12 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from idaes.studio.contracts.mcp_io import (
+from idaes_studio.contracts.mcp_io import (
     SnapshotManageOutput,
     SnapshotMeta,
     SolveRunRecord,
 )
-from idaes.studio.kernel.checkpoint import (
+from idaes_studio.kernel.checkpoint import (
     capture_checkpoint,
     restore_checkpoint,
     variables_in,

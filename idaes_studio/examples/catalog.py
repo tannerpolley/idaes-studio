@@ -35,7 +35,7 @@ class Recipe:
     note: str = ""
 
 
-_RUNNERS = "idaes.studio.examples.runners:"
+_RUNNERS = "idaes_studio.examples.runners:"
 _DEMO = "idaes.models.flowsheets.demo_flowsheet:"
 CORE = (
     Recipe(
@@ -178,7 +178,7 @@ def run_recipe(id, step, m=None):
 
 
 def stage(recipe, target_dir):
-    from idaes.studio.workspace import (
+    from idaes_studio.workspace import (
         FlowsheetDocument,
         init_project,
         save_flowsheet_atomic,
@@ -192,7 +192,7 @@ def stage(recipe, target_dir):
         target.mkdir(parents=True, exist_ok=True)
         doc = FlowsheetDocument(name=recipe.id, description=recipe.description)
         code = (
-            "from idaes.studio.examples.catalog import run_recipe\n\n"
+            "from idaes_studio.examples.catalog import run_recipe\n\n"
             f"def build_model():\n    return run_recipe({recipe.id!r}, 'build')\n"
         )
         if recipe.initialize:

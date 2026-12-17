@@ -1,8 +1,14 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { optimize } from "svgo";
+const idaes = execFileSync(process.env.PYTHON ?? "python", [
+  "-c",
+  "import idaes,os;print(os.path.dirname(idaes.__file__))",
+], { encoding: "utf8" }).trim();
 const icons = {};
 for (const dir of ["models", "models_extra/power_generation"]) {
-  const root = "../idaes/" + dir + "/unit_models/icons/";
+  const root = join(idaes, dir, "unit_models/icons/");
   for (const file of readdirSync(root)
     .filter((f) => f.endsWith(".svg"))
     .sort()) {

@@ -18,10 +18,10 @@ from pyomo.network import Port
 
 from idaes.core import FlowsheetBlock
 from idaes.models.unit_models import Feed
-from idaes.studio.adapters.introspect import _stream, model_dof
-from idaes.studio.adapters.manifest import build_manifest
-from idaes.studio.kernel.builder import build_model
-from idaes.studio.workspace import FlowsheetDocument
+from idaes_studio.adapters.introspect import _stream, model_dof
+from idaes_studio.adapters.manifest import build_manifest
+from idaes_studio.kernel.builder import build_model
+from idaes_studio.workspace import FlowsheetDocument
 
 HOOKS = """
 from pyomo.environ import ConcreteModel

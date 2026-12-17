@@ -56,7 +56,7 @@ def main():
     args = parser.parse_args()
     _configure(args)
 
-    from idaes.studio.contracts.kernel_msgs import (
+    from idaes_studio.contracts.kernel_msgs import (
         JobProgress,
         KernelEvent,
         KernelRequest,

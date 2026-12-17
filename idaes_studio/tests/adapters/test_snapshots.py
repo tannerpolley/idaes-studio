@@ -19,14 +19,14 @@ import pyomo.environ as pyo
 import pytest
 
 pytest.importorskip("fastapi")
-from idaes.studio.adapters.snapshots import SnapshotStore
-from idaes.studio.contracts.mcp_io import SnapshotManageInput
-from idaes.studio.kernel.checkpoint import (
+from idaes_studio.adapters.snapshots import SnapshotStore
+from idaes_studio.contracts.mcp_io import SnapshotManageInput
+from idaes_studio.kernel.checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
     restore_checkpoint,
 )
-from idaes.studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.kernel.solver_runtime import SolverRuntime
 
 
 @pytest.mark.unit

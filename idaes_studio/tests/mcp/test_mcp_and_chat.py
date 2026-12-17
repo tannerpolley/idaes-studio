@@ -36,13 +36,13 @@ from mcp_types import Implementation
 from pydantic import TypeAdapter
 import uvicorn
 
-from idaes.studio.chat import providers
-from idaes.studio.cli import main
-from idaes.studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
-from idaes.studio.mcp.stdio_bridge import discover
-from idaes.studio.server import create_app, get_token
-from idaes.studio.server.security import StudioGuard
-from idaes.studio.workspace import (
+from idaes_studio.chat import providers
+from idaes_studio.cli import main
+from idaes_studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
+from idaes_studio.mcp.stdio_bridge import discover
+from idaes_studio.server import create_app, get_token
+from idaes_studio.server.security import StudioGuard
+from idaes_studio.workspace import (
     FlowsheetDocument,
     init_project,
     save_flowsheet_atomic,
@@ -228,7 +228,7 @@ def test_stdio_boot_and_proxy(project):
             str(executable),
             ["mcp-stdio", "--project", str(project)],
             env={
-                "PYTHONPATH": str(Path(__file__).resolve().parents[4]),
+                "PYTHONPATH": str(Path(__file__).resolve().parents[3]),
                 "PATH": os.environ["PATH"],
             },
             keep_alive=False,

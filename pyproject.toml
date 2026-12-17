@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=64", "setuptools_scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "idaes-studio"
+dynamic = ["version"]
+description = "Local flowsheet editor for IDAES projects"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "BSD-3-Clause"
+dependencies = [
+    "anyio", "click", "fastapi", "httpx",
+    "fastmcp>=4.2,<5; python_version >= '3.11'", "httpx2; python_version >= '3.11'",
+    "matplotlib", "pydantic>=2", "pyomo", "PyYAML", "scipy", "starlette",
+    "uvicorn[standard]", "watchfiles",
+]
+
+[project.optional-dependencies]
+idaes = ["idaes-pse>=2.14"]
+dev = ["pytest>=8", "build"]
+
+[project.scripts]
+idaes-studio = "idaes_studio.cli:main"
+
+[tool.setuptools_scm]
+fallback_version = "0.1.0.dev0"
+
+[tool.setuptools.packages.find]
+include = ["idaes_studio*"]
+
+[tool.setuptools.package-data]
+idaes_studio = [
+    "icon_map.yaml", "static/*", "static/assets/*",
+    "examples/hda_membrane/*.md", "examples/hda_membrane/*.yaml",
+    "examples/hda_membrane/*.json", "examples/hda_membrane/*.py",
+    "examples/hda_membrane/custom/*.py", "workspace/templates/*.yaml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["idaes_studio"]
+markers = [
+    "unit: isolated behavior",
+    "component: cooperating Studio components",
+    "integration: end-to-end workflows",
+    "solver: requires an installed solver",
+]

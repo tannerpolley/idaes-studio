@@ -12,6 +12,9 @@
 #################################################################################
 """Discovery, artwork and interrogator regression tests."""
 
+from pathlib import Path
+
+import idaes
 import pytest
 import pyomo.environ as pyo
 from pyomo.network import Port
@@ -24,7 +27,7 @@ from idaes.models.properties.activity_coeff_models.BTX_activity_coeff_VLE import
     BTXParameterBlock,
 )
 from idaes.models.unit_models import Mixer, Separator, Flash, HeatExchanger
-from idaes.studio.adapters.catalog import catalog_search
+from idaes_studio.adapters.catalog import catalog_search
 
 
 @pytest.mark.unit
@@ -52,7 +55,7 @@ def test_discovery_and_icons(studio_dir):
         for path in (item["icon"], *item.get("variants", []))
         if path != "generic"
     }
-    root = studio_dir.parents[1]
+    root = Path(idaes.__file__).parents[1]
     expected = {
         str(p.relative_to(root))
         for directory in ("models", "models_extra/power_generation")

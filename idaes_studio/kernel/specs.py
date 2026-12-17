@@ -22,7 +22,7 @@ from idaes.core.scaling import (
     get_scaling_factor,
     set_scaling_factor,
 )
-from idaes.studio.workspace import parse_units
+from idaes_studio.workspace import parse_units
 
 
 def find_target(model, path):

@@ -21,7 +21,7 @@ from fastmcp.client.transports import StreamableHttpTransport
 import httpx2
 from pydantic import BaseModel, Field
 
-from idaes.studio.contracts.mcp_io import ChatDone, ChatError, ChatToolResult
+from idaes_studio.contracts.mcp_io import ChatDone, ChatError, ChatToolResult
 from . import providers
 
 _MAX_CALLS = 20

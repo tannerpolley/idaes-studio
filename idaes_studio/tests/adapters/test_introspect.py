@@ -19,8 +19,8 @@ from pyomo.network import Arc, Port
 pytest.importorskip("fastapi")
 
 from idaes.core.scaling.util import set_scaling_factor
-from idaes.studio.adapters import introspect
-from idaes.studio.adapters.introspect import inspect_model, ProjectionCache
+from idaes_studio.adapters import introspect
+from idaes_studio.adapters.introspect import inspect_model, ProjectionCache
 
 
 @pytest.mark.unit

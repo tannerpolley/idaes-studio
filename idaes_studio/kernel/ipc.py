@@ -22,7 +22,7 @@ import sys
 from threading import Lock, Thread
 from uuid import uuid4
 
-from idaes.studio.contracts.kernel_msgs import (
+from idaes_studio.contracts.kernel_msgs import (
     KernelEvent,
     KernelRequest,
     WorkerHello,
@@ -60,7 +60,7 @@ class KernelClient:
         args = [
             sys.executable,
             "-m",
-            "idaes.studio.kernel",
+            "idaes_studio.kernel",
             "--project",
             os.fspath(project_dir),
             "--ipc-fd",

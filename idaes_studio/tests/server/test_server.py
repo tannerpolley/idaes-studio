@@ -31,11 +31,11 @@ from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
 from starlette.testclient import WebSocketDenialResponse
 
-from idaes.studio.contracts import ModelProjection, WsEvent
-from idaes.studio.server import create_app, get_token
-from idaes.studio.server.security import read_token
-from idaes.studio.server.ws import EventHub
-from idaes.studio.workspace import (
+from idaes_studio.contracts import ModelProjection, WsEvent
+from idaes_studio.server import create_app, get_token
+from idaes_studio.server.security import read_token
+from idaes_studio.server.ws import EventHub
+from idaes_studio.workspace import (
     FlowsheetDocument,
     init_project,
     save_flowsheet_atomic,
@@ -95,7 +95,7 @@ def test_security_and_discovery(project, monkeypatch, tmp_path):
     (static / "assets").mkdir(parents=True)
     (static / "index.html").write_text("Studio SPA")
     (static / "assets" / "index.js").write_text("studio()")
-    monkeypatch.setattr("idaes.studio.server.app._STATIC", static)
+    monkeypatch.setattr("idaes_studio.server.app._STATIC", static)
     app = create_app(project, port=8910, enable_watcher=False)
     runtime = project / ".idaes-studio"
     token = get_token(project)
@@ -385,11 +385,11 @@ def test_s7_mount_and_lifespans(project, monkeypatch):
 
     monkeypatch.setitem(
         sys.modules,
-        "idaes.studio.mcp",
+        "idaes_studio.mcp",
         SimpleNamespace(create_mcp=lambda service: fastmcp.FastMCP("Studio")),
     )
     monkeypatch.setitem(
-        sys.modules, "idaes.studio.chat", SimpleNamespace(create_router=router)
+        sys.modules, "idaes_studio.chat", SimpleNamespace(create_router=router)
     )
     with client_for(project, extra_lifespans=[extra]) as client:
         assert post(client, "chat")["pid"] == seen[0]
@@ -457,7 +457,7 @@ def objective(m):
 @pytest.mark.unit
 def test_watcher_source_ignores_project_root_and_external_paths(tmp_path):
     from types import SimpleNamespace
-    from idaes.studio.server.watcher import WorkspaceWatcher
+    from idaes_studio.server.watcher import WorkspaceWatcher
 
     watcher = WorkspaceWatcher(SimpleNamespace(project_dir=tmp_path))
     assert not watcher._source(2, str(tmp_path))

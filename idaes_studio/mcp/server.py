@@ -22,7 +22,7 @@ from fastmcp.server.middleware import Middleware
 from fastmcp.tools import Tool, ToolResult
 from pydantic import Field
 
-from idaes.studio.contracts.mcp_io import TOOL_MODELS, tool_input_schema
+from idaes_studio.contracts.mcp_io import TOOL_MODELS, tool_input_schema
 from .prompts import PROMPTS
 
 _DESCRIPTIONS = {

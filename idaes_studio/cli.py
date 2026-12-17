@@ -12,11 +12,13 @@
 #################################################################################
 """Command line entry point for IDAES Studio."""
 
+from importlib import import_module
 from pathlib import Path
+import sys
 
 import click
 
-from idaes.studio import DEFAULT_PORT, StudioUnavailable, _entrypoint, launch
+from idaes_studio import DEFAULT_PORT, StudioUnavailable, _entrypoint, launch
 
 
 @click.group()
@@ -35,6 +37,19 @@ project_option = click.option(
 
 
 def _run(component, entrypoint, **kwargs):
+    if component == "mcp" and sys.version_info < (3, 11):
+        raise click.ClickException("MCP commands require Python 3.11 or newer.")
+    if component in {"server", "mcp"} or (
+        entrypoint == "export_python" and kwargs.get("verify")
+    ):
+        try:
+            import_module("idaes")
+        except ModuleNotFoundError as exc:
+            if exc.name != "idaes":
+                raise
+            raise click.ClickException(
+                "This command requires idaes-pse. Run pip install 'idaes-studio[idaes]'."
+            ) from exc
     try:
         function = (
             launch
