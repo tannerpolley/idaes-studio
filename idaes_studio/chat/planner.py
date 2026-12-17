@@ -93,9 +93,20 @@ def _insert_position(positions, source, destination):
         return all(abs(cx - ux) >= 180 or abs(cy - uy) >= 200 for ux, uy in existing)
 
     candidates = (
-        [(dx, sy), (sx, dy), (mx, min(sy, dy) - 280), (mx, max(sy, dy) + 280)]
+        [
+            (dx, min(sy, dy) - 40),
+            (sx, min(sy, dy) - 240),
+            (mx, min(sy, dy) - 280),
+            (mx, max(sy, dy) + 280),
+        ]
         if sx > dx
-        else [(mx, my), (dx, sy), (sx, dy), (mx, min(sy, dy) - 280), (mx, max(sy, dy) + 280)]
+        else [
+            (mx, my),
+            (dx, sy),
+            (sx, dy),
+            (mx, min(sy, dy) - 280),
+            (mx, max(sy, dy) + 280),
+        ]
     )
     for cx, cy in candidates:
         if is_clear(cx, cy):
