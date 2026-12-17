@@ -214,6 +214,44 @@ _STREAM_FIELDS = (
 )
 
 
+def _derive_molar_properties(stream):
+    values, units = stream.values, stream.units
+    flows = {
+        key: value
+        for key, value in values.items()
+        if key.startswith("flow_mol_comp[") and value is not None
+    }
+    total = values.get("flow_mol")
+    if total is None and flows:
+        total = values["flow_mol"] = sum(flows.values())
+        first = next(iter(flows))
+        if first in units:
+            units["flow_mol"] = units[first]
+    if total and total > 0:
+        for key, flow in flows.items():
+            fraction = key.replace("flow_mol_comp", "mole_frac_comp", 1)
+            if fraction not in values:
+                values[fraction] = flow / total
+                units.setdefault(fraction, "dimensionless")
+
+    if "enth_mol" in values:
+        return
+    phases = [key for key in values if key.startswith("enth_mol_phase[")]
+    if not phases or any(values[key] is None for key in phases):
+        return
+    weights = [
+        values.get(key.replace("enth_mol_phase", "phase_frac", 1)) for key in phases
+    ]
+    if None not in weights:
+        values["enth_mol"] = sum(w * values[k] for w, k in zip(weights, phases))
+    elif len(phases) == 1:
+        values["enth_mol"] = values[phases[0]]
+    else:
+        return
+    if phases[0] in units:
+        units["enth_mol"] = units[phases[0]]
+
+
 def _stream(obj):
     if obj.ctype is Arc:
         src, dst = obj.ports
@@ -243,6 +281,7 @@ def _stream(obj):
             units = _units(data)
             if units:
                 stream.units[key] = units
+    _derive_molar_properties(stream)
     if "phase_frac[Vap]" in stream.values:
         stream.values.setdefault("vapor_frac", stream.values["phase_frac[Vap]"])
     elif (

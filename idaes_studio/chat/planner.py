@@ -82,6 +82,20 @@ def _resolve(phrase, doc, names):
     return []
 
 
+def _insert_position(positions, source, destination):
+    src, dst = (positions.get(n, {}) for n in (source, destination))
+    sx, dx = src.get("x", 0), dst.get("x", 0)
+    sy, dy = src.get("y", 0), dst.get("y", 0)
+    x = (sx + dx) / 2
+    y = min(sy, dy) - 130 if sx > dx else (sy + dy) / 2
+    # Move upward past each obstacle, starting with the lowest on the canvas.
+    for unit in sorted(positions.values(), key=lambda p: p.get("y", 0), reverse=True):
+        uy = unit.get("y", 0)
+        if abs(x - unit.get("x", 0)) < 180 and abs(y - uy) < 140:
+            y = uy - 140
+    return {"x": x, "y": y}
+
+
 def plan_builtin(message, document, projection, names) -> BuildPlan | str:
     text = " ".join(message.strip().rstrip(".").split())
     insert = _INSERT.fullmatch(text)
@@ -91,7 +105,8 @@ def plan_builtin(message, document, projection, names) -> BuildPlan | str:
         kind = "cooler" if "cooler" in kind.lower() else "heater"
         temp = (setting or "").lower() in ("at", "to")
         units = "K" if temp else "W"
-        number, unit = number or "0", unit if number else "W"
+        if number is None:
+            number, unit = (-50000.0 if kind == "cooler" else 50000.0), "W"
     elif change:
         phrase, quantity, number, unit = change.groups()
         quantity = quantity.lower()
@@ -152,10 +167,7 @@ def plan_builtin(message, document, projection, names) -> BuildPlan | str:
         name = f"{kind}_{i}"
         title = f"{kind.title()} {i}"
         positions = dict(document.canvas.get("positions", {}))
-        positions[name] = {
-            axis: sum(positions.get(n, {}).get(axis, 0) for n in ends) / 2
-            for axis in ("x", "y")
-        }
+        positions[name] = _insert_position(positions, *ends)
         target = name + (
             ".control_volume.properties_out[0].temperature" if temp else ".heat_duty[0]"
         )
@@ -192,6 +204,12 @@ def plan_builtin(message, document, projection, names) -> BuildPlan | str:
                 description=f"Connect {display(ends[0])} to {title} and {title} to {display(ends[1])}.",
             ),
         ]
+        basis = (
+            "outlet temperature"
+            if temp
+            else ("cooling duty" if kind == "cooler" else "heating duty")
+        )
+        note = f"The {basis} assumes no pressure drop. Adjust it before building if needed."
         assumption = "outlet_temperature" if temp else "duty"
         caption = kind.title() + (" outlet temperature" if temp else " heat duty")
     else:
@@ -216,6 +234,7 @@ def plan_builtin(message, document, projection, names) -> BuildPlan | str:
             return f"Which {quantity} do you mean for {label}?"
         target = targets[0].removeprefix("fs.")
         caption = f"{label} {quantity}"
+        note = "Replaces the current fixed specification while preserving other process conditions."
         assumption = quantity.replace(" ", "_")
         summary = f"Change the {quantity} for {label}."
         ops = []
@@ -235,7 +254,12 @@ def plan_builtin(message, document, projection, names) -> BuildPlan | str:
         changes=changes,
         assumptions=[
             dict(
-                key=assumption, label=caption, value=value, units=units, op_index=index
+                key=assumption,
+                label=caption,
+                value=value,
+                units=units,
+                op_index=index,
+                note=note,
             )
         ],
     )

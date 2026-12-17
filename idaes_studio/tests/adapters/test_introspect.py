@@ -133,3 +133,44 @@ def test_btx_stream_reads_constructed_properties_without_building_more():
     assert list(state.component_map()) == before
     topology = inspect_model(m).projection.topology
     assert topology["units"]["M"]["type_id"] == "idaes.models.unit_models.mixer:Mixer"
+
+
+@pytest.mark.unit
+def test_component_flows_and_phase_enthalpies_are_read_only():
+    m = pyo.ConcreteModel()
+    m.flow_mol_comp = pyo.Var(
+        ["A", "B"], initialize={"A": 1, "B": 3}, units=pyo.units.mol / pyo.units.s
+    )
+    m.enth_mol_phase = pyo.Var(
+        ["Liq", "Vap"],
+        initialize={"Liq": -20, "Vap": 40},
+        units=pyo.units.J / pyo.units.mol,
+    )
+    m.port = Port(initialize={"flow_mol_comp": m.flow_mol_comp})
+    before = list(m.component_map())
+    stream = introspect._stream(m.port)
+    assert list(m.component_map()) == before
+    assert stream.values["flow_mol"] == 4
+    assert stream.units["flow_mol"] == stream.units["flow_mol_comp[A]"]
+    assert stream.values["mole_frac_comp[B]"] == 0.75
+    assert stream.units["mole_frac_comp[B]"] == "dimensionless"
+    assert "enth_mol" not in stream.values
+
+    m.phase_frac = pyo.Var(["Liq", "Vap"], initialize={"Liq": 0.75, "Vap": 0.25})
+    m.flow_mol_comp["A"].set_value(0)
+    m.flow_mol_comp["B"].set_value(0)
+    stream = introspect._stream(m.port)
+    assert stream.values["flow_mol"] == 0
+    assert "mole_frac_comp[A]" not in stream.values
+    assert stream.values["enth_mol"] == -5
+    assert stream.units["enth_mol"] == stream.units["enth_mol_phase[Liq]"]
+
+
+@pytest.mark.unit
+def test_single_phase_enthalpy_without_phase_fraction():
+    m = pyo.ConcreteModel()
+    m.enth_mol_phase = pyo.Var(["Vap"], initialize=125)
+    m.port = Port(initialize={"enth_mol_phase": m.enth_mol_phase})
+    assert introspect._stream(m.port).values["enth_mol"] == 125
+    m.enth_mol = pyo.Var(initialize=123)
+    assert introspect._stream(m.port).values["enth_mol"] == 123

@@ -47,7 +47,16 @@ def test_atomic_build(tmp_path, monkeypatch):
         assert builtin("set the Reactor Preheater outlet temperature to 600 °C").ops[
             0
         ].value == pytest.approx(873.15)
-        assert builtin("change Toluene Feed pressure to 9 bar").ops[0].value == 900000
+        feed = builtin("change Toluene Feed pressure to 9 bar")
+        assert feed.ops[0].value == 900000
+        assert "fixed specification" in feed.assumptions[0].note
+        heater = builtin("Add a heater after the Recycle Compressor")
+        assert heater.assumptions[0].value == 50000
+        assert "heating duty" in heater.assumptions[0].note
+        outlet = builtin(MESSAGE + " to 300 K")
+        assert outlet.assumptions[0].value == 300
+        assert "outlet temperature" in outlet.assumptions[0].note
+        assert builtin(MESSAGE + " with duty of 0 W").assumptions[0].value == 0
         assert "Which flow" in builtin("set Toluene Feed flow to 1 mol/s")
         assert "not fixed" in builtin("set Reactor Preheater heat duty to 3 kW")
         ambiguous = builtin("add a heater before the compressor")
@@ -77,8 +86,18 @@ def test_atomic_build(tmp_path, monkeypatch):
             "cooler_1.outlet",
             "M101.recycle",
         )
-        assert spec["target"] == "cooler_1.heat_duty[0]" and spec["value"] == 0
-        assert len(layout["layout"]["positions"]) == 14
+        assert spec["target"] == "cooler_1.heat_duty[0]" and spec["value"] == -50000
+        assert "cooling duty" in plan["assumptions"][0]["note"]
+        assert "no pressure drop" in plan["assumptions"][0]["note"]
+        positions = layout["layout"]["positions"]
+        assert len(positions) == 14
+        cooler = positions["cooler_1"]
+        assert cooler["y"] < min(positions[n]["y"] for n in ("C101", "M101"))
+        for name, pos in service.document.canvas["positions"].items():
+            assert positions[name] == pos
+            assert (
+                abs(cooler["x"] - pos["x"]) >= 180 or abs(cooler["y"] - pos["y"]) >= 140
+            )
         for bad_index in (0, len(plan["ops"])):
             bad = dict(
                 plan, assumptions=[dict(plan["assumptions"][0], op_index=bad_index)]
@@ -92,7 +111,7 @@ def test_atomic_build(tmp_path, monkeypatch):
         assert post(client, "chat/build", **body)["rev"] == 1
         assert len(service.document.units) == 14
         assert service.document.specs[-1].value == -2000
-        assert plan["ops"][4]["value"] == 0
+        assert plan["ops"][4]["value"] == -50000
         assert client.get("/api/status").json()["undo_depth"] == 1
         activity = client.get("/api/activity").json()
         assert (
