@@ -6,15 +6,30 @@ import {
 } from "../utils/engineeringFormat";
 import { useState } from "react";
 import { useStudioStore, visibleProjection } from "../state/studioStore";
-import { endpoint } from "../canvas/graph";
-export default function StreamsPanel() {
-  const { selectedUnitId: unit, selectedArcId: arc } = useStudioStore(),
+import { endpoint, graphOf } from "../canvas/graph";
+export default function StreamsPanel({
+  terminals = false,
+}: { terminals?: boolean } = {}) {
+  const {
+      selectedUnitId: unit,
+      selectedArcId: arc,
+      unitSystem,
+      manifest,
+    } = useStudioStore(),
     model = useStudioStore(visibleProjection);
   const [all, toggle] = useState(false);
+  const equipment = manifest?.units ?? graphOf(model).units;
   const rows = (model?.streams ?? []).filter(
     (s) =>
       all ||
-      (!unit && !arc) ||
+      (!unit &&
+        !arc &&
+        (!terminals ||
+          equipment.some(
+            (u) =>
+              /(?:^|[:.])(Feed|Product)$/i.test(u.type_id) &&
+              [s.source, s.destination].some((p) => endpoint(p)[0] === u.name),
+          ))) ||
       (arc && s.name.replace(/^fs\./, "") === arc) ||
       (unit && [s.source, s.destination].some((p) => endpoint(p)[0] === unit)),
   );
@@ -59,7 +74,7 @@ export default function StreamsPanel() {
                   <th>{label(k)}</th>
                   {rows.map((r) => (
                     <td key={r.name}>
-                      {measurement(r.values?.[k], r.units?.[k])}
+                      {measurement(r.values?.[k], r.units?.[k], unitSystem)}
                     </td>
                   ))}
                 </tr>

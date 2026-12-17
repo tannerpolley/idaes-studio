@@ -16,11 +16,15 @@ import {
   type EdgeProps,
   useReactFlow,
 } from "@xyflow/react";
-import { setStudio } from "../state/studioStore";
+import { setStudio, useStudioStore } from "../state/studioStore";
 import type { Arc } from "./graph";
 import type { Point } from "./layoutEngine";
 export type StreamFlowEdge = Edge<
-  Arc & { route?: Point[]; move?: (points: Point[], save: boolean) => void },
+  Arc & {
+    inspect?: (x: number, y: number) => void;
+    route?: Point[];
+    move?: (points: Point[], save: boolean) => void;
+  },
   "stream"
 >;
 
@@ -116,6 +120,7 @@ function fallback(props: EdgeProps<StreamFlowEdge>) {
 
 export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   const { data, selected, markerEnd } = props;
+  const system = useStudioStore((s) => s.unitSystem);
   const { screenToFlowPosition } = useReactFlow();
   const drag = useRef<{ points: Point[]; index: number; origin: Point } | null>(
     null,
@@ -142,7 +147,9 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   const stream = data?.stream;
   const readout = Object.entries(stream?.values ?? {})
     .filter(([k]) => /flow|temp|press|^[FTP]$/i.test(k))
-    .map(([k, v]) => label(k) + " " + measurement(v, stream?.units?.[k]))
+    .map(
+      ([k, v]) => label(k) + " " + measurement(v, stream?.units?.[k], system),
+    )
     .join(" · ");
   function move(e: React.PointerEvent, save: boolean) {
     if (!drag.current) return;
@@ -221,6 +228,10 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
       )}
       <EdgeLabelRenderer>
         <button
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+            data?.inspect?.(event.clientX, event.clientY);
+          }}
           onClick={() =>
             setStudio({
               selectedArcId: props.id,

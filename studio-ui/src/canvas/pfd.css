@@ -1,0 +1,62 @@
+.canvas .power-anchor.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  left: 0;
+}
+.canvas .react-flow__node-energy {
+  padding-top: 68px;
+  pointer-events: none !important;
+}
+.energy-stream {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--pipe);
+  font: 13px var(--mono);
+  pointer-events: auto;
+}
+.energy-edge {
+  color: var(--pipe);
+}
+.selected .energy-stream b {
+  text-decoration: underline;
+}
+.stream-popover {
+  position: absolute;
+  z-index: 10;
+  width: min(300px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--pipe);
+  padding: 10px;
+}
+.stream-popover > button {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 1;
+}
+.sp.stream-conditions label,
+.sp.stream-conditions label span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sp.stream-conditions label span {
+  font-variant-numeric: tabular-nums;
+}
+.sp.stream-conditions label input {
+  width: 90px;
+}
+.canvas .power-anchor.target {
+  left: 34px;
+  bottom: 38px;
+}
+.sp.stream-conditions {
+  display: grid;
+  gap: 10px;
+}
