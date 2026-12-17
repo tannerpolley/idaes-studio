@@ -128,6 +128,7 @@
   overflow-wrap: anywhere;
 }
 .examples header,
+.examples [role="group"],
 .examples footer,
 .example-tags {
   display: flex;
@@ -136,7 +137,15 @@
   gap: 8px;
 }
 .examples header {
-  margin-bottom: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.examples [role="group"] {
+  gap: 4px;
 }
 .examples input {
   flex: 1 1 160px;
@@ -156,20 +165,61 @@
   background: var(--surface);
   color: var(--text);
 }
+.example-project h2 {
+  margin: 22px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 600;
+}
+.example-category h3 {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.example-project :is(h2, h3) span {
+  margin-left: 6px;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
 .example-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: 12px;
 }
 .example-grid article {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
 }
-.example-grid h2 {
+.example-preview {
+  aspect-ratio: 2 / 1;
+  min-height: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+}
+.example-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: invert(1);
+}
+.workspace[data-theme="light"] .example-preview img {
+  filter: none;
+}
+.example-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 10px;
+  padding: 14px;
+}
+.example-grid h4 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
@@ -207,7 +257,11 @@
 .examples [data-solved="true"]::before {
   background: var(--text);
 }
-.examples button {
+.examples button:hover {
+  border-color: var(--text);
+}
+.examples footer button,
+.examples button[aria-pressed="true"] {
   background: var(--text);
   color: var(--surface);
 }

@@ -387,6 +387,23 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     const gallery = page.getByRole("tabpanel", { name: "Examples" });
     const card = gallery.getByRole("article").filter({ hasText: demo.title });
     await expect(card).toBeVisible();
+    await expect(
+      gallery.getByRole("heading", { level: 2, name: /^IDAES \d+$/ }),
+    ).toBeVisible();
+    await expect(
+      gallery
+        .getByRole("heading", { level: 3, name: /^Chemical Processes \d+$/i })
+        .first(),
+    ).toBeVisible();
+    if (demo.preview) {
+      await expect
+        .poll(() =>
+          card
+            .locator("img")
+            .evaluate((img: HTMLImageElement) => img.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    }
     await assertNoBannedText(page);
     for (const width of [1024, 1280, 1440, 1920]) {
       await page.setViewportSize({

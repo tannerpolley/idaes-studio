@@ -95,6 +95,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   setStudio(initialState, true);
   localStorage.removeItem("studio.unitSystem");
 });
@@ -172,11 +173,13 @@ it("exports available mass properties alongside the molar rows", () => {
   expect(csv).not.toContain("Molar Flow");
 });
 
-function gallery() {
+function gallery(previews = false) {
   vi.spyOn(api, "examples").mockResolvedValue({
     examples: [
       {
         id: "water",
+        preview: previews,
+        thermodynamics: ["NaCl Brine"],
         title: "Reverse Osmosis",
         description: "Produce fresh water",
         category: "Treatment",
@@ -187,6 +190,7 @@ function gallery() {
       },
       {
         id: "power",
+        preview: false,
         title: "Steam Cycle",
         description: "Generate power",
         category: "Power",
@@ -194,9 +198,10 @@ function gallery() {
       },
       {
         id: "flash",
+        preview: previews,
         title: "Flash",
         description: "Remove water",
-        category: "Treatment",
+        category: "Chemical Processes",
         ecosystem: "IDAES",
       },
     ],
@@ -204,27 +209,86 @@ function gallery() {
   setStudio({ activeCenterTab: "Examples" });
   render(<panels.Examples />);
 }
-it("combines example search, category and source filters", async () => {
+it("groups examples and scopes categories and project counts to the filters", async () => {
   gallery();
   await screen.findByText("3 examples");
-  fireEvent.change(screen.getByLabelText("Category"), {
-    target: { value: "Treatment" },
-  });
-  expect(screen.queryByText("Steam Cycle")).toBeNull();
-  expect(screen.getByText("2 examples")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Source"), {
-    target: { value: "WaterTAP" },
-  });
-  expect(screen.queryByText("Flash")).toBeNull();
+  const headings = (level: number) =>
+    screen.getAllByRole("heading", { level }).map((h) => h.textContent);
+  expect(headings(2)).toEqual(["IDAES 2", "WaterTAP 1"]);
+  expect(headings(3)).toEqual([
+    "Chemical Processes 1",
+    "Power 1",
+    "Treatment 1",
+  ]);
+  const select = screen.getByLabelText("Category") as HTMLSelectElement;
+  expect(
+    Array.from(select.querySelectorAll("optgroup"), (g) => g.label),
+  ).toEqual(["IDAES", "WaterTAP"]);
+  fireEvent.change(select, { target: { value: "Power" } });
+  expect(screen.getByText("1 example")).toBeTruthy();
+  const water = screen.getByRole("button", { name: "WaterTAP 1" });
+  fireEvent.click(water);
+  expect(water.getAttribute("aria-pressed")).toBe("true");
+  expect(select.value).toBe("");
+  expect(Array.from(select.options, (o) => o.text)).toEqual([
+    "All",
+    "Treatment",
+  ]);
   expect(screen.getByText("5 units · 4 streams")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Search examples"), {
-    target: { value: "flash" },
-  });
+  const search = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Search examples"), {
+      target: { value },
+    });
+  for (const term of ["FRESH", "brine", "watertap", "treatment"]) {
+    search(term);
+    expect(screen.getByText("Reverse Osmosis")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "IDAES 0" })).toBeTruthy();
+  }
+  fireEvent.change(select, { target: { value: "Treatment" } });
+  search("flash");
+  expect(screen.getByRole("button", { name: "IDAES 1" })).toBeTruthy();
   expect(screen.getByText("No matching examples.")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Search examples"), {
-    target: { value: "FRESH" },
-  });
-  expect(screen.getByText("Reverse Osmosis")).toBeTruthy();
+  fireEvent.click(screen.getByText("Clear filters"));
+  expect(screen.getByText("3 examples")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "All 3" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+});
+it("caches available previews and leaves missing or failed plates empty until retry", async () => {
+  const errors = vi.spyOn(console, "error");
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = vi.fn(() => "blob:water");
+    },
+  );
+  const preview = vi
+    .spyOn(api, "examplePreview")
+    .mockImplementation(async (id) => {
+      if (id === "flash") throw new Error("unavailable");
+      return new Blob();
+    });
+  gallery(true);
+  const plate = (title: string) =>
+    screen
+      .getByText(title)
+      .closest("article")!
+      .querySelector(".example-preview")!;
+  await waitFor(() =>
+    expect(plate("Reverse Osmosis").querySelector("img")?.src).toBe(
+      "blob:water",
+    ),
+  );
+  expect(plate("Steam Cycle").childElementCount).toBe(0);
+  expect(plate("Flash").childElementCount).toBe(0);
+  expect(preview.mock.calls).toEqual([["flash"], ["water"]]);
+  fireEvent.click(screen.getByRole("button", { name: "PrOMMiS 0" }));
+  fireEvent.click(screen.getByText("Clear filters"));
+  await waitFor(() =>
+    expect(plate("Reverse Osmosis").querySelector("img")).toBeTruthy(),
+  );
+  expect(preview.mock.calls).toEqual([["flash"], ["water"], ["flash"]]);
+  expect(errors).not.toHaveBeenCalled();
 });
 it.each([true, false])(
   "refreshes and fits an example with layout = %s",
@@ -249,10 +313,16 @@ it.each([true, false])(
       .spyOn(commands, "requestCanvas")
       .mockImplementation(() => {});
     gallery();
-    fireEvent.click((await screen.findAllByText("Open Example"))[0]);
+    fireEvent.click(
+      (await screen.findByText("Reverse Osmosis"))
+        .closest("article")!
+        .querySelector("button")!,
+    );
     expect(screen.getByText("Loading example…")).toBeTruthy();
     expect(
-      screen.getAllByRole("button").every((b) => b.hasAttribute("disabled")),
+      screen
+        .getAllByRole("article")
+        .every((b) => b.querySelector("button")!.disabled),
     ).toBe(true);
     await waitFor(() =>
       expect(useStudioStore.getState().activeCenterTab).toBe("Flowsheet"),

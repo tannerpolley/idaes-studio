@@ -381,10 +381,18 @@ function assertNoBannedText(context: string) {
 beforeEach(() => {
   setStudio({ ...initialState, projection, manifest, rev: 3 }, true);
   vi.spyOn(ws, "connectWs").mockImplementation(() => () => {});
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = () => "blob:hydrogen";
+    },
+  );
+  vi.spyOn(api, "examplePreview").mockResolvedValue(new Blob());
   vi.spyOn(api, "examples").mockResolvedValue({
     examples: [
       {
         id: "hda_membrane",
+        preview: true,
         title: "Hydrogen Recovery",
         category: "Chemical Processes",
         ecosystem: "IDAES",
@@ -394,7 +402,7 @@ beforeEach(() => {
       {
         id: "watertap_unit",
         title: "Reverse Osmosis",
-        category: "Water Treatment",
+        category: "Desalination & Reverse Osmosis",
         ecosystem: "WaterTAP",
         description: "Desalinate seawater.",
         thermodynamics: ["NaCl Brine"],
@@ -402,7 +410,7 @@ beforeEach(() => {
       {
         id: "leach_unit",
         title: "Rare Earth Leaching",
-        category: "Critical Minerals",
+        category: "Leaching & Solvent Extraction",
         ecosystem: "PrOMMiS",
         description: "Extract rare earths from coal ash.",
       },
@@ -423,6 +431,7 @@ afterEach(() => {
   cleanup();
   setStudio(initialState, true);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("never exposes code jargon, internal IDs, or model paths across all views", async () => {

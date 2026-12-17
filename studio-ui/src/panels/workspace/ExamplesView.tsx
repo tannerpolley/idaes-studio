@@ -15,6 +15,40 @@ function errorText(error: unknown) {
   return message(error instanceof Error ? error.message : String(error));
 }
 
+const projects: string[] = ["IDAES", "IDAES Examples", "WaterTAP", "PrOMMiS"];
+const previews = new Map<string, Promise<string>>();
+
+function Preview({ example }: { example: ExampleSummary }) {
+  const [url, setUrl] = useState("");
+  const { id, preview } = example;
+  useEffect(() => {
+    if (!preview) return;
+    let current = true;
+    let request = previews.get(id);
+    if (!request) {
+      request = api
+        .examplePreview(id)
+        .then((blob) => URL.createObjectURL(blob));
+      previews.set(id, request);
+      request.catch(() => previews.delete(id));
+    }
+    request.then(
+      (value) => {
+        if (current) setUrl(value);
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [id, preview]);
+  return (
+    <div className="example-preview">
+      {preview && url && <img src={url} alt="" />}
+    </div>
+  );
+}
+
 export default function ExamplesView() {
   const [examples, setExamples] = useState<ExampleSummary[]>([]);
   const [query, setQuery] = useState("");
@@ -70,15 +104,36 @@ export default function ExamplesView() {
     }
   }
 
-  const categories = [...new Set(examples.map((e) => e.category))].sort();
   const term = query.trim().toLowerCase();
-  const matches = examples.filter(
-    (e) =>
-      (!category || category === e.category) &&
-      (!source || source === e.ecosystem) &&
-      [e.title, e.description, e.category, e.ecosystem, ...(e.thermodynamics ?? [])].some((s) =>
-        s.toLowerCase().includes(term),
+  const results = examples.filter((e) =>
+    [
+      e.title,
+      e.description,
+      e.category,
+      e.ecosystem,
+      ...(e.thermodynamics ?? []),
+    ].some((value) => value.toLowerCase().includes(term)),
+  );
+  const extra = [
+    ...new Set(
+      examples
+        .map((e) => e.ecosystem)
+        .filter((name) => !projects.includes(name)),
+    ),
+  ].sort();
+  const groups = [...projects, ...extra].map((name) => ({
+    name,
+    categories: [
+      ...new Set(
+        examples.filter((e) => e.ecosystem === name).map((e) => e.category),
       ),
+    ].sort(),
+    items: results.filter((e) => e.ecosystem === name),
+  }));
+  const matches = results.filter(
+    (e) =>
+      (!source || source === e.ecosystem) &&
+      (!category || category === e.category),
   );
   return (
     <section className="examples" aria-label="Example library">
@@ -90,6 +145,23 @@ export default function ExamplesView() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        <div role="group" aria-label="Project">
+          {[{ name: "", items: results, categories: [] }, ...groups].map(
+            ({ name, items, categories }) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={source === name}
+                onClick={() => {
+                  setSource(name);
+                  if (name && !categories.includes(category)) setCategory("");
+                }}
+              >
+                {name || "All"} {items.length}
+              </button>
+            ),
+          )}
+        </div>
         <label>
           Category
           <select
@@ -97,21 +169,20 @@ export default function ExamplesView() {
             onChange={(event) => setCategory(event.target.value)}
           >
             <option value="">All</option>
-            {categories.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Source
-          <select
-            value={source}
-            onChange={(event) => setSource(event.target.value)}
-          >
-            <option value="">All</option>
-            {["IDAES", "IDAES Examples", "WaterTAP", "PrOMMiS"].map((name) => (
-              <option key={name}>{name}</option>
-            ))}
+            {groups.map(({ name, categories }) => {
+              if (!categories.length || (source && source !== name))
+                return null;
+              const options = categories.map((label) => (
+                <option key={label}>{label}</option>
+              ));
+              return source ? (
+                options
+              ) : (
+                <optgroup key={name} label={name}>
+                  {options}
+                </optgroup>
+              );
+            })}
           </select>
         </label>
         <output>
@@ -122,45 +193,98 @@ export default function ExamplesView() {
         </output>
       </header>
       {error && <p role="alert">{error}</p>}
-      {!pending && !error && !matches.length && <p>No matching examples.</p>}
-      <div className="example-grid">
-        {matches.map((e) => (
-          <article key={e.id}>
-            <h2>{e.title}</h2>
-            <div className="example-tags">
-              <span>{e.category}</span>
-              <span>{e.ecosystem}</span>
-            </div>
-            <p>{e.description}</p>
-            <div>
-              {[
-                e.units != null &&
-                  e.units + (e.units === 1 ? " unit" : " units"),
-                e.streams != null &&
-                  e.streams > 0 &&
-                  e.streams + (e.streams === 1 ? " stream" : " streams"),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
-            {!!e.thermodynamics?.length && (
-              <div className="example-tags">
-                {e.thermodynamics.map((name) => (
-                  <span key={name}>{name}</span>
-                ))}
-              </div>
-            )}
-            <footer>
-              <span data-solved={!!e.solved}>
-                {e.solved ? "Solved" : "Ready to solve"}
-              </span>
-              <button disabled={loading !== null} onClick={() => open(e.id)}>
-                {loading === e.id ? "Loading example…" : "Open Example"}
-              </button>
-            </footer>
-          </article>
-        ))}
-      </div>
+      {!pending && !error && !matches.length && (
+        <p>
+          No matching examples.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setSource("");
+              setCategory("");
+              setQuery("");
+            }}
+          >
+            Clear filters
+          </button>
+        </p>
+      )}
+      {groups.map(({ name, categories }, index) => {
+        const items = matches.filter((e) => e.ecosystem === name);
+        if (!items.length) return null;
+        const id = `example-project-${index}`;
+        return (
+          <section key={name} className="example-project" aria-labelledby={id}>
+            <h2 id={id}>
+              {name} <span>{items.length}</span>
+            </h2>
+            {categories.map((label, i) => {
+              const cards = items.filter((e) => e.category === label);
+              if (!cards.length) return null;
+              return (
+                <div className="example-category" key={label}>
+                  <h3 id={`${id}-${i}`}>
+                    {label} <span>{cards.length}</span>
+                  </h3>
+                  <div className="example-grid">
+                    {cards.map((e) => (
+                      <ExampleCard
+                        key={e.id}
+                        example={e}
+                        loading={loading}
+                        open={open}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
     </section>
+  );
+}
+function ExampleCard({
+  example: e,
+  loading,
+  open,
+}: {
+  example: ExampleSummary;
+  loading: string | null;
+  open: (id: string) => void;
+}) {
+  return (
+    <article>
+      <Preview example={e} />
+      <div className="example-body">
+        <h4>{e.title}</h4>
+        <p>{e.description}</p>
+        <div>
+          {[
+            e.units != null && e.units + (e.units === 1 ? " unit" : " units"),
+            e.streams != null &&
+              e.streams > 0 &&
+              e.streams + (e.streams === 1 ? " stream" : " streams"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+        {!!e.thermodynamics?.length && (
+          <div className="example-tags">
+            {e.thermodynamics.map((name) => (
+              <span key={name}>{name}</span>
+            ))}
+          </div>
+        )}
+        <footer>
+          <span data-solved={!!e.solved}>
+            {e.solved ? "Solved" : "Ready to solve"}
+          </span>
+          <button disabled={loading !== null} onClick={() => open(e.id)}>
+            {loading === e.id ? "Loading example…" : "Open Example"}
+          </button>
+        </footer>
+      </div>
+    </article>
   );
 }

@@ -79,6 +79,8 @@ async function* chat(
 }
 export const api = {
   examples: () => json<C.ExamplesListOutput>("examples"),
+  examplePreview: async (id: string): Promise<Blob> =>
+    (await request(`examples/${encodeURIComponent(id)}/preview`)).blob(),
   loadExample: (id: string) =>
     json<C.LoadExampleOutput>("examples/load", {
       id,
