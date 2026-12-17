@@ -2,6 +2,7 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import {
   Blocks,
+  Library,
   Network,
   Scan,
   Trash2,
@@ -117,6 +118,12 @@ export function Ribbon() {
                   s.showEnergyStreams,
                 )}
                 <span className="group-label">Layout</span>
+              </div>
+              <div>
+                {tool("Examples", Library, () =>
+                  setStudio({ activeCenterTab: "Examples" }),
+                )}
+                <span className="group-label">Library</span>
               </div>
             </>
           )}

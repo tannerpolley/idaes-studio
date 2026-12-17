@@ -1,6 +1,12 @@
 import type { UnitSystem } from "../state/studioStore";
 import { catalogName, words } from "./catalogNames";
 const tags: Record<string, string> = {
+  RO: "Reverse Osmosis",
+  ERD: "Energy Recovery Device",
+  NF: "Nanofiltration",
+  UF: "Ultrafiltration",
+  FWH: "Feedwater Heater",
+  SX: "Solvent Extraction",
   T_FEED: "Toluene Feed",
   H_FEED: "Hydrogen Feed",
   TOL_BOT: "Toluene Bottoms",
@@ -22,6 +28,8 @@ export function formatUnitName(id: string, typeId?: string) {
   const numbered = key.match(/^(.+?)(?:_|-)?(\d+)$/);
   if (numbered) {
     const [, base, index] = numbered;
+    if (base === "P") return "Pump " + Number(index);
+    if (Object.hasOwn(tags, base)) return tags[base] + " " + Number(index);
     if (typeId && base.length === 1)
       return catalogName(typeId) + " " + Number(index);
     if (/[A-Z].*[A-Z]/.test(base) && !base.includes("_") && /[a-z]/.test(base))
@@ -104,6 +112,10 @@ const labels: Record<string, string> = {
   liq_outlet: "Liquid Outlet",
   flow_mol: "Molar Flow",
   flow_mass: "Mass Flow",
+  flow_mass_comp: "Mass Flow",
+  flow_vol: "Volumetric Flow",
+  conc_mass_comp: "Concentration",
+  enth_mass: "Specific Enthalpy",
   enth_mol: "Molar Enthalpy",
   deltaP: "Pressure Drop",
   heat: "Heat Duty",
@@ -157,7 +169,10 @@ export function label(path: string) {
     );
   return [
     ...location.map((p) => tags[p] ?? words(p)),
-    index && words(index),
+    index &&
+      (key.endsWith("_comp") && !index.includes(",")
+        ? componentLabel(index)
+        : words(index)),
     tags[key] ?? labels[key] ?? words(key),
   ]
     .filter(Boolean)
@@ -191,6 +206,7 @@ export function unitName(raw?: string | null) {
   const s = (raw ?? "").replace(/\s/g, "");
   if (!s || s === "dimensionless" || s === "1") return "—";
   if (["kg/m/s**2", "kg/(m*s**2)"].includes(s)) return "Pa";
+  if (["kg*m**2/s**2/kg", "m**2/s**2"].includes(s)) return "J/kg";
   if (s === "kg*m**2/s**3") return "W";
   if (["kg*m**2/mol/s**2", "kg*m**2/(mol*s**2)"].includes(s)) return "J/mol";
   return s.replaceAll("**2", "²").replaceAll("**3", "³").replaceAll("*", "·");
@@ -290,6 +306,17 @@ function title(name: string) {
 export function packageLabel(name: string) {
   const key = name.replace(/^fs\./, "");
   const packages: Record<string, string> = {
+    iapws: "Steam Tables (IAPWS-95)",
+    prop_water: "Steam Tables (IAPWS-95)",
+    btx: "BTX Ideal VLE",
+    flue_gas: "Flue Gas",
+    seawater: "Seawater Properties",
+    nacl: "NaCl Brine",
+    mcas: "Multi-Component Aqueous",
+    leach_solution: "Leach Solution",
+    leach_solids: "Leach Solids",
+    solvent_extraction: "Solvent Extraction",
+    organic_phase: "Organic Solvent",
     bt_vle: "Benzene–Toluene VLE",
     bt_vapor: "Benzene–Toluene Vapor",
     bt_liquid: "Benzene–Toluene Liquid",
@@ -299,6 +326,7 @@ export function packageLabel(name: string) {
   return title(key.replace(/(^|_)rxn$/i, "$1Reactions"));
 }
 export function componentLabel(name: string) {
+  if (/^(NaCl|NaOH|HCl)$/.test(name)) return name;
   return /^[A-Z][A-Za-z]*\d[\dA-Za-z]*$/.test(name)
     ? name.replace(/\d/g, (n) => "₀₁₂₃₄₅₆₇₈₉"[Number(n)])
     : title(name);

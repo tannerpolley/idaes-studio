@@ -19,6 +19,7 @@ export type SlotName =
   | "Thermal & Results"
   | "Compounds & Thermodynamics"
   | "Stream Table"
+  | "Examples"
   | "Summary Report";
 export type Panels = Partial<Record<SlotName, ComponentType>>;
 export function Slot({ panels, name }: { panels: Panels; name: SlotName }) {

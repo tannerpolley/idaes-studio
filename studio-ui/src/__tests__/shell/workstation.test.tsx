@@ -98,3 +98,26 @@ it("opens help without leaving the menu mounted", () => {
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it("opens the fifth workspace tab from File, View and the Flowsheet ribbon", () => {
+  workstation();
+  const center = within(screen.getByRole("tablist", { name: "Workspace" }));
+  expect(center.getAllByRole("tab")).toHaveLength(5);
+  expect(screen.getAllByRole("menuitem")).toHaveLength(7);
+  const examples = center.getByRole("tab", { name: "Examples" });
+  expect(center.getAllByRole("tab")[4]).toBe(examples);
+  for (const [menu, name] of [
+    ["File", "Open Example…"],
+    ["View", "Examples"],
+  ]) {
+    fireEvent.click(screen.getByRole("menuitem", { name: menu }));
+    const items = within(screen.getByRole("menu", { name: menu }));
+    const item = items.getByRole("menuitem", { name });
+    if (menu === "File") expect(items.getAllByRole("menuitem")[0]).toBe(item);
+    fireEvent.click(item);
+    expect(examples.getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(center.getByRole("tab", { name: "Flowsheet" }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Examples" }));
+  expect(examples.getAttribute("aria-selected")).toBe("true");
+});

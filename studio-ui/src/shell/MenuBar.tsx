@@ -135,6 +135,7 @@ export function MenuBar() {
     setStudio({ leftRailOpen: true, leftRailTab });
   const items: Record<(typeof menus)[number], Item[]> = {
     File: [
+      ["Open Example…", () => setStudio({ activeCenterTab: "Examples" })],
       [
         "Save Snapshot",
         async () => {

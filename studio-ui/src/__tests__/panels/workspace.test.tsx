@@ -1,5 +1,13 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { api } from "../../api/http";
+import * as commands from "../../state/commands";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import {
   initialState,
   setStudio,
@@ -86,6 +94,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   setStudio(initialState, true);
   localStorage.removeItem("studio.unitSystem");
 });
@@ -136,4 +145,137 @@ it("reports equipment duty and fixed specifications without internal names", () 
   expect(screen.getAllByText("2 kW")).toHaveLength(2);
   expect(container.textContent).toContain("Reactor Preheater");
   expect(container.textContent).not.toMatch(/fs\.|H101|heat_duty/);
+});
+
+it("exports available mass properties alongside the molar rows", () => {
+  setStudio({ unitSystem: "SI" });
+  const s = useStudioStore.getState();
+  Object.assign(s.projection!.streams![0].values!, {
+    flow_mass: 2,
+    flow_vol: 0.002,
+    enth_mass: 500,
+    "mass_frac_comp[NaCl]": 0.02,
+    "conc_mass_comp[NaCl]": 20,
+    "flow_mass_comp[NaCl]": 0.04,
+  });
+  const csv = streamCSV(s);
+  for (const field of [
+    "Mass Flow (kg/s)",
+    "Volumetric Flow (m³/s)",
+    "Specific Enthalpy (J/kg)",
+    "NaCl Mass Fraction",
+    "NaCl Concentration (kg/m³)",
+    "NaCl Mass Flow (kg/s)",
+    "Toluene Mole Fraction",
+  ])
+    expect(csv).toContain(field);
+  expect(csv).not.toContain("Molar Flow");
+});
+
+function gallery() {
+  vi.spyOn(api, "examples").mockResolvedValue({
+    examples: [
+      {
+        id: "water",
+        title: "Reverse Osmosis",
+        description: "Produce fresh water",
+        category: "Treatment",
+        ecosystem: "WaterTAP",
+        solved: true,
+        units: 5,
+        streams: 4,
+      },
+      {
+        id: "power",
+        title: "Steam Cycle",
+        description: "Generate power",
+        category: "Power",
+        ecosystem: "IDAES",
+      },
+      {
+        id: "flash",
+        title: "Flash",
+        description: "Remove water",
+        category: "Treatment",
+        ecosystem: "IDAES",
+      },
+    ],
+  });
+  setStudio({ activeCenterTab: "Examples" });
+  render(<panels.Examples />);
+}
+it("combines example search, category and source filters", async () => {
+  gallery();
+  await screen.findByText("3 examples");
+  fireEvent.change(screen.getByLabelText("Category"), {
+    target: { value: "Treatment" },
+  });
+  expect(screen.queryByText("Steam Cycle")).toBeNull();
+  expect(screen.getByText("2 examples")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Source"), {
+    target: { value: "WaterTAP" },
+  });
+  expect(screen.queryByText("Flash")).toBeNull();
+  expect(screen.getByText("5 units · 4 streams")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Search examples"), {
+    target: { value: "flash" },
+  });
+  expect(screen.getByText("No matching examples.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Search examples"), {
+    target: { value: "FRESH" },
+  });
+  expect(screen.getByText("Reverse Osmosis")).toBeTruthy();
+});
+it.each([true, false])(
+  "refreshes and fits an example with layout = %s",
+  async (needs_layout) => {
+    const state = useStudioStore.getState();
+    vi.spyOn(api, "model").mockResolvedValue(state.projection!);
+    vi.spyOn(api, "manifest").mockResolvedValue(state.manifest!);
+    vi.spyOn(api, "status").mockResolvedValue({
+      rev: 1,
+      state_seq: 1,
+      undo_depth: 0,
+      redo_depth: 0,
+    });
+    vi.spyOn(api, "loadExample").mockResolvedValue({
+      id: "water",
+      rev: 1,
+      state_seq: 1,
+      solved: true,
+      needs_layout,
+    });
+    const canvas = vi
+      .spyOn(commands, "requestCanvas")
+      .mockImplementation(() => {});
+    gallery();
+    fireEvent.click((await screen.findAllByText("Open Example"))[0]);
+    expect(screen.getByText("Loading example…")).toBeTruthy();
+    expect(
+      screen.getAllByRole("button").every((b) => b.hasAttribute("disabled")),
+    ).toBe(true);
+    await waitFor(() =>
+      expect(useStudioStore.getState().activeCenterTab).toBe("Flowsheet"),
+    );
+    expect(api.loadExample).toHaveBeenCalledWith("water");
+    for (const fn of [api.model, api.status, api.manifest])
+      expect(fn).toHaveBeenCalledOnce();
+    expect(canvas.mock.calls).toEqual(
+      needs_layout ? [["layout"], ["fit"]] : [["fit"]],
+    );
+    expect(useStudioStore.getState().solveStatus).toBe("converged");
+  },
+);
+it("keeps the gallery usable after a failed load", async () => {
+  vi.spyOn(api, "loadExample").mockRejectedValue(
+    new Error("T_FEED unavailable"),
+  );
+  gallery();
+  fireEvent.click((await screen.findAllByText("Open Example"))[0]);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Toluene Feed unavailable",
+  );
+  expect(screen.getAllByText("Open Example")[0].hasAttribute("disabled")).toBe(
+    false,
+  );
 });

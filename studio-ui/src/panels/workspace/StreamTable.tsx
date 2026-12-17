@@ -5,7 +5,7 @@ import {
   type StudioState,
 } from "../../state/studioStore";
 import {
-  componentLabel,
+  label,
   formatStreamName,
   formatUnitName,
 } from "../../utils/engineeringFormat";
@@ -38,7 +38,7 @@ function matrix(s: StudioState) {
   const components = new Set(
     streams.flatMap((st) =>
       Object.keys(st.values ?? {}).filter((k) =>
-        k.startsWith("mole_frac_comp["),
+        /^(mole_frac|mass_frac|flow_mass|conc_mass)_comp\[/.test(k),
       ),
     ),
   );
@@ -46,12 +46,19 @@ function matrix(s: StudioState) {
     ["temperature", "Temperature", "K"],
     ["pressure", "Pressure", "Pa"],
     ["flow_mol", "Molar Flow", "mol/s"],
+    ["flow_mass", label("flow_mass"), "kg/s"],
+    ["flow_vol", label("flow_vol"), "m³/s"],
+    ["enth_mass", label("enth_mass"), "J/kg"],
     ["vapor_frac", "Vapor Fraction", ""],
     ["enth_mol", "Molar Enthalpy", "J/mol"],
     ...Array.from(components, (k) => [
       k,
-      componentLabel(k.slice(k.indexOf("[") + 1, -1)) + " Mole Fraction",
-      "",
+      label(k),
+      k.startsWith("flow_mass")
+        ? "kg/s"
+        : k.startsWith("conc_mass")
+          ? "kg/m³"
+          : "",
     ]),
   ].map(([key, title, base]) => {
     const raw = streams.find((st) => st.units?.[key])?.units?.[key] ?? base;

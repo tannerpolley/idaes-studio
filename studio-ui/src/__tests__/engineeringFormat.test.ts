@@ -1,5 +1,7 @@
 import {
   convert,
+  packageLabel,
+  unitName,
   label,
   measurement,
   isInternal,
@@ -94,4 +96,29 @@ it("formats standalone unit and stream references in diagnostics", () => {
   expect(message("StoichiometricReactor custom.membrane:H2Membrane")).toBe(
     "Stoichiometric Reactor Hydrogen Recovery Membrane",
   );
+});
+
+it("names mass-basis properties and preserves chemical formulas", () => {
+  expect(label("flow_mass")).toBe("Mass Flow");
+  expect(label("flow_mass_comp[H2O]")).toBe("H₂O Mass Flow");
+  expect(label("flow_vol")).toBe("Volumetric Flow");
+  expect(label("conc_mass_comp[NaCl]")).toBe("NaCl Concentration");
+  expect(label("mass_frac_comp[NaCl]")).toBe("NaCl Mass Fraction");
+  expect(label("enth_mass")).toBe("Specific Enthalpy");
+  expect(unitName("kg*m**2/s**2/kg")).toBe("J/kg");
+  expect(unitName("J/kg")).toBe("J/kg");
+});
+it("names water, power and minerals equipment and property packages", () => {
+  expect(formatUnitName("fs.RO")).toBe("Reverse Osmosis");
+  expect(formatUnitName("ERD")).toBe("Energy Recovery Device");
+  expect(formatUnitName("P1")).toBe("Pump 1");
+  expect(formatUnitName("fs.pump_1")).toBe("Pump 1");
+  expect(formatUnitName("SX")).toBe("Solvent Extraction");
+  for (const key of ["iapws", "fs.prop_water"])
+    expect(packageLabel(key)).toBe("Steam Tables (IAPWS-95)");
+  expect(packageLabel("btx")).toBe("BTX Ideal VLE");
+  expect(packageLabel("flue_gas")).toBe("Flue Gas");
+  expect(packageLabel("seawater")).toBe("Seawater Properties");
+  expect(packageLabel("nacl")).toBe("NaCl Brine");
+  expect(packageLabel("mcas")).toBe("Multi-Component Aqueous");
 });

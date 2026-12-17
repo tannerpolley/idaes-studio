@@ -32,6 +32,7 @@ export const centerTabs = [
   "Compounds & Thermodynamics",
   "Stream Table",
   "Results & Reports",
+  "Examples",
 ] as const;
 export const resultSections = [
   "Convergence",

@@ -78,6 +78,11 @@ async function* chat(
   }
 }
 export const api = {
+  examples: () => json<C.ExamplesListOutput>("examples"),
+  loadExample: (id: string) =>
+    json<C.LoadExampleOutput>("examples/load", {
+      id,
+    } satisfies C.LoadExampleInput),
   status: () => json<Status>("status"),
   model: () => json<C.ModelProjection>("model"),
   patch: (body: C.PatchRequest) => json<C.PatchResult>("patch", body),

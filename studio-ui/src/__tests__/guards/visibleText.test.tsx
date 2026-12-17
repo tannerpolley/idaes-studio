@@ -381,6 +381,33 @@ function assertNoBannedText(context: string) {
 beforeEach(() => {
   setStudio({ ...initialState, projection, manifest, rev: 3 }, true);
   vi.spyOn(ws, "connectWs").mockImplementation(() => () => {});
+  vi.spyOn(api, "examples").mockResolvedValue({
+    examples: [
+      {
+        id: "hda_membrane",
+        title: "Hydrogen Recovery",
+        category: "Chemical Processes",
+        ecosystem: "IDAES",
+        description: "Recover hydrogen from purge gas.",
+        solved: true,
+      },
+      {
+        id: "watertap_unit",
+        title: "Reverse Osmosis",
+        category: "Water Treatment",
+        ecosystem: "WaterTAP",
+        description: "Desalinate seawater.",
+        thermodynamics: ["NaCl Brine"],
+      },
+      {
+        id: "leach_unit",
+        title: "Rare Earth Leaching",
+        category: "Critical Minerals",
+        ecosystem: "PrOMMiS",
+        description: "Extract rare earths from coal ash.",
+      },
+    ],
+  });
   vi.spyOn(api, "model").mockResolvedValue(projection);
   vi.spyOn(api, "manifest").mockResolvedValue(manifest);
   vi.spyOn(api, "status").mockResolvedValue({
@@ -421,6 +448,10 @@ it("never exposes code jargon, internal IDs, or model paths across all views", a
   const center = within(screen.getByRole("tablist", { name: "Workspace" }));
   for (const tab of centerTabs) {
     fireEvent.click(center.getByRole("tab", { name: tab }));
+    if (tab === "Examples")
+      expect(
+        await screen.findAllByRole("button", { name: "Open Example" }),
+      ).toHaveLength(3);
     assertNoBannedText(`center:${tab}`);
     if (tab === "Results & Reports") {
       const resultsNav = within(

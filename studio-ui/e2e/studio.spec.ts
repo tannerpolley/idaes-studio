@@ -204,7 +204,7 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     const centerTabs = page
       .getByRole("tablist", { name: "Workspace" })
       .getByRole("tab");
-    await expect(centerTabs).toHaveCount(4);
+    await expect(centerTabs).toHaveCount(5);
 
     const unitSelect = page.locator(
       '.statusbar select[aria-label="Unit System"]',
@@ -378,6 +378,53 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       });
     }
 
+    const catalog = page.waitForResponse((r) =>
+      r.url().endsWith("/api/examples"),
+    );
+    await centerTabs.filter({ hasText: "Examples" }).click();
+    const { examples } = await (await catalog).json();
+    const demo = examples.find((e: { id: string }) => e.id === "btx_demo");
+    const gallery = page.getByRole("tabpanel", { name: "Examples" });
+    const card = gallery.getByRole("article").filter({ hasText: demo.title });
+    await expect(card).toBeVisible();
+    await assertNoBannedText(page);
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({
+        width,
+        height: width === 1920 ? 1080 : 768,
+      });
+      await expect
+        .poll(() =>
+          gallery
+            .locator(".slot")
+            .evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth &&
+                document.documentElement.scrollWidth <= innerWidth,
+            ),
+        )
+        .toBe(true);
+    }
+    await page.screenshot({
+      path: join(screenshotDir, "studio-ws-examples.png"),
+    });
+    const loaded = page.waitForResponse((r) =>
+      r.url().endsWith("/api/examples/load"),
+    );
+    await card.getByRole("button", { name: "Open Example" }).click();
+    const result = await (await loaded).json();
+    expect(result.id).toBe("btx_demo");
+    await expect(centerTabs.filter({ hasText: "Flowsheet" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(units).not.toHaveCount(13);
+    await expect(units.first()).toBeVisible();
+    if (result.solved)
+      await expect(page.locator(".status-solve")).toHaveText(
+        "Solver: Converged",
+      );
+    await assertNoBannedText(page);
     expect(errors).toEqual([]);
   } finally {
     server.kill("SIGTERM");
