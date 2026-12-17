@@ -19,7 +19,8 @@ import {
 } from "../../state/studioStore";
 import { api } from "../../api/http";
 import { UnitNode, type UnitFlowNode } from "../../canvas/UnitNode";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { icons } from "../../canvas/icons";
 import { layoutGraph } from "../../canvas/layoutEngine";
 import { dmMembers, graphOf, type Unit } from "../../canvas/graph";
@@ -233,6 +234,46 @@ it("uses a dedicated outlet color distinct from the overconstrained color in bot
   );
   expect(colors).toHaveLength(2);
   for (const color of colors) expect(css).not.toContain("--oc: " + color);
+});
+function collectCss(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...collectCss(full));
+    else if (entry.name.endsWith(".css")) files.push(full);
+  }
+  return files;
+}
+it("keeps .unit selectors confined to studio.css and new CSS files monochrome without box-shadow", () => {
+  const files = collectCss("src");
+  expect(files.length).toBeGreaterThan(1);
+  const newCss = new Set([
+    "shell.css",
+    "workspace.css",
+    "pfd.css",
+    "editor.css",
+    "build.css",
+  ]);
+  const seenNew = new Set<string>();
+  for (const file of files) {
+    const name = basename(file);
+    const css = readFileSync(file, "utf8");
+    if (name !== "studio.css") {
+      expect(css, `${file} must not contain .unit`).not.toMatch(
+        /(?:^|[^a-zA-Z0-9_-])\.unit(?![a-zA-Z0-9_-])/,
+      );
+    }
+    if (newCss.has(name)) {
+      seenNew.add(name);
+      expect(css, `${file} must not contain color literals`).not.toMatch(
+        /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/i,
+      );
+      expect(css, `${file} must not contain box-shadow`).not.toMatch(
+        /box-shadow/i,
+      );
+    }
+  }
+  expect(seenNew).toEqual(newCss);
 });
 it("routes a recycle orthogonally between fixed ports", async () => {
   const graph = graphOf({

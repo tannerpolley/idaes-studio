@@ -1,12 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+const screenshotDir = process.env.STUDIO_SCREENSHOT_DIR || "/tmp";
+const BANNED_TEXT =
+  /\bMCP\b|\bJSON\b|\bAPI\b|\bschema\b|\bendpoint\b|\bpatch\b|\bop\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|\ba0\d\b|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b/;
+
 const agent = `
 import asyncio, sys
 from fastmcp import Client
@@ -24,9 +28,14 @@ async def main():
 asyncio.run(main())
 `;
 
+async function assertNoBannedText(page: Page) {
+  await expect(page.locator("body")).not.toContainText(BANNED_TEXT);
+}
+
 test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
   page,
 }) => {
+  await mkdir(screenshotDir, { recursive: true });
   const project = await mkdtemp(join(tmpdir(), "studio-hda-"));
   const runtime = join(project, ".idaes-studio");
   const args = ["--project", project];
@@ -52,9 +61,9 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       if (m.type() === "error") errors.push(m.text());
     });
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(
-      url + "/#token=" + (await readFile(tokenFile, "utf8")).trim(),
-    );
+    const token = (await readFile(tokenFile, "utf8")).trim();
+    await page.goto(url + "/#token=" + token);
+
     const units = page.locator("article.unit");
     await expect(units).toHaveCount(13);
     for (const name of [
@@ -85,15 +94,16 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       "data-theme",
       "light",
     );
-    await expect(page.locator("body")).not.toContainText(
-      /fs\.gas|kg\/m\/s|m\.dual|properties\[0/,
-    );
+    await assertNoBannedText(page);
     await expect(page.locator(".specifications")).toContainText(
       "Toluene Molar Flow",
     );
+
     await page.setViewportSize({ width: 1920, height: 1080 });
     const palette = page.getByRole("button", { name: "Palette", exact: true });
-    await palette.click();
+    if ((await palette.getAttribute("aria-pressed")) !== "true") {
+      await palette.click();
+    }
     await expect(page.locator(".catalog-group")).toHaveCount(9);
     const search = page.getByRole("searchbox", { name: "Search catalog" });
     await search.fill("stirred-tank");
@@ -105,9 +115,7 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     await expect(
       page.getByRole("button", { name: "Stream Mixer" }),
     ).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(
-      /T_FEED|TOL_BOT|\ba01\b|idaes\.models|StoichiometricReactor/,
-    );
+    await assertNoBannedText(page);
     await expect
       .poll(async () =>
         units
@@ -120,16 +128,22 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
           ),
       )
       .toBe(true);
-    await page.screenshot({ path: "/tmp/studio-proper-palette.png" });
+    await page.screenshot({
+      path: join(screenshotDir, "studio-proper-palette.png"),
+    });
     await palette.click();
+
     await units
       .filter({ has: page.getByText("Toluene Feed", { exact: true }) })
       .click();
     await page
-      .getByRole("button", { name: "Specifications", exact: true })
+      .getByRole("button", { name: "Calculation Parameters", exact: true })
       .click();
     await expect(page.locator(".inspector header")).toHaveText("Toluene Feed");
-    await page.screenshot({ path: "/tmp/studio-proper-specs.png" });
+    await page.screenshot({
+      path: join(screenshotDir, "studio-proper-specs.png"),
+    });
+
     await page
       .getByLabel("Toluene Molar Flow specification", { exact: true })
       .selectOption("Calculated");
@@ -152,11 +166,15 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
         .filter({ has: page.getByText("Feed Mixer", { exact: true }) })
         .locator(".badges .uc"),
     ).toBeVisible();
-    await page.screenshot({ path: "/tmp/studio-bw-specflip.png" });
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.screenshot({
+      path: join(screenshotDir, "studio-bw-specflip.png"),
+    });
+
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(page.locator(".dof")).toHaveText(
       "Degrees of Freedom: 0 (Ready)",
     );
+
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.locator(".convergence .uplot canvas")).toBeVisible({
       timeout: 60_000,
@@ -164,6 +182,7 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     await expect(
       page.getByRole("button", { name: "Run", exact: true }),
     ).toBeEnabled();
+
     await page.getByText("Activity", { exact: true }).click();
     await run(
       process.env.VENV_PY ??
@@ -176,6 +195,179 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     await expect(
       page.locator(".entry strong").filter({ hasText: "AI Assistant" }).first(),
     ).toBeVisible();
+
+    // Workstation chrome & Status Bar checks
+    await expect(page.locator('.menubar [role="menuitem"]')).toHaveCount(7);
+    await expect(
+      page.getByRole("tablist", { name: "Simulator" }).getByRole("tab"),
+    ).toHaveCount(6);
+    const centerTabs = page
+      .getByRole("tablist", { name: "Workspace" })
+      .getByRole("tab");
+    await expect(centerTabs).toHaveCount(4);
+
+    const unitSelect = page.locator(
+      '.statusbar select[aria-label="Unit System"]',
+    );
+    await expect(unitSelect).toHaveValue("Metric");
+    await expect(unitSelect.locator("option:checked")).toHaveText(
+      "Metric (bar, °C)",
+    );
+
+    // Compounds & Thermodynamics
+    await centerTabs
+      .filter({ hasText: "Compounds & Thermodynamics" })
+      .click();
+    const center = page.locator(".center");
+    for (const text of [
+      "Toluene",
+      "Benzene",
+      "Hydrogen",
+      "Methane",
+      "Peng–Robinson",
+    ]) {
+      await expect(center).toContainText(text);
+    }
+    await assertNoBannedText(page);
+    await page.screenshot({
+      path: join(screenshotDir, "studio-ws-compounds.png"),
+    });
+
+    // Stream Table & Unit System switch
+    await centerTabs.filter({ hasText: "Stream Table" }).click();
+    await expect(page.locator(".matrix thead th button")).toHaveCount(13);
+    await unitSelect.selectOption("Field");
+    await expect(center).toContainText("psia");
+    await expect(center).toContainText("°F");
+    await assertNoBannedText(page);
+    await page.screenshot({
+      path: join(screenshotDir, "studio-ws-streams.png"),
+    });
+    await unitSelect.selectOption("Metric");
+    await expect(unitSelect.locator("option:checked")).toHaveText(
+      "Metric (bar, °C)",
+    );
+
+    // Flowsheet: energy streams + Property Editor Thermal & Results
+    await centerTabs.filter({ hasText: "Flowsheet" }).click();
+    const manifestRes = await page.request.get(url + "/api/manifest", {
+      headers: { Authorization: "Bearer " + token },
+    });
+    expect(manifestRes.ok()).toBe(true);
+    const manifest = (await manifestRes.json()) as {
+      units: Array<{ energy?: unknown[] }>;
+    };
+    const energyCount = manifest.units.reduce(
+      (n, u) => n + (u.energy?.length ?? 0),
+      0,
+    );
+    expect(energyCount).toBeGreaterThan(0);
+    await expect(page.locator(".energy-stream")).toHaveCount(energyCount);
+    await expect(
+      page.locator(".react-flow__edge path[marker-end]"),
+    ).toHaveCount(13);
+
+    await units
+      .filter({ has: page.getByText("Reactor Preheater", { exact: true }) })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Property Editor" })
+      .getByRole("button", { name: "Thermal & Results", exact: true })
+      .click();
+    await expect(page.locator(".inspector")).toContainText("Heat Duty");
+    await assertNoBannedText(page);
+    await page.screenshot({
+      path: join(screenshotDir, "studio-ws-property-editor.png"),
+    });
+
+    // Build with AI
+    await page
+      .getByRole("tablist", { name: "Simulator" })
+      .getByRole("tab", { name: "AI Assistant" })
+      .click();
+    await page
+      .locator(".ribbon")
+      .getByRole("button", { name: "Build with AI" })
+      .click();
+    const aiDrawer = page.locator(".ai-drawer");
+    await expect(aiDrawer).toBeVisible();
+    await aiDrawer.getByLabel("Planner").selectOption("builtin");
+    await aiDrawer
+      .getByLabel("Describe the change")
+      .fill("Add a cooler after the Recycle Compressor");
+    await aiDrawer.getByRole("button", { name: "Create Plan" }).click();
+    await expect(aiDrawer).toContainText("Engineering Assumptions");
+    await expect(aiDrawer).toContainText(
+      "Degrees of Freedom after build: 0 (Ready)",
+    );
+    await assertNoBannedText(page);
+    await page.screenshot({
+      path: join(screenshotDir, "studio-ws-build-plan.png"),
+    });
+
+    await aiDrawer.getByLabel("Cooler heat duty").fill("-100");
+    const buildBtn = aiDrawer.getByRole("button", {
+      name: "Build",
+      exact: true,
+    });
+    await expect(buildBtn).toBeEnabled({ timeout: 5000 });
+    await buildBtn.click();
+    await expect(units).toHaveCount(14, { timeout: 15_000 });
+    await expect(page.locator(".dof")).toHaveText(
+      "Degrees of Freedom: 0 (Ready)",
+    );
+    await assertNoBannedText(page);
+    await page.screenshot({
+      path: join(screenshotDir, "studio-ws-build-done.png"),
+    });
+
+    await aiDrawer.getByRole("button", { name: "Undo Build" }).click();
+    await expect(units).toHaveCount(13, { timeout: 15_000 });
+
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("menuitem", { name: "Redo" }).click();
+    await expect(units).toHaveCount(14, { timeout: 15_000 });
+
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("menuitem", { name: "Undo" }).click();
+    await expect(units).toHaveCount(13, { timeout: 15_000 });
+
+    // Close AI drawer before responsive layout checks
+    await page.locator(".statusbar .ai-badge").click();
+    await expect(aiDrawer).toBeHidden();
+
+    // Responsive zero-overflow checks
+    for (const [width, height] of [
+      [1024, 768],
+      [1280, 720],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const doc = document.documentElement;
+            const chromeOk = [".menubar", ".command", ".ribbon", ".statusbar"].every(
+              (sel) => {
+                const el = document.querySelector(sel);
+                return el ? el.scrollWidth <= el.clientWidth : false;
+              },
+            );
+            return (
+              doc.scrollWidth <= window.innerWidth &&
+              doc.scrollHeight <= window.innerHeight &&
+              chromeOk
+            );
+          }),
+        )
+        .toBe(true);
+      await assertNoBannedText(page);
+      await page.screenshot({
+        path: join(screenshotDir, `studio-ws-${width}.png`),
+      });
+    }
+
     expect(errors).toEqual([]);
   } finally {
     server.kill("SIGTERM");
