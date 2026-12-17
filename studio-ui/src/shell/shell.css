@@ -1,0 +1,202 @@
+.menubar,
+.ribbon nav,
+.statusbar,
+.ribbon .tools,
+.ribbon .tools > div {
+  display: flex;
+  align-items: center;
+}
+.menubar,
+.ribbon,
+.statusbar {
+  font-size: 12px;
+}
+.menubar {
+  padding: 0 5px;
+  position: relative;
+  z-index: 40;
+}
+.menubar > div {
+  position: relative;
+}
+.menubar button,
+.ribbon button,
+.statusbar button {
+  height: 26px;
+  border-radius: 2px;
+  color: var(--text);
+}
+.menubar [aria-expanded="true"],
+.ribbon nav [aria-selected="true"] {
+  background: var(--raised);
+}
+.menubar [role="menu"] {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  padding: 4px;
+  min-width: 200px;
+}
+.menubar [role="menu"] button {
+  display: flex;
+  justify-content: space-between;
+  gap: 22px;
+  width: 100%;
+  height: 30px;
+}
+.menubar small,
+.ribbon .group-label {
+  color: var(--muted);
+}
+.desktop-dialog {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 45;
+  width: 360px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  padding: 20px;
+}
+.desktop-dialog h3 {
+  margin: 0 0 12px;
+}
+.desktop-dialog kbd,
+.desktop-dialog input {
+  float: right;
+}
+.desktop-dialog label {
+  display: block;
+  height: 32px;
+}
+.desktop-dialog button {
+  margin: 12px 6px 0 0;
+  border-color: var(--border);
+}
+.ribbon nav {
+  height: 28px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 6px;
+}
+.ribbon nav button {
+  padding: 0 14px;
+}
+.ribbon nav [aria-selected="true"] {
+  border-bottom: 2px solid var(--accent);
+  font-weight: 650;
+}
+.ribbon nav button:last-child {
+  margin-left: auto;
+}
+.ribbon .tools {
+  height: 67px;
+  padding: 2px 0;
+}
+.ribbon .tools > div {
+  height: 100%;
+  position: relative;
+  gap: 4px;
+  border-right: 1px solid var(--border);
+  padding: 0 12px 15px;
+}
+.ribbon .group-label {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+.ribbon .tools button {
+  height: 46px;
+  gap: 3px;
+  flex-direction: column;
+  font-size: 11px;
+  padding: 0 12px;
+  min-width: 76px;
+}
+.ribbon .tools button svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.6;
+}
+.statusbar {
+  gap: 12px;
+  padding: 0 9px;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+  font-size: 11px;
+}
+.status-solve,
+.status-package,
+.drawer small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-package {
+  margin-right: auto;
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+.status-indicator,
+.ai-badge i {
+  border-radius: 50%;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  flex: none;
+}
+.status-indicator.ok {
+  color: var(--ok);
+}
+.statusbar select,
+.ribbon select,
+.desktop-dialog select,
+.desktop-dialog input {
+  font: inherit;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 3px;
+}
+.statusbar select,
+.statusbar button {
+  height: 22px;
+  padding: 0 6px;
+}
+.drawer nav[aria-label="Console"] {
+  flex-wrap: nowrap;
+}
+.drawer nav[aria-label="Console"] button[aria-pressed="true"] {
+  border-radius: 0;
+  border-bottom: 2px solid var(--text);
+  background: var(--bg);
+}
+@media (max-width: 1250px) {
+  .command {
+    gap: 3px;
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .command button,
+  .command summary {
+    padding: 0 6px;
+  }
+  .command .segmented {
+    margin: 0 2px;
+  }
+}
+@media (max-width: 1100px) {
+  .command .agent span {
+    display: none;
+  }
+  .command .brand {
+    padding-right: 6px;
+  }
+  .ribbon .tools > div {
+    padding-bottom: 0;
+  }
+}

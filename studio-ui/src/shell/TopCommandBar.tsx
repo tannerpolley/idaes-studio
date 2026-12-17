@@ -1,4 +1,4 @@
-import { openResults, solve, undo, setMode } from "../state/commands";
+import { openResults, solve, undo, redo, setMode } from "../state/commands";
 import { useState } from "react";
 import {
   Activity,
@@ -11,12 +11,15 @@ import {
   Square,
   Sun,
   Undo2,
+  Redo2,
 } from "lucide-react";
 import { api } from "../api/http";
 import { setStudio, showError, useStudioStore } from "../state/studioStore";
 export function TopCommandBar() {
   const {
     projection,
+    undoDepth,
+    redoDepth,
     activeJob,
     theme,
     mcpClient,
@@ -128,10 +131,18 @@ export function TopCommandBar() {
       <button
         title="Undo"
         aria-label="Undo"
-        disabled={locked}
+        disabled={locked || !undoDepth}
         onClick={() => execute(undo)}
       >
         <Undo2 />
+      </button>
+      <button
+        title="Redo"
+        aria-label="Redo"
+        disabled={locked || !redoDepth}
+        onClick={() => execute(redo)}
+      >
+        <Redo2 />
       </button>
       <button
         aria-label="Connect AI"

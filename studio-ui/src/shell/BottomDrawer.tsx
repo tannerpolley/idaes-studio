@@ -25,7 +25,10 @@ export function BottomDrawer({ panels }: { panels: Panels }) {
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={(e) => {
             if (e.currentTarget.hasPointerCapture(e.pointerId))
-              adjust(innerHeight - e.clientY);
+              adjust(
+                e.currentTarget.parentElement!.getBoundingClientRect().bottom -
+                  e.clientY,
+              );
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowUp" || e.key === "ArrowDown")
@@ -33,7 +36,7 @@ export function BottomDrawer({ panels }: { panels: Panels }) {
           }}
         />
       )}
-      <nav>
+      <nav aria-label="Console">
         {bottomTabs.map((tab) => (
           <button
             key={tab}
