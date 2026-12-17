@@ -43,6 +43,39 @@ def test_single_unit(tmp_path):
     assert ElementTree.fromstring(preview.render(model))[-1].get("d").count("M") == 1
 
 
+def test_disconnected_stubs():
+    root = ElementTree.fromstring(preview.render(topology("abcdefgh")))
+    rows = defaultdict(list)
+    for segment in root[0][-1].get("d").split("M")[1:]:
+        x, y, u, v = map(int, re.findall(r"-?\d+", segment))
+        assert y == v
+        rows[y].append((x, u))
+    assert len(rows) == 2
+    for segments in rows.values():
+        segments.sort()
+        assert len(segments) == 8
+        for outlet, inlet in zip(segments[1::2], segments[2::2]):
+            assert inlet[0] - outlet[1] >= 20
+
+
+def test_long_chain():
+    names = [f"unit{i}" for i in range(20)]
+    model = topology(names, *zip(names, names[1:]))
+    svg = preview.render(model)
+    root = ElementTree.fromstring(svg)
+    _, _, width, height = map(int, root.get("viewBox").split())
+    assert width / height <= 3.5
+    assert len(svg.encode()) <= 24000
+    for element in root.iter():
+        assert element.tag.split("}")[-1] in {"svg", "g", "rect", "circle", "path"}
+
+    # The wrap runs between rows, never below the last row with the recycles.
+    rows = {int(g.get("transform").split()[1][:-1]) for g in root[0][:-1]}
+    assert len(rows) == 2
+    ys = {int(y) for y in re.findall(r"[ML]-?\d+ (-?\d+)", root[0][-1].get("d"))}
+    assert len(ys) == 3 and min(ys) == min(rows) and max(ys) == max(rows)
+
+
 def test_nested_graph():
     model = topology(
         ["fg_translate"],

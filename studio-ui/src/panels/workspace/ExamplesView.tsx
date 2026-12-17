@@ -157,7 +157,7 @@ export default function ExamplesView() {
                   if (name && !categories.includes(category)) setCategory("");
                 }}
               >
-                {name || "All"} {items.length}
+                {name || "All"} <span>{items.length}</span>
               </button>
             ),
           )}

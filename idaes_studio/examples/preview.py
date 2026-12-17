@@ -140,10 +140,39 @@ def _layered(nodes, edges):
     for neighbors in (parents, children) * 2:
         for i in sorted(columns, reverse=neighbors is children):
             arrange(i, neighbors)
+    corridors = {}
+    width = 56 * (len(columns) - 1) + 84
+    height = 54 + 2 * max((abs(y) for x, y in xy.values()), default=0)
+    if len(columns) > 10 and width > 3.2 * height:
+        bands = 3 if len(columns) > 24 else 2
+        per_band = math.ceil(len(columns) / bands)
+        band = {a: level // per_band for a, level in levels.items()}
+        crossing = defaultdict(list)
+        for a, b in edges:
+            if band[a] < band[b]:
+                crossing[band[a]].append((a, b))
+
+        # Leave room for every stream between bands, even on a branched graph.
+        # Spread sparse chains vertically to fill the preview frame.
+        band_width = 56 * (per_band - 1) + 84
+        pitch = math.ceil((band_width / 2.6 - 54) / (bands - 1))
+        top = 0
+        for i in range(bands):
+            members = [a for a in xy if band[a] == i]
+            radius = max(abs(xy[a][1]) for a in members)
+            for a in members:
+                xy[a] = (56 * (levels[a] % per_band), top + radius + xy[a][1])
+            bottom = top + 2 * radius
+            channels = crossing[i]
+            span = 8 * (len(channels) - 1)
+            top = max(top + pitch, bottom + 86, bottom + 48 + span)
+            for j, edge in enumerate(channels):
+                corridors[edge] = (bottom + top - span) // 2 + 8 * j
+
     bottom = max((y for x, y in xy.values()), default=-48)
     for j, a in enumerate(sorted(nodes.keys() - connected)):
-        xy[a] = (56 * (j % 6), bottom + 48 + 40 * (j // 6))
-    return xy
+        xy[a] = (80 * (j % 4), bottom + 48 + 44 * (j // 4))
+    return xy, corridors, back
 
 
 def _canvas(nodes, positions):
@@ -177,7 +206,11 @@ def _canvas(nodes, positions):
 
 def render(topology, positions=None):
     nodes, edges = graph(topology)
-    xy = _canvas(nodes, positions) or _layered(nodes, edges)
+    xy = _canvas(nodes, positions)
+    corridors = {}
+    back = set()
+    if xy is None:
+        xy, corridors, back = _layered(nodes, edges)
     shapes = {a: _symbol(kind) for a, kind in nodes.items()}
     drawing, streams, arrows = [], [], []
     bounds = []
@@ -208,9 +241,11 @@ def render(topology, positions=None):
         x, y = xy[a]
         u, v = xy[b]
         start, end = (x + shapes[a][0], y), (u - shapes[b][0], v)
-        if u - x < 48:
+        if (a, b) in corridors:
+            channel = corridors[a, b]
+        elif (a, b) in back or u - x < 48:
             channel = lane
-            lane += 7
+            lane += 9
         elif u - x <= 56:
             stream(start, (x + 28, y), (x + 28, v), end)
             continue

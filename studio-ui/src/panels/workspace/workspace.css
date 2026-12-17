@@ -147,6 +147,19 @@
 .examples [role="group"] {
   gap: 4px;
 }
+.examples [role="group"] button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.examples [role="group"] button span {
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.examples [role="group"] button[aria-pressed="true"] span {
+  color: var(--surface);
+  opacity: 0.72;
+}
 .examples input {
   flex: 1 1 160px;
 }
