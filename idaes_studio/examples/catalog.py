@@ -1,0 +1,123 @@
+#################################################################################
+# The Institute for the Design of Advanced Energy Systems Integrated Platform
+# Framework (IDAES IP) was produced under the DOE Institute for the
+# Design of Advanced Energy Systems (IDAES).
+#
+# Copyright (c) 2018-2026 by the software owners: The Regents of the
+# University of California, through Lawrence Berkeley National Laboratory,
+# National Technology & Engineering Solutions of Sandia, LLC, Carnegie Mellon
+# University, West Virginia University Research Corporation, et al.
+# All rights reserved.  Please see the files COPYRIGHT.md and LICENSE.md
+# for full copyright and license information.
+#################################################################################
+"""Lightweight gallery inventory. Only workers execute recipe imports."""
+
+from dataclasses import dataclass, field
+from importlib import import_module
+from importlib.util import find_spec
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Recipe:
+    id: str
+    title: str
+    description: str
+    category: str
+    ecosystem: str
+    package: str
+    build: str | None = None
+    build_kwargs: dict = field(default_factory=dict)
+    setup: tuple[str, ...] = ()
+    initialize: str | None = None
+    workspace: str | None = None
+    verified: bool = False
+    note: str = ""
+
+
+_DEMO = "idaes.models.flowsheets.demo_flowsheet:"
+CORE = (
+    Recipe(
+        "hda_membrane",
+        "Hydrodealkylation with membrane separation",
+        "Convert toluene to benzene with hydrogen recycle.",
+        "Chemical Processes",
+        "IDAES",
+        "idaes",
+        workspace="hda_membrane",
+        verified=True,
+    ),
+    Recipe(
+        "btx_demo",
+        "Benzene–toluene flash",
+        "Mix, heat and separate a benzene and toluene feed.",
+        "Chemical Processes",
+        "IDAES",
+        "idaes",
+        build=_DEMO + "build_flowsheet",
+        setup=(_DEMO + "set_scaling", _DEMO + "set_dof"),
+        initialize=_DEMO + "initialize_flowsheet",
+        verified=True,
+    ),
+)
+
+
+def recipes():
+    from .ecosystem import ECOSYSTEM
+
+    return (*CORE, *ECOSYSTEM)
+
+
+def available():
+    return [r for r in recipes() if r.verified and find_spec(r.package) is not None]
+
+
+def _resolve(ref):
+    module, name = ref.split(":")
+    return getattr(import_module(module), name)
+
+
+def run_recipe(id, step, m=None):
+    recipe = next(r for r in recipes() if r.id == id)
+    if step == "build":
+        from pyomo.environ import ConcreteModel
+
+        result = _resolve(recipe.build)(**recipe.build_kwargs)
+        if isinstance(result, tuple):
+            result = next(item for item in result if isinstance(item, ConcreteModel))
+        if result.fs.config.dynamic:
+            raise ValueError("Studio requires a steady-state example")
+        for ref in recipe.setup:
+            _resolve(ref)(result)
+        return result
+    if step == "initialize":
+        return _resolve(recipe.initialize)(m)
+    raise ValueError(step)
+
+
+def stage(recipe, target_dir):
+    from idaes.studio.workspace import (
+        FlowsheetDocument,
+        init_project,
+        save_flowsheet_atomic,
+    )
+    from .cache import read_canvas
+
+    target = Path(target_dir)
+    if recipe.workspace:
+        doc = init_project(target, template=recipe.workspace)
+    else:
+        target.mkdir(parents=True, exist_ok=True)
+        doc = FlowsheetDocument(name=recipe.id, description=recipe.description)
+        code = (
+            "from idaes.studio.examples.catalog import run_recipe\n\n"
+            f"def build_model():\n    return run_recipe({recipe.id!r}, 'build')\n"
+        )
+        if recipe.initialize:
+            code += f"\ndef custom_init(m):\n    run_recipe({recipe.id!r}, 'initialize', m)\n"
+        (target / "hooks.py").write_text(code, encoding="utf-8")
+    canvas = read_canvas(recipe.id)
+    if canvas is not None:
+        doc = doc.model_copy(update={"canvas": canvas})
+    save_flowsheet_atomic(target, doc)
+    return doc

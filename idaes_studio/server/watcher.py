@@ -17,6 +17,7 @@ from pathlib import Path
 
 from watchfiles import awatch
 
+from idaes.studio.workspace import code_fingerprint
 from .supervisor import StudioError
 
 
@@ -79,7 +80,10 @@ class WorkspaceWatcher:
             yield_on_timeout=True,
         ):
             self._ready.set()
-            if not changes:
+            if (
+                not changes
+                or code_fingerprint(self.root) == self.service.loaded_fingerprint
+            ):
                 continue
             while not self._stop.is_set():
                 try:

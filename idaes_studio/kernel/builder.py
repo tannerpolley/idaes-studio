@@ -12,6 +12,8 @@
 #################################################################################
 """Construct a complete topology before publishing it to a kernel session."""
 
+from types import SimpleNamespace
+
 from pyomo.environ import ConcreteModel, TransformationFactory
 from pyomo.network import Arc, Port
 
@@ -24,11 +26,36 @@ from .specs import apply_specs, find_target
 
 def build_model(doc, project_dir, *, hooks=None):
     """Build once, including arcs that introduce equations on the parent block."""
-    model = ConcreteModel()
-    model.fs = fs = FlowsheetBlock(dynamic=False)
-    model._studio_hooks = hooks if hooks is not None else load_hooks(project_dir)
-    model._studio_tracker = tracker = OriginTracker(project_dir)
-    bindings = {}
+    hooks = hooks if hooks is not None else load_hooks(project_dir)
+    tracker = OriginTracker(project_dir)
+    if hooks.build_model is not None:
+        # The tracker enumerates components before and after construction.
+        model = None
+        root = SimpleNamespace(
+            component_objects=lambda: (
+                model.component_objects() if model is not None else ()
+            )
+        )
+        with tracker.track(root):
+            model = hooks.build_model()
+            if not isinstance(model, ConcreteModel) or not isinstance(
+                model.component("fs"), FlowsheetBlock
+            ):
+                raise TypeError(
+                    "build_model() must return a ConcreteModel with a flowsheet named fs"
+                )
+    else:
+        model = ConcreteModel()
+        model.fs = FlowsheetBlock(dynamic=False)
+    fs = model.fs
+    model._studio_hooks = hooks
+    model._studio_tracker = tracker
+    # Palette additions may refer to packages supplied by the Python builder.
+    bindings = {
+        block.local_name: block
+        for block in fs.component_objects(descend_into=False)
+        if isinstance(block, ProcessBlock)
+    }
     for group in (doc.property_packages, doc.reaction_packages, doc.units):
         for name, block in group.items():
             cls = resolve_ref(block.type_id, project_dir)
@@ -48,7 +75,10 @@ def build_model(doc, project_dir, *, hooks=None):
             raise ValueError(f"Arc {name} requires two ports")
         fs.add_component(name, Arc(source=ports[0], destination=ports[1]))
     TransformationFactory("network.expand_arcs").apply_to(model)
-    tracker.run(model, model._studio_hooks.post_build)
+    if hooks.post_build is not None:
+        tracker.run(model, hooks.post_build)
+        if next(model.component_data_objects(Arc, active=True), None) is not None:
+            TransformationFactory("network.expand_arcs").apply_to(model)
     tracker.run(model, model._studio_hooks.custom_constraints)
     apply_specs(model, doc, initial=True)
     return model

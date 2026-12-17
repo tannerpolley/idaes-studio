@@ -1,0 +1,160 @@
+#################################################################################
+# The Institute for the Design of Advanced Energy Systems Integrated Platform
+# Framework (IDAES IP) was produced under the DOE Institute for the
+# Design of Advanced Energy Systems (IDAES).
+#
+# Copyright (c) 2018-2026 by the software owners: The Regents of the
+# University of California, through Lawrence Berkeley National Laboratory,
+# National Technology & Engineering Solutions of Sandia, LLC, Carnegie Mellon
+# University, West Virginia University Research Corporation, et al.
+# All rights reserved.  Please see the files COPYRIGHT.md and LICENSE.md
+# for full copyright and license information.
+#################################################################################
+"""Verify gallery isolation, solve provenance and transactional project changes."""
+
+from dataclasses import replace
+import gzip
+import json
+import subprocess
+import sys
+import time
+
+import pytest
+
+from idaes.studio.examples import catalog, cache, ecosystem
+from idaes.studio.workspace import init_project
+
+
+@pytest.mark.unit
+def test_optional_gate(monkeypatch):
+    recipe = replace(
+        catalog.CORE[1], package="watertap", ecosystem="WaterTAP", id="water"
+    )
+    monkeypatch.setattr(
+        ecosystem, "ECOSYSTEM", (recipe, replace(recipe, verified=False, id="pending"))
+    )
+    monkeypatch.setattr(
+        catalog, "find_spec", lambda name: None if name == "watertap" else object()
+    )
+    assert recipe not in catalog.available()
+    monkeypatch.setattr(catalog, "find_spec", lambda name: object())
+    assert recipe in catalog.available()
+    assert all(r.id != "pending" for r in catalog.available())
+
+
+@pytest.mark.unit
+def test_server_import():
+    pytest.importorskip("fastapi")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+import idaes.studio.server
+from idaes.studio.examples.catalog import available
+available()
+assert not {"watertap","prommis","idaes_examples"}.intersection(sys.modules)
+""",
+        ],
+        check=True,
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("recipe_id", ["hda_membrane", "btx_demo"])
+def test_solved_example(tmp_path, monkeypatch, recipe_id):
+    pytest.importorskip("fastapi")
+    from .server.test_server import client_for, post
+
+    monkeypatch.setenv("IDAES_STUDIO_EXAMPLE_CACHE", str(tmp_path / "cache"))
+    recipe = next(r for r in catalog.CORE if r.id == recipe_id)
+    meta = cache.build_entry(recipe)
+    assert meta["termination"] == "optimal" and meta["dof"] == 0, meta
+    assert cache.metadata(replace(recipe, description="changed")) is None
+    project = tmp_path / "project"
+    init_project(project, name="Before")
+    original = (project / "flowsheet.yaml").read_bytes()
+    with client_for(project, enable_watcher=True) as client:
+        service = client.app.state.service
+        listing = client.get("/api/examples").json()["examples"]
+        assert next(e for e in listing if e["id"] == recipe.id)["solved"]
+        loaded = post(client, "examples/load", id=recipe.id)
+        assert loaded["solved"] and loaded["missing"] == [], loaded
+        assert (project / loaded["backup"] / "flowsheet.yaml").read_bytes() == original
+        time.sleep(0.6)
+        events = [
+            e
+            for e in service.hub.history
+            if e.type in ("workspace_reloaded", "solve_finished")
+        ]
+        assert [e.type for e in events] == ["workspace_reloaded", "solve_finished"]
+        assert (
+            events[-1].status == "converged"
+            and events[-1].job_id == "example:" + recipe.id
+        )
+        if recipe.id == "btx_demo":
+            assert loaded["needs_layout"]
+            canvas = {"positions": {"M01": {"x": 1, "y": 2}}}
+            post(
+                client,
+                "patch",
+                expected_rev=loaded["rev"],
+                ops=[dict(op="update_canvas_layout", layout=canvas)],
+            )
+            assert cache.read_canvas(recipe.id) == canvas
+            post(
+                client,
+                "patch",
+                expected_rev=service.rev,
+                ops=[dict(op="update_solver_config", config={"tol": 1e-7})],
+            )
+            assert service._example_id is None
+            values = cache.read_values(recipe, meta)
+            values["fs.M01.mixed_state[0.0].temperature"]["value"] += 1
+            with gzip.open(
+                cache.cache_dir(recipe.id) / "values.json.gz", "wt"
+            ) as stream:
+                json.dump(values, stream)
+            changed = post(client, "examples/load", id=recipe.id)
+            assert not changed["solved"] and not changed["needs_layout"]
+            missing = "fs.M01.mixed_state[0.0].temperature"
+            del values[missing]
+            with gzip.open(
+                cache.cache_dir(recipe.id) / "values.json.gz", "wt"
+            ) as stream:
+                json.dump(values, stream)
+            partial = post(client, "examples/load", id=recipe.id)
+            assert not partial["solved"] and partial["missing"] == [missing]
+
+
+@pytest.mark.component
+def test_failed_reload_rolls_back(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    from .server.test_server import client_for
+
+    monkeypatch.setenv("IDAES_STUDIO_EXAMPLE_CACHE", str(tmp_path / "cache"))
+    project = tmp_path / "project"
+    init_project(project, name="Before")
+    (project / "snapshots/saved").write_text("saved")
+    (project / "custom/model.py").write_text("x=1")
+    before = {
+        p.relative_to(project): p.read_bytes()
+        for p in project.rglob("*")
+        if p.is_file()
+    }
+    original = catalog.stage
+
+    def broken(recipe, target):
+        original(recipe, target)
+        (target / "hooks.py").write_text(
+            "def build_model(): raise RuntimeError('broken example')"
+        )
+
+    monkeypatch.setattr(catalog, "stage", broken)
+    with client_for(project) as client:
+        response = client.post("/api/examples/load", json={"id": "btx_demo"})
+        assert response.is_error and "broken example" in response.text
+        assert client.get("/api/status").json()["project"] == "Before"
+        for name, content in before.items():
+            assert (project / name).read_bytes() == content

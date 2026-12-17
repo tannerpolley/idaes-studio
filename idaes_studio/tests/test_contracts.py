@@ -28,6 +28,10 @@ from pydantic import TypeAdapter, ValidationError
 import idaes.studio as studio
 from idaes.studio.cli import main
 from idaes.studio.contracts import (
+    ExampleSummary,
+    ExamplesListOutput,
+    LoadExampleInput,
+    LoadExampleOutput,
     BuildRequest,
     ChatEvent,
     FlowsheetOp,
@@ -276,6 +280,22 @@ TOOLS = {
 
 
 WORKSTATION = [
+    (
+        ExampleSummary,
+        dict(
+            id="btx",
+            title="BTX",
+            description="Demo",
+            category="Chemical",
+            ecosystem="IDAES",
+        ),
+    ),
+    (ExamplesListOutput, dict(examples=[])),
+    (LoadExampleInput, dict(id="btx")),
+    (
+        LoadExampleOutput,
+        dict(id="btx", rev=1, state_seq=2, solved=True, needs_layout=True),
+    ),
     (
         StudioManifest,
         dict(

@@ -138,3 +138,42 @@ class PlanResponse(Contract):
 class BuildRequest(Contract):
     plan: BuildPlan
     values: dict[str, float] = {}
+
+
+Ecosystem = Literal["IDAES", "IDAES Examples", "WaterTAP", "PrOMMiS"]
+
+
+class ExampleSummary(Contract):
+    # sync-contracts removes every "title" key, including real properties.
+    # Preserve the required field for its TypeScript compiler.
+    model_config = {"json_schema_extra": {"allOf": [{"tsType": "{ title: string }"}]}}
+
+    id: Name
+    title: str
+    description: str
+    category: str
+    ecosystem: Ecosystem
+    units: int | None = None
+    streams: int | None = None
+    thermodynamics: list[str] = []
+    solved: bool = False
+    max_residual: float | None = None
+    solve_time_s: float | None = None
+
+
+class ExamplesListOutput(Contract):
+    examples: list[ExampleSummary]
+
+
+class LoadExampleInput(Contract):
+    id: Name
+
+
+class LoadExampleOutput(Contract):
+    id: Name
+    rev: Revision
+    state_seq: Revision
+    solved: bool
+    needs_layout: bool
+    backup: str | None = None
+    missing: list[str] = []

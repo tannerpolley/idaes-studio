@@ -14,12 +14,18 @@
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket
 
-from idaes.studio.contracts import PatchRequest
+from idaes.studio.contracts import LoadExampleInput, PatchRequest
 from idaes.studio.contracts import mcp_io as io
 
 
 def create_router(service, *, connect=True, chat=True):
     router = APIRouter()
+    router.get("/api/examples")(service.list_examples)
+
+    @router.post("/api/examples/load")
+    async def load_example(body: LoadExampleInput):
+        return await service.load_example(body)
+
     router.get("/api/status")(service.get_status)
     router.get("/api/model")(service.get_projection)
     router.get("/api/diagnostics")(service.get_diagnostics)

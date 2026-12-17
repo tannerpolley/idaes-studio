@@ -37,6 +37,7 @@ class Hooks:
     custom_scaling: Hook | None = None
     custom_init: Hook | None = None
     objective: Hook | None = None
+    build_model: Callable[[], ConcreteModel] | None = None
 
 
 def code_fingerprint(project_dir) -> str:
@@ -120,11 +121,14 @@ def load_hooks(project_dir) -> Hooks:
         if not hasattr(module, field.name):
             continue
         hook = getattr(module, field.name)
+        args = () if field.name == "build_model" else (None,)
         try:
             if iscoroutinefunction(hook):
                 raise TypeError("Async hooks are unsupported")
-            signature(hook).bind(None)
+            signature(hook).bind(*args)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"Expected synchronous {field.name}(model)") from exc
+            raise ValueError(
+                f"Expected synchronous {field.name}({'model' if args else ''})"
+            ) from exc
         hooks[field.name] = hook
     return Hooks(**hooks)

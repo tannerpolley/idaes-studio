@@ -25,7 +25,6 @@ from idaes.core import UnitModelBlockData
 from idaes.core.scaling.util import get_scaling_factor
 from idaes.core.util.expr_doc import to_latex
 from idaes.core.util.model_statistics import (
-    activated_equalities_generator,
     degrees_of_freedom,
     greybox_block_set,
 )
@@ -210,7 +209,18 @@ _STREAM_FIELDS = (
     "mole_frac_comp",
     "enth_mol",
     "enth_mol_phase",
+    "flow_mass",
+    "flow_mass_comp",
+    "flow_mass_phase",
+    "flow_mass_phase_comp",
+    "flow_vol",
+    "flow_vol_phase",
+    "conc_mass_comp",
+    "conc_mass_phase_comp",
+    "mass_frac_comp",
+    "mass_frac_phase_comp",
     "enth_mass",
+    "enth_mass_phase",
 )
 
 
@@ -252,6 +262,29 @@ def _derive_molar_properties(stream):
         units["enth_mol"] = units[phases[0]]
 
 
+def _derive_mass_properties(stream):
+    values, units = stream.values, stream.units
+    for prefix in ("flow_mass_phase_comp[", "flow_mass_comp["):
+        keys = [key for key in values if key.startswith(prefix)]
+        if keys and all(values[key] is not None for key in keys):
+            break
+    else:
+        return
+    flows = {}
+    for key in keys:
+        component = key[len(prefix) : -1].split(",")[-1]
+        flows[component] = flows.get(component, 0) + values[key]
+    if values.get("flow_mass") is None:
+        values["flow_mass"] = sum(flows.values())
+        if keys[0] in units:
+            units["flow_mass"] = units[keys[0]]
+    if values["flow_mass"] > 0:
+        for component, flow in flows.items():
+            key = f"mass_frac_comp[{component}]"
+            values.setdefault(key, flow / values["flow_mass"])
+            units.setdefault(key, "dimensionless")
+
+
 def _stream(obj):
     if obj.ctype is Arc:
         src, dst = obj.ports
@@ -282,6 +315,7 @@ def _stream(obj):
             if units:
                 stream.units[key] = units
     _derive_molar_properties(stream)
+    _derive_mass_properties(stream)
     if "phase_frac[Vap]" in stream.values:
         stream.values.setdefault("vapor_frac", stream.values["phase_frac[Vap]"])
     elif (
@@ -298,6 +332,14 @@ def _stream(obj):
     return stream
 
 
+def _type_id(block):
+    cls = next(
+        (c for c in type(block).__mro__ if "_ComponentDataClass" in vars(c)),
+        type(block),
+    )
+    return f"{cls.__module__}:{cls.__qualname__}"
+
+
 def _topology(model):
     flowsheet = getattr(model, "fs", model)
     units = {}
@@ -306,12 +348,8 @@ def _topology(model):
             p.local_name for p in block.component_data_objects(Port, descend_into=False)
         ]
         if isinstance(block, UnitModelBlockData) or ports:
-            cls = next(
-                (c for c in type(block).__mro__ if "_ComponentDataClass" in vars(c)),
-                type(block),
-            )
             units[block.local_name] = {
-                "type_id": f"{cls.__module__}:{cls.__qualname__}",
+                "type_id": _type_id(block),
                 "ports": ports,
             }
     return {

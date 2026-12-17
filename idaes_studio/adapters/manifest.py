@@ -13,7 +13,14 @@
 """Read the existing flowsheet structure without building any state properties."""
 
 import re
-from pyomo.network import Port
+from pyomo.environ import Block
+from pyomo.network import Arc, Port
+from idaes.core import (
+    PhysicalParameterBlock,
+    ReactionParameterBlock,
+    UnitModelBlockData,
+)
+from .introspect import _type_id
 from idaes.studio.contracts import StudioManifest
 
 
@@ -42,7 +49,8 @@ def _phase(block, name):
         ),
         "other",
     )
-    config = (getattr(block.config, "phases", None) or {}).get(name) or {}
+    phases = getattr(block.config, "phases", None)
+    config = (phases.get(name) or {}) if hasattr(phases, "get") else {}
     eos = config.get("equation_of_state")
     option = (config.get("equation_of_state_options") or {}).get("type")
     label = {"PR": "peng_robinson", "SRK": "soave_redlich_kwong"}.get(
@@ -57,6 +65,15 @@ def _phase(block, name):
             ),
             "other",
         )
+    if not label:
+        package = _type_id(block).lower()
+        if "iapws95" in package or "helmholtz" in package:
+            label = "helmholtz"
+        elif "ideal" in package or (
+            "btx" in package
+            and getattr(block.config, "activity_coeff_model", None) == "Ideal"
+        ):
+            label = "ideal"
     return dict(name=name, kind=kind, eos=label)
 
 
@@ -73,24 +90,72 @@ def _reactions(block):
             )
 
 
+def _inventory(fs, document):
+    groups = (document.units, document.property_packages, document.reaction_packages)
+    units, properties, reactions = [
+        [(name, fs.component(name), spec) for name, spec in group.items()]
+        for group in groups
+    ]
+    for block in fs.component_data_objects(Block, descend_into=False):
+        name = block.local_name
+        if any(name in group for group in groups):
+            continue
+        if isinstance(block, PhysicalParameterBlock):
+            properties.append((name, block, None))
+        elif isinstance(block, ReactionParameterBlock):
+            reactions.append((name, block, None))
+        elif (
+            isinstance(block, UnitModelBlockData)
+            or next(block.component_data_objects(Port, descend_into=False), None)
+            is not None
+        ):
+            units.append((name, block, None))
+    return units, properties, reactions
+
+
+def _config(spec):
+    if spec is None:
+        return {}
+    return _references(
+        spec.config.get("$override", {} if "$ref" in spec.config else spec.config)
+    )
+
+
+def _package(block, spec, config, key):
+    if spec is not None:
+        return config.get(key)
+    return getattr(
+        getattr(getattr(block, "config", None), key, None), "local_name", None
+    )
+
+
 def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
     fs = model.fs
     directions = {a.destination: "inlet" for a in document.arcs.values()}
     directions.update({a.source: "outlet" for a in document.arcs.values()})
+    for arc in fs.component_data_objects(Arc, descend_into=False):
+        for port, direction in zip(arc.ports, ("outlet", "inlet")):
+            directions[port.name.removeprefix("fs.")] = direction
+    unit_blocks, property_blocks, reaction_blocks = _inventory(fs, document)
     units = []
-    for name, spec in document.units.items():
-        block = fs.component(name)
-        config = _references(
-            spec.config.get("$override", {} if "$ref" in spec.config else spec.config)
-        )
+    for name, block, spec in unit_blocks:
+        config = _config(spec)
         ports = []
         for port in block.component_data_objects(Port, descend_into=False):
             key = port.local_name
             direction = directions.get(f"{name}.{key}")
             if not direction:
-                if key in (config.get("inlet_list") or []):
+                if key in (
+                    config.get("inlet_list")
+                    or getattr(getattr(block, "config", None), "inlet_list", None)
+                    or []
+                ):
                     direction = "inlet"
-                elif key in (config.get("outlet_list") or []):
+                elif key in (
+                    config.get("outlet_list")
+                    or getattr(getattr(block, "config", None), "outlet_list", None)
+                    or []
+                ):
                     direction = "outlet"
                 else:
                     direction = (
@@ -115,17 +180,16 @@ def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
         units.append(
             dict(
                 name=name,
-                type_id=spec.type_id,
+                type_id=spec.type_id if spec else _type_id(block),
                 ports=ports,
                 energy=energy,
                 config=config,
-                property_package=config.get("property_package"),
-                reaction_package=config.get("reaction_package"),
+                property_package=_package(block, spec, config, "property_package"),
+                reaction_package=_package(block, spec, config, "reaction_package"),
             )
         )
     properties = []
-    for name, spec in document.property_packages.items():
-        block = fs.component(name)
+    for name, block, spec in property_blocks:
         state = (
             getattr(block.config, "state_definition", None)
             if block is not None
@@ -134,7 +198,7 @@ def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
         properties.append(
             dict(
                 name=name,
-                type_id=spec.type_id,
+                type_id=spec.type_id if spec else _type_id(block),
                 components=_items(block, "component_list"),
                 phases=[_phase(block, p) for p in _items(block, "phase_list")],
                 state_definition=getattr(state, "__name__", None),
@@ -142,16 +206,14 @@ def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
             )
         )
     reactions = []
-    for name, spec in document.reaction_packages.items():
-        config = _references(
-            spec.config.get("$override", {} if "$ref" in spec.config else spec.config)
-        )
+    for name, block, spec in reaction_blocks:
+        config = _config(spec)
         reactions.append(
             dict(
                 name=name,
-                type_id=spec.type_id,
-                property_package=config.get("property_package"),
-                reactions=list(_reactions(fs.component(name))),
+                type_id=spec.type_id if spec else _type_id(block),
+                property_package=_package(block, spec, config, "property_package"),
+                reactions=list(_reactions(block)),
                 used_by=[u["name"] for u in units if u["reaction_package"] == name],
             )
         )

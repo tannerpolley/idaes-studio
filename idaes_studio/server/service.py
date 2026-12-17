@@ -15,7 +15,9 @@
 import asyncio
 from collections import deque
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from anyio import CancelScope
@@ -23,13 +25,19 @@ from pydantic import ValidationError
 
 from idaes.studio.contracts import (
     StudioManifest,
+    ExampleSummary,
+    ExamplesListOutput,
+    LoadExampleInput,
+    LoadExampleOutput,
     JobProgress,
     ModelProjection,
     PatchRequest,
     PatchResult,
 )
 from idaes.studio.contracts import mcp_io as io
+from idaes.studio.examples import cache, catalog
 from idaes.studio.workspace import (
+    code_fingerprint,
     list_project_files,
     load_flowsheet,
     save_flowsheet_atomic,
@@ -39,7 +47,6 @@ from idaes.studio.workspace.project import project_path
 from .supervisor import KernelSupervisor, StudioError, result
 from .watcher import WorkspaceWatcher
 from .ws import EventHub
-
 
 UNDO_DEPTH = 50
 
@@ -65,6 +72,7 @@ class StudioService:
         self._redo_stack = deque(maxlen=UNDO_DEPTH)
         self._manifest = self._manifest_key = None
         self.mcp_clients = set()
+        self._example_id = self.loaded_fingerprint = None
 
     async def start(self):
         loop = asyncio.get_running_loop()
@@ -72,6 +80,7 @@ class StudioService:
             self._progress, ev
         )
         await self.supervisor.start()
+        self.loaded_fingerprint = code_fingerprint(self.project_dir)
         self._publish(self.supervisor.projection, self.supervisor.document)
         if self.watcher:
             await self.watcher.start()
@@ -225,6 +234,15 @@ class StudioService:
                     op.name for op in req.ops if op.op.endswith("_unit")
                 ]
                 await self._refresh(actor, output.diff_summary, edited=True)
+                if not layout:
+                    self._example_id = None
+                elif self._example_id:
+                    try:
+                        cache.write_canvas(self._example_id, self.document.canvas)
+                    except OSError as exc:
+                        self._log(
+                            actor, "Could not cache example layout", error=str(exc)
+                        )
                 self._log(
                     actor, req.note or "Applied flowsheet patch", **output.diff_summary
                 )
@@ -265,6 +283,12 @@ class StudioService:
     async def reload_workspace(self, request=None, *, actor="human", **fields):
         req = _input(io.ReloadWorkspaceInput, request, fields)
         async with self._write():
+            # A watcher batch may have queued behind the staging transaction.
+            if (
+                actor == "watcher"
+                and code_fingerprint(self.project_dir) == self.loaded_fingerprint
+            ):
+                return None
             return await self._reload(req.preserve_values, actor)
 
     async def _reload(self, preserve_values, actor, *, keep_history=False, **kwargs):
@@ -273,6 +297,8 @@ class StudioService:
         except StudioError as exc:
             self._log(actor, "Workspace reload failed", error=exc.error.model_dump())
             raise
+        self._example_id = None
+        self.loaded_fingerprint = code_fingerprint(self.project_dir)
         if not keep_history:
             self._undo_stack.clear()
             self._redo_stack.clear()
@@ -286,6 +312,104 @@ class StudioService:
         )
         self._log(actor, "Reloaded workspace", generation=report.generation)
         return report
+
+    async def list_examples(self):
+        examples = []
+        for recipe in catalog.available():
+            meta = cache.metadata(recipe) or {}
+            examples.append(
+                ExampleSummary(
+                    id=recipe.id,
+                    title=recipe.title,
+                    description=recipe.description,
+                    category=recipe.category,
+                    ecosystem=recipe.ecosystem,
+                    solved=bool(meta),
+                    units=meta.get("units"),
+                    streams=meta.get("arcs"),
+                    thermodynamics=meta.get("thermodynamics", []),
+                    max_residual=meta.get("max_residual"),
+                    solve_time_s=meta.get("solve_time_s"),
+                )
+            )
+        return ExamplesListOutput(examples=examples)
+
+    async def load_example(self, request=None, *, actor="human", **fields):
+        req = _input(LoadExampleInput, request, fields)
+        recipe = next((r for r in catalog.available() if r.id == req.id), None)
+        if recipe is None:
+            raise StudioError(
+                "VALIDATION_ERROR", f"Unknown or unavailable example {req.id}"
+            )
+        async with self._write():
+            meta = cache.metadata(recipe)
+            values = cache.read_values(recipe, meta)
+            root = self.project_dir
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            name = self.document.name.replace("/", "_").replace("\\", "_")
+            backup = project_path(root, f".idaes-studio/backups/{stamp}-{name}")
+            staging = project_path(root, ".idaes-studio/staging")
+            names = ("flowsheet.yaml", "hooks.py", "custom", "snapshots")
+            try:
+                staging.mkdir(parents=True, exist_ok=True)
+                with TemporaryDirectory(dir=staging) as tmp:
+                    stage = Path(tmp)
+                    catalog.stage(recipe, stage)
+                    backup.mkdir(parents=True)
+                    moved, installed = [], []
+                    try:
+                        for name in names:
+                            path = project_path(root, name)
+                            if path.exists():
+                                path.rename(backup / name)
+                                moved.append(name)
+                            if (stage / name).exists():
+                                (stage / name).rename(path)
+                                installed.append(name)
+                        report = await self._reload(False, actor, values=values)
+                    except BaseException:
+                        for name in installed:
+                            (root / name).rename(stage / name)
+                        for name in moved:
+                            (backup / name).rename(root / name)
+                        raise
+            except StudioError:
+                raise
+            except Exception as exc:
+                raise StudioError("BUILD_ERROR", str(exc)) from exc
+            self._example_id = recipe.id
+            self.latest_run = None
+            view = self.supervisor.projection
+            solved = (
+                values is not None
+                and not report.missing
+                and view.dof == 0
+                and cache.max_residual(view)
+                <= meta["max_residual"] * (1 + 1e-9) + 1e-12
+            )
+            if solved:
+                self.hub.emit(
+                    "solve_finished",
+                    actor,
+                    job_id=f"example:{recipe.id}",
+                    status="converged",
+                    error=None,
+                )
+                self._log(
+                    actor,
+                    f"Loaded solved example {recipe.title} (recorded solve: optimal, max residual {meta['max_residual']:.3g})",
+                )
+            else:
+                self._log(actor, f"Loaded example {recipe.title}")
+            return LoadExampleOutput(
+                id=recipe.id,
+                rev=self.rev,
+                state_seq=self.state_seq,
+                solved=solved,
+                missing=report.missing,
+                backup=str(backup.relative_to(root)),
+                needs_layout=not self.document.canvas.get("positions"),
+            )
 
     async def catalog_search(self, request=None, *, actor="human", **fields):
         req = _input(io.CatalogSearchInput, request, fields)
@@ -432,6 +556,7 @@ class StudioService:
                 )
             )
             if req.action == "restore":
+                self._example_id = None
                 await self._refresh(actor)
             if req.action not in ("list", "diff"):
                 self._log(actor, f"Snapshot {req.action}", name=req.name)
@@ -472,6 +597,7 @@ class StudioService:
                 await self.supervisor.request("exec_kernel_python", req.model_dump())
             )
             if req.commit_mode == "keep":
+                self._example_id = None
                 await self._refresh(actor)
             self._log(actor, "Executed kernel Python", commit_mode=req.commit_mode)
             return output
