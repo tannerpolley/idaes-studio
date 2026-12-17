@@ -39,7 +39,7 @@ class _Turn(BaseModel):
     model: str | None = None
 
 
-def _client(request, model):
+def _client(request, actor):
     # ASGI still traverses StudioGuard, the /mcp mount and the MCP protocol.
     # Keep the bearer on this app even when a custom LLM endpoint is selected.
     def http_client(**kwargs):
@@ -51,7 +51,7 @@ def _client(request, model):
         request.app.state.server_info["mcp_url"],
         headers={
             "Authorization": request.headers["authorization"],
-            "X-Studio-Actor": f"chat:{model}",
+            "X-Studio-Actor": f"chat:{actor}",
         },
         httpx_client_factory=http_client,
     )
@@ -111,7 +111,10 @@ async def _events(request, body, provider_factory):
 
 
 def create_router(service, *, provider_factory=None):
+    from . import build
+
     router = APIRouter()
+    router.include_router(build.create_router(service, provider_factory=provider_factory))
 
     @router.post("/api/chat")
     async def chat(body: _Turn, request: Request):

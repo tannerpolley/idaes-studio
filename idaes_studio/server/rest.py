@@ -30,6 +30,12 @@ def create_router(service, *, connect=True, chat=True):
     async def patch(body: PatchRequest):
         return await service.apply_flowsheet_patch(body)
 
+    router.get("/api/manifest")(service.get_manifest)
+
+    @router.post("/api/redo")
+    async def redo():
+        return await service.redo()
+
     @router.post("/api/undo")
     async def undo():
         return await service.undo()
@@ -116,6 +122,9 @@ def create_router(service, *, connect=True, chat=True):
 
     if chat:
 
+        @router.post("/api/chat/plan")
+        @router.post("/api/chat/plan/preview")
+        @router.post("/api/chat/build")
         @router.post("/api/chat")
         async def chat_unavailable():
             raise HTTPException(501, "Studio chat is unavailable")

@@ -449,6 +449,10 @@ class KernelSession:
             )
         if self._job_id:
             raise _Fault("JOB_RUNNING", f"Job {self._job_id} is running")
+        if method == "manifest":
+            from idaes.studio.adapters.manifest import build_manifest
+
+            return build_manifest(self.model, self.document, self.rev, self.struct_hash)
         if method == "apply_patch":
             return self.apply_patch(PatchRequest.model_validate(params))
         if method == "exec_kernel_python":

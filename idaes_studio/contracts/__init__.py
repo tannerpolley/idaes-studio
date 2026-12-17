@@ -28,7 +28,38 @@ from .kernel_msgs import (
 from .mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
 from .ops import FlowsheetOp, PatchRequest, PatchResult
 
+from .workstation import (
+    PhaseInfo,
+    PropertyPackageInfo,
+    ReactionInfo,
+    ReactionPackageInfo,
+    PortInfo,
+    EnergyStreamInfo,
+    UnitManifest,
+    StudioManifest,
+    PlanAssumption,
+    PlanChange,
+    BuildPlan,
+    PlanRequest,
+    PlanResponse,
+    BuildRequest,
+)
+
 __all__ = [
+    "PhaseInfo",
+    "PropertyPackageInfo",
+    "ReactionInfo",
+    "ReactionPackageInfo",
+    "PortInfo",
+    "EnergyStreamInfo",
+    "UnitManifest",
+    "StudioManifest",
+    "PlanAssumption",
+    "PlanChange",
+    "BuildPlan",
+    "PlanRequest",
+    "PlanResponse",
+    "BuildRequest",
     "ChatEvent",
     "DiagnosticsReport",
     "ErrorDetail",
@@ -52,6 +83,20 @@ __all__ = [
 def export_schema() -> dict:
     """Generate one draft 2020-12 schema with shared, locally resolvable $defs."""
     roots = {
+        "PhaseInfo": PhaseInfo,
+        "PropertyPackageInfo": PropertyPackageInfo,
+        "ReactionInfo": ReactionInfo,
+        "ReactionPackageInfo": ReactionPackageInfo,
+        "PortInfo": PortInfo,
+        "EnergyStreamInfo": EnergyStreamInfo,
+        "UnitManifest": UnitManifest,
+        "StudioManifest": StudioManifest,
+        "PlanAssumption": PlanAssumption,
+        "PlanChange": PlanChange,
+        "BuildPlan": BuildPlan,
+        "PlanRequest": PlanRequest,
+        "PlanResponse": PlanResponse,
+        "BuildRequest": BuildRequest,
         "FlowsheetOp": FlowsheetOp,
         "WsEvent": WsEvent,
         "KernelMessage": KernelMessage,

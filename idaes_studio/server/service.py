@@ -13,6 +13,7 @@
 """Single writer shared by the HTTP, MCP and filesystem entry points."""
 
 import asyncio
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -21,6 +22,7 @@ from anyio import CancelScope
 from pydantic import ValidationError
 
 from idaes.studio.contracts import (
+    StudioManifest,
     JobProgress,
     ModelProjection,
     PatchRequest,
@@ -39,6 +41,9 @@ from .watcher import WorkspaceWatcher
 from .ws import EventHub
 
 
+UNDO_DEPTH = 50
+
+
 def _input(model, request, fields):
     if request is not None and fields:
         raise ValueError("Supply a request or keyword fields")
@@ -55,7 +60,10 @@ class StudioService:
         self.supervisor = KernelSupervisor(self.project_dir, allow_exec=allow_exec)
         self.watcher = WorkspaceWatcher(self) if enable_watcher else None
         self._writer = asyncio.Lock()
-        self._job = self.active_job = self.latest_run = self._undo = None
+        self._job = self.active_job = self.latest_run = None
+        self._undo_stack = deque(maxlen=UNDO_DEPTH)
+        self._redo_stack = deque(maxlen=UNDO_DEPTH)
+        self._manifest = self._manifest_key = None
         self.mcp_clients = set()
 
     async def start(self):
@@ -144,6 +152,8 @@ class StudioService:
             rev=self.rev,
             state_seq=self.state_seq,
             seq=self.hub.seq,
+            undo_depth=len(self._undo_stack),
+            redo_depth=len(self._redo_stack),
             alive=self.supervisor.alive,
             stale_while_running=self.active_job is not None,
             active_job=self.active_job.model_dump() if self.active_job else None,
@@ -156,6 +166,18 @@ class StudioService:
         return view
 
     get_model = get_projection
+
+    async def get_manifest(self):
+        async with self._writer:
+            key = self._status["struct_hash"], self.supervisor.generation
+            if self.active_job and self._manifest is None:
+                raise StudioError("JOB_RUNNING", "A Studio job is running")
+            if not self.active_job and self._manifest_key != key:
+                self._manifest = StudioManifest.model_validate(
+                    await self.supervisor.request("manifest")
+                )
+                self._manifest_key = key
+            return self._manifest.model_copy(update={"rev": self.rev}, deep=True)
 
     async def get_diagnostics(self):
         view = await self.get_projection()
@@ -197,7 +219,8 @@ class StudioService:
             )
             if not req.dry_run:
                 if not layout:
-                    self._undo = previous
+                    self._undo_stack.append(previous)
+                    self._redo_stack.clear()
                 output.diff_summary["unit_ids"] = [
                     op.name for op in req.ops if op.op.endswith("_unit")
                 ]
@@ -208,17 +231,26 @@ class StudioService:
             return output
 
     async def undo(self, *, actor="human"):
+        return await self._restore("undo", self._undo_stack, self._redo_stack, actor)
+
+    async def redo(self, *, actor="human"):
+        return await self._restore("redo", self._redo_stack, self._undo_stack, actor)
+
+    async def _restore(self, action, source, destination, actor):
         async with self._write():
-            if self._undo is None:
-                raise StudioError("VALIDATION_ERROR", "No patch to undo")
-            doc, values = self._undo
+            if not source:
+                raise StudioError("VALIDATION_ERROR", f"Nothing to {action}")
+            doc, values = source[-1]
+            current = self.document, await self.supervisor.request("export_values")
             before = self._status["dof"]
             save_flowsheet_atomic(self.project_dir, doc)
             try:
-                await self._reload(False, actor, values=values)
+                await self._reload(False, actor, values=values, keep_history=True)
             except StudioError:
                 save_flowsheet_atomic(self.project_dir, self.document)
                 raise
+            source.pop()
+            destination.append(current)
             return PatchResult(
                 ok=True,
                 rev=self.rev,
@@ -227,7 +259,7 @@ class StudioService:
                 dry_run=False,
                 dof_before=before,
                 dof_after=self._status["dof"],
-                diff_summary={"undo": True},
+                diff_summary={action: True},
             )
 
     async def reload_workspace(self, request=None, *, actor="human", **fields):
@@ -235,13 +267,15 @@ class StudioService:
         async with self._write():
             return await self._reload(req.preserve_values, actor)
 
-    async def _reload(self, preserve_values, actor, **kwargs):
+    async def _reload(self, preserve_values, actor, *, keep_history=False, **kwargs):
         try:
             report = await self.supervisor.reload_workspace(preserve_values, **kwargs)
         except StudioError as exc:
             self._log(actor, "Workspace reload failed", error=exc.error.model_dump())
             raise
-        self._undo = None
+        if not keep_history:
+            self._undo_stack.clear()
+            self._redo_stack.clear()
         self._publish(self.supervisor.projection, self.supervisor.document)
         self.hub.emit(
             "workspace_reloaded",
