@@ -25,7 +25,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from . import catalog
+from . import catalog, preview
 
 
 def cache_dir(id):
@@ -40,7 +40,9 @@ def cache_dir(id):
 
 
 def _key(recipe):
-    return sha256(json.dumps(asdict(recipe), sort_keys=True).encode()).hexdigest()
+    data = asdict(recipe)
+    data.pop("category", None)
+    return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 def _versions(recipe):
@@ -67,6 +69,11 @@ def _read(path):
     except (OSError, ValueError):
         pass
     return None
+
+
+def read_preview_path(id: str) -> Path | None:
+    path = cache_dir(id) / "preview.svg"
+    return path if path.is_file() else None
 
 
 def read_canvas(id):
@@ -125,7 +132,7 @@ def max_residual(view):
     )
 
 
-def _publish(recipe, meta, values):
+def _publish(recipe, meta, values, preview=None):
     root = cache_dir(recipe.id)
     root.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=root.parent, prefix=recipe.id + ".tmp-") as tmp:
@@ -137,6 +144,10 @@ def _publish(recipe, meta, values):
         canvas = read_canvas(recipe.id)
         if canvas is not None:
             (entry / "canvas.json").write_text(json.dumps(canvas), encoding="utf-8")
+        if preview is None and (existing := read_preview_path(recipe.id)):
+            preview = existing.read_text(encoding="utf-8")
+        if preview is not None:
+            (entry / "preview.svg").write_text(preview, encoding="utf-8")
         previous = Path(tmp) / "previous"
         if root.exists():
             os.replace(root, previous)
@@ -161,7 +172,11 @@ def _package_label(package):
         return "Ideal Vapor–Liquid (BTX)"
     if "iapws95" in name:
         return "Steam Tables (IAPWS-95)"
-    if "fluegas" in name or "flue_gas" in name or {"n2", "o2", "co2", "h2o"}.issubset(comps):
+    if (
+        "fluegas" in name
+        or "flue_gas" in name
+        or {"n2", "o2", "co2", "h2o"}.issubset(comps)
+    ):
         return "Flue Gas"
     if "adm1" in name or "s_su" in comps:
         return "Anaerobic Digestion (ADM1)"
@@ -266,10 +281,32 @@ def build_entry(recipe, timeout=900):
                 and view.dof == 0
                 and math.isfinite(meta["max_residual"])
             ):
-                _publish(recipe, meta, values)
+                preview_svg = preview.render(
+                    view.topology, (read_canvas(recipe.id) or {}).get("positions")
+                )
+                _publish(recipe, meta, values, preview=preview_svg)
             else:
                 meta["error"] = result.get("error") or "Unverified solution"
             return meta
+        finally:
+            session.close()
+
+
+def _preview_entry(recipe):
+    from idaes.studio.kernel.session import KernelSession
+
+    with TemporaryDirectory() as tmp:
+        catalog.stage(recipe, tmp)
+        session = KernelSession(tmp)
+        try:
+            topology = session.projection.topology
+            path = preview.write(
+                cache_dir(recipe.id),
+                topology,
+                (read_canvas(recipe.id) or {}).get("positions"),
+            )
+            nodes, edges = preview.graph(topology)
+            return f"{len(nodes)} nodes {len(edges)} edges {path.stat().st_size} bytes"
         finally:
             session.close()
 
@@ -279,9 +316,26 @@ def main():
     parser.add_argument("--id", action="extend", nargs="+")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--timeout", type=float, default=900)
+    parser.add_argument("--previews", action="store_true")
+    parser.add_argument("ids", nargs="*")
     args = parser.parse_args()
+    if args.ids and not args.previews:
+        parser.error("positional IDs require --previews")
     recipes = {r.id: r for r in catalog.recipes()}
     failed = False
+    if args.previews:
+        selected = args.id or args.ids or [r.id for r in catalog.available()]
+        for id in selected:
+            try:
+                if id not in recipes or not metadata(recipes[id]):
+                    print(id, "skipped (no valid cache)", flush=True)
+                    failed = True
+                    continue
+                print(id, _preview_entry(recipes[id]), flush=True)
+            except Exception as exc:
+                print(id, "failed", exc, flush=True)
+                failed = True
+        return int(failed)
     for id in (recipes if args.all or not args.id else args.id):
         try:
             outcome = build_entry(recipes[id], args.timeout)

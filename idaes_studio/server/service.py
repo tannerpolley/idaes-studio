@@ -325,6 +325,7 @@ class StudioService:
                     category=recipe.category,
                     ecosystem=recipe.ecosystem,
                     solved=bool(meta),
+                    preview=bool(meta) and cache.read_preview_path(recipe.id) is not None,
                     units=meta.get("units"),
                     streams=meta.get("arcs"),
                     thermodynamics=meta.get("thermodynamics", []),
@@ -333,6 +334,11 @@ class StudioService:
                 )
             )
         return ExamplesListOutput(examples=examples)
+
+    def example_preview_path(self, example_id: str) -> Path | None:
+        if example_id not in {recipe.id for recipe in catalog.available()}:
+            return None
+        return cache.read_preview_path(example_id)
 
     async def load_example(self, request=None, *, actor="human", **fields):
         req = _input(LoadExampleInput, request, fields)

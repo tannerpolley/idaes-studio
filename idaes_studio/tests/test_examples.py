@@ -71,6 +71,8 @@ def test_solved_example(tmp_path, monkeypatch, recipe_id):
     recipe = next(r for r in catalog.CORE if r.id == recipe_id)
     meta = cache.build_entry(recipe)
     assert meta["termination"] == "optimal" and meta["dof"] == 0, meta
+    assert cache.read_preview_path(recipe.id).read_text().startswith("<svg")
+    assert cache.metadata(replace(recipe, category="Elsewhere")) == meta
     assert cache.metadata(replace(recipe, description="changed")) is None
     project = tmp_path / "project"
     init_project(project, name="Before")
@@ -78,7 +80,23 @@ def test_solved_example(tmp_path, monkeypatch, recipe_id):
     with client_for(project, enable_watcher=True) as client:
         service = client.app.state.service
         listing = client.get("/api/examples").json()["examples"]
-        assert next(e for e in listing if e["id"] == recipe.id)["solved"]
+        entry = next(e for e in listing if e["id"] == recipe.id)
+        assert entry["solved"] and entry["preview"]
+        url = f"/api/examples/{recipe.id}/preview"
+        response = client.get(url)
+        assert response.status_code == 200
+        assert response.content == cache.read_preview_path(recipe.id).read_bytes()
+        assert response.headers["content-type"] == "image/svg+xml"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["cache-control"] == "private, no-cache"
+        assert response.headers["content-security-policy"] == (
+            "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        )
+        for unknown in ("unknown", "..%2Fmeta.json"):
+            assert client.get(f"/api/examples/{unknown}/preview").status_code == 404
+        token = client.headers.pop("Authorization")
+        assert client.get(url).status_code == 401
+        client.headers["Authorization"] = token
         loaded = post(client, "examples/load", id=recipe.id)
         assert loaded["solved"] and loaded["missing"] == [], loaded
         assert (project / loaded["backup"] / "flowsheet.yaml").read_bytes() == original

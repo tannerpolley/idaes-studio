@@ -13,6 +13,7 @@
 """Transport bindings for the Studio service and its S0 models."""
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket
+from fastapi.responses import FileResponse
 
 from idaes.studio.contracts import LoadExampleInput, PatchRequest
 from idaes.studio.contracts import mcp_io as io
@@ -21,6 +22,21 @@ from idaes.studio.contracts import mcp_io as io
 def create_router(service, *, connect=True, chat=True):
     router = APIRouter()
     router.get("/api/examples")(service.list_examples)
+
+    @router.get("/api/examples/{example_id}/preview")
+    async def example_preview(example_id: str):
+        path = service.example_preview_path(example_id)
+        if path is None:
+            raise HTTPException(404)
+        return FileResponse(
+            path,
+            media_type="image/svg+xml",
+            headers={
+                "Cache-Control": "private, no-cache",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            },
+        )
 
     @router.post("/api/examples/load")
     async def load_example(body: LoadExampleInput):

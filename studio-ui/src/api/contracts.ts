@@ -96,6 +96,7 @@ export interface ExampleSummary1 {
   ecosystem: "IDAES" | "IDAES Examples" | "WaterTAP" | "PrOMMiS";
   id: string;
   max_residual?: number | null;
+  preview?: boolean;
   solve_time_s?: number | null;
   solved?: boolean;
   streams?: number | null;

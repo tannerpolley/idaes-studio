@@ -157,6 +157,7 @@ class ExampleSummary(Contract):
     streams: int | None = None
     thermodynamics: list[str] = []
     solved: bool = False
+    preview: bool = False
     max_residual: float | None = None
     solve_time_s: float | None = None
 
