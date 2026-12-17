@@ -86,15 +86,22 @@ def _insert_position(positions, source, destination):
     src, dst = (positions.get(n, {}) for n in (source, destination))
     sx, dx = src.get("x", 0), dst.get("x", 0)
     sy, dy = src.get("y", 0), dst.get("y", 0)
-    x = (sx + dx) / 2
-    y = min(sy, dy) - 220 if sx > dx else (sy + dy) / 2
-    # Move upward past each obstacle, starting with the lowest on the canvas,
-    # leaving room for heat (below) and work (above) energy badges.
-    for unit in sorted(positions.values(), key=lambda p: p.get("y", 0), reverse=True):
-        uy = unit.get("y", 0)
-        if abs(x - unit.get("x", 0)) < 200 and abs(y - uy) < 230:
-            y = uy - 230
-    return {"x": x, "y": y}
+    mx, my = (sx + dx) / 2, (sy + dy) / 2
+    existing = [(p.get("x", 0), p.get("y", 0)) for p in positions.values()]
+
+    def is_clear(cx, cy):
+        return all(abs(cx - ux) >= 180 or abs(cy - uy) >= 200 for ux, uy in existing)
+
+    candidates = (
+        [(dx, sy), (sx, dy), (mx, min(sy, dy) - 280), (mx, max(sy, dy) + 280)]
+        if sx > dx
+        else [(mx, my), (dx, sy), (sx, dy), (mx, min(sy, dy) - 280), (mx, max(sy, dy) + 280)]
+    )
+    for cx, cy in candidates:
+        if is_clear(cx, cy):
+            return {"x": cx, "y": cy}
+    top = min((uy for _, uy in existing), default=my)
+    return {"x": mx, "y": top - 280}
 
 
 def plan_builtin(message, document, projection, names) -> BuildPlan | str:
