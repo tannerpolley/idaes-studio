@@ -305,7 +305,9 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       path: join(screenshotDir, "studio-ws-build-plan.png"),
     });
 
-    await aiDrawer.getByLabel("Cooler heat duty").fill("-100");
+    await aiDrawer
+      .getByLabel("Cooler heat duty", { exact: true })
+      .fill("-100");
     const buildBtn = aiDrawer.getByRole("button", {
       name: "Build",
       exact: true,
