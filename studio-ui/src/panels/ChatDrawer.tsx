@@ -1,4 +1,11 @@
-import { label, message as readable } from "../utils/engineeringFormat";
+import BuildPlanCard from "./build/BuildPlanCard";
+import { setStudio, useStudioStore } from "../state/studioStore";
+import "./build/build.css";
+import {
+  toolLabel,
+  label,
+  message as readable,
+} from "../utils/engineeringFormat";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { api } from "../api/http";
@@ -62,76 +69,109 @@ async function send() {
         next.push({ role: "error", content: event.error.message });
       set({ lines: [...next] });
     }
-  } catch (e) {
-    set({ lines: [...next, { role: "error", content: String(e) }] });
+  } catch {
+    set({
+      lines: [
+        ...next,
+        { role: "error", content: "Could not reach the assistant. Try again." },
+      ],
+    });
   } finally {
     set({ busy: false });
   }
 }
 export default function ChatDrawer() {
+  const mode = useStudioStore((s) => s.aiMode);
   const { lines, message, busy, model, provider } = useChat();
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [lines]);
+  }, [lines, mode]);
   return (
     <div className="sp chat">
-      <div className="line">
-        <select
-          aria-label="Provider"
-          disabled={busy}
-          value={provider}
-          onChange={(e) => set({ provider: e.target.value })}
+      <div className="assistant-modes">
+        <button
+          aria-pressed={mode === "build"}
+          onClick={() => setStudio({ aiMode: "build" })}
         >
-          <option value="anthropic">Anthropic</option>
-          <option value="openai">OpenAI compatible</option>
-          <option value="local">Local model</option>
-        </select>
-        <input
-          aria-label="Model"
-          placeholder="Default model"
-          disabled={busy}
-          value={model}
-          onChange={(e) => set({ model: e.target.value })}
-        />
-      </div>
-      <div role="log" ref={log}>
-        <small>
-          Configure your provider key or local model on the Studio server.
-        </small>
-        {lines.map((l, i) =>
-          l.role === "tool" ? (
-            <details key={i}>
-              <summary className="tag">{label(l.content)}</summary>
-              <pre>{l.result ?? "Awaiting result"}</pre>
-            </details>
-          ) : (
-            <div key={i} className={l.role === "error" ? "oc" : ""}>
-              <strong>
-                {l.role === "assistant" ? "AI Assistant" : label(l.role)}
-              </strong>{" "}
-              {l.role === "user" ? l.content : readable(l.content)}
-            </div>
-          ),
-        )}
-      </div>
-      <form
-        className="line"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <input
-          placeholder="Ask about this flowsheet"
-          aria-label="Message"
-          value={message}
-          onChange={(e) => set({ message: e.target.value })}
-        />
-        <button disabled={busy || !message.trim()}>
-          {busy ? "Streaming…" : "Send"}
+          Build with AI
         </button>
-      </form>
+        <button
+          aria-pressed={mode === "ask"}
+          onClick={() => setStudio({ aiMode: "ask" })}
+        >
+          Ask
+        </button>
+        <button
+          className="assistant-close"
+          aria-label="Close AI Assistant"
+          onClick={() => setStudio({ aiDrawerOpen: false })}
+        >
+          ×
+        </button>
+      </div>
+      {mode === "build" ? (
+        <BuildPlanCard />
+      ) : (
+        <>
+          <div className="line">
+            <select
+              aria-label="Provider"
+              disabled={busy}
+              value={provider}
+              onChange={(e) => set({ provider: e.target.value })}
+            >
+              <option value="anthropic">Anthropic</option>
+              <option value="openai">OpenAI compatible</option>
+              <option value="local">Local model</option>
+            </select>
+            <input
+              aria-label="Model"
+              placeholder="Default model"
+              disabled={busy}
+              value={model}
+              onChange={(e) => set({ model: e.target.value })}
+            />
+          </div>
+          <div role="log" ref={log}>
+            <small>
+              Configure your provider key or local model on the Studio server.
+            </small>
+            {lines.map((l, i) =>
+              l.role === "tool" ? (
+                <details key={i}>
+                  <summary className="tag">{toolLabel(l.content)}</summary>
+                  <pre>{l.result ?? "Awaiting result"}</pre>
+                </details>
+              ) : (
+                <div key={i} className={l.role === "error" ? "oc" : ""}>
+                  <strong>
+                    {l.role === "assistant" ? "AI Assistant" : label(l.role)}
+                  </strong>{" "}
+                  {l.role === "user" ? l.content : readable(l.content)}
+                </div>
+              ),
+            )}
+          </div>
+          <form
+            className="line"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            <input
+              placeholder="Ask about this flowsheet"
+              aria-label="Message"
+              value={message}
+              onChange={(e) => set({ message: e.target.value })}
+            />
+            <button disabled={busy || !message.trim()}>
+              {busy ? "Streaming…" : "Send"}
+            </button>
+          </form>
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,84 @@
+.assistant-modes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px 9px;
+  border-bottom: 1px solid var(--border);
+}
+.sp.chat .assistant-close {
+  display: none;
+  margin-left: auto;
+  font-size: 16px;
+}
+.ai-drawer .sp.chat .assistant-close {
+  display: block;
+}
+.sp.chat .assistant-modes button[aria-pressed="true"],
+.sp.chat .build-primary:enabled {
+  background: var(--accent);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.build-workflow {
+  overflow: auto;
+  padding: 8px 2px 16px;
+  line-height: 1.5;
+}
+.build-workflow form,
+.build-assumption {
+  display: grid;
+  gap: 8px;
+}
+.sp.chat .build-workflow form select,
+.build-workflow textarea {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  max-width: none;
+}
+.build-workflow textarea {
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 8px;
+}
+.sp.chat .build-primary {
+  text-align: center;
+  min-width: 90px;
+  font-weight: 600;
+}
+.build-plan {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.build-plan h2 {
+  margin: 5px 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.build-plan ol {
+  padding-left: 20px;
+  margin: 0;
+}
+.build-plan li + li {
+  margin-top: 5px;
+}
+.build-assumption {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  gap: 4px;
+}
+.build-preview,
+.build-workflow [role="alert"] {
+  padding: 10px;
+  background: var(--surface);
+  border-left: 2px solid var(--accent);
+  margin: 8px 0 14px;
+}
