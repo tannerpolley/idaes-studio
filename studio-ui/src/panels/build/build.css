@@ -75,6 +75,17 @@
   padding: 10px 0;
   gap: 4px;
 }
+.build-assumption small {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.build-assumption small strong {
+  color: var(--accent);
+  margin-right: 3px;
+}
 .build-preview,
 .build-workflow [role="alert"] {
   padding: 10px;

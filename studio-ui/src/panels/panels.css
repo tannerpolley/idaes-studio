@@ -287,11 +287,14 @@
 .specifications .line + .line {
   margin-top: 4px;
 }
-.specifications label select {
-  margin: 3px 0;
+.specifications .spec-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.specifications .line label:first-child {
-  flex: 1.35;
+.specifications .spec-values select {
+  margin: 3px 0;
+  min-width: 82px;
+  flex: 0 0 auto;
 }
 .specifications input[type="number"] {
   font-family: inherit;

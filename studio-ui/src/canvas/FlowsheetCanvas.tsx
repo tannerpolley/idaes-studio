@@ -210,10 +210,12 @@ function Canvas() {
             parent = placed[e.unit];
           const offset = shape.duties
             .slice(0, i)
-            .filter((d) => d.unit === e.unit).length;
+            .filter((d) => d.unit === e.unit && d.kind === e.kind).length;
           const position = custom[id] ?? {
             x: parent.x,
-            y: parent.y + 90 + offset * 30,
+            y:
+              parent.y +
+              (e.kind === "work" ? -58 - offset * 30 : 84 + offset * 30),
           };
           placed[id] = position;
           return {
@@ -223,7 +225,8 @@ function Canvas() {
             data: { ...e },
             position,
             width: 140,
-            height: 90,
+            height: e.kind === "work" ? 22 : 90,
+            className: e.kind === "heat" ? "heat-duty" : undefined,
             connectable: false,
           };
         });
@@ -296,7 +299,7 @@ function Canvas() {
                 report?.unit_overlays?.["fs." + u.name],
               client:
                 !preview && edits.includes(u.name)
-                  ? (client ?? undefined)
+                  ? (client ?? "AI Assistant")
                   : undefined,
               converged: !preview && solved,
             },
@@ -436,6 +439,7 @@ function Canvas() {
       }}
     >
       <ReactFlow<CanvasNode, StreamFlowEdge | EnergyFlowEdge>
+        proOptions={{ hideAttribution: true }}
         nodes={units}
         edges={edges}
         nodeTypes={nodeTypes}

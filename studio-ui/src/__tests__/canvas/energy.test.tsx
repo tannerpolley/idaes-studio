@@ -84,10 +84,10 @@ it("keeps energy separate from material arrows and persists all positions after 
       units,
       arcs: [{ name: "a01", source: "H.out", destination: "C.in" }],
     },
-    variables: energy.map((e) => ({
+    variables: energy.map((e, i) => ({
       name: e.variable,
       fixed: true,
-      value: -125000,
+      value: i ? 3054.32 : -1e-12,
       units: "W",
     })),
   };
@@ -109,15 +109,19 @@ it("keeps energy separate from material arrows and persists all positions after 
     expect(container.querySelectorAll(".energy-stream")).toHaveLength(2),
   );
   expect(container.querySelectorAll(".energy-edge")).toHaveLength(2);
+  expect(
+    container.querySelectorAll('.energy-edge path[stroke-dasharray="2 3"]'),
+  ).toHaveLength(2);
   expect(container.querySelectorAll("path[marker-end]")).toHaveLength(1);
-  expect(container.textContent).toContain("Q -125 kW");
-  expect(container.textContent).toContain("W -125 kW");
+  expect(container.textContent).toContain("Q 0 kW");
+  expect(container.textContent).toContain("W 3.054 kW");
   expect(
     container
       .querySelectorAll(".energy-edge path[transform]")[0]
       .getAttribute("transform"),
   ).toContain("translate(10 80)");
   const node = flow.nodes!.find((n) => n.id === "energy__H__duty")!;
+  expect(node.position.y).toBe(104);
   flow.onNodeDragStop!(
     new MouseEvent("mouseup"),
     { ...node, position: { x: 33, y: 42 } },

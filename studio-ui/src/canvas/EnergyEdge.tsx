@@ -14,9 +14,9 @@ export function EnergyEdge({
       <path
         d={`M${x} ${y}H${mid}V${v}H${u}`}
         stroke="currentColor"
-        strokeDasharray="5 4"
+        strokeDasharray="2 3"
         fill="none"
-        strokeWidth="1.6"
+        strokeWidth={1.6}
       />
       <path
         d="M0 0L-10 -5V5Z"

@@ -56,7 +56,7 @@ beforeEach(() => {
       ],
       property_packages: [
         {
-          name: "gas",
+          name: "bt_vle",
           type_id: "GenericParameterBlock",
           used_by: ["T_FEED"],
           components: ["toluene"],
@@ -94,6 +94,7 @@ it("formats thermodynamics and reaction chemistry", () => {
   for (const text of [
     "Toluene",
     "Peng–Robinson",
+    "Benzene–Toluene VLE",
     "HDA Reactions",
     "Toluene + Hydrogen → Benzene + Methane",
   ])

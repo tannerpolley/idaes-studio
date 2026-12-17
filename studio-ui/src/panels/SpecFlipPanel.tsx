@@ -237,7 +237,7 @@ function Editor({ engineeringOnly }: { engineeringOnly: boolean }) {
                 <SourceLink {...v} />
               </>
             )}
-            <div className="line">
+            <div className="line spec-values">
               {(["value", "lb", "ub"] as const).map((key, i) => {
                 const n = convert(+d[key], base, selected);
                 return (
@@ -253,11 +253,11 @@ function Editor({ engineeringOnly }: { engineeringOnly: boolean }) {
                       value={
                         d[key] === ""
                           ? ""
-                          : editing !== v.name + ":" + key &&
-                              selected === "bar" &&
-                              Number.isInteger(n)
-                            ? n.toFixed(1)
-                            : n
+                          : editing === v.name + ":" + key
+                            ? n
+                            : selected === "bar" && Number.isInteger(n)
+                              ? n.toFixed(1)
+                              : Number(n.toPrecision(6))
                       }
                       onChange={(e) =>
                         change({

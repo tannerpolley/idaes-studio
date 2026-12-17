@@ -72,7 +72,10 @@ function matrix(s: StudioState) {
     });
     return { key, title, unit, values };
   });
-  return { streams, rows };
+  return {
+    streams,
+    rows: rows.filter((row) => row.values.some((v) => v !== "—")),
+  };
 }
 export function streamCSV(s: StudioState) {
   const { streams, rows } = matrix(s);
@@ -176,7 +179,7 @@ export default function StreamTable() {
       )}
       <h3>Energy Streams</h3>
       {energy.length ? (
-        <table>
+        <table className="energy-table">
           <thead>
             <tr>
               <th>Equipment</th>
