@@ -338,6 +338,11 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     await page.locator(".statusbar .ai-badge").click();
     await expect(aiDrawer).toBeHidden();
 
+    const drawerGrip = page.getByRole("separator", { name: "Drawer height" });
+    if (await drawerGrip.isVisible())
+      await page.getByRole("button", { name: "Toggle bottom drawer" }).click();
+    await expect(drawerGrip).toBeHidden();
+
     // Responsive zero-overflow checks
     for (const [width, height] of [
       [1024, 768],
@@ -346,6 +351,8 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       [1920, 1080],
     ] as const) {
       await page.setViewportSize({ width, height });
+      await expect(page.locator(".command .brand span")).toBeVisible();
+      await expect(page.locator(".command .agent span")).toBeVisible();
       await expect
         .poll(async () =>
           page.evaluate(() => {

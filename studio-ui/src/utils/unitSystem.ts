@@ -11,7 +11,7 @@ export type { UnitSystem };
 export const unitSystemLabels = {
   SI: "SI",
   Metric: "Metric (bar, °C)",
-  Field: "Field",
+  Field: "Field (psia, °F)",
 } as const;
 type Raw = string | null | undefined;
 export function unitChoices(raw: Raw, system: UnitSystem) {

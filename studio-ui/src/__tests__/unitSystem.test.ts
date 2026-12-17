@@ -8,6 +8,7 @@ import {
 } from "../utils/unitSystem";
 import {
   measurement,
+  formatStreamName,
   componentLabel,
   packageLabel,
   eosLabel,
@@ -55,10 +56,12 @@ it("formats quantities and retains legacy defaults", () => {
 it("uses engineering names", () => {
   expect(["gas", "hda_vle", "bt_vapor", "hda_rxn"].map(packageLabel)).toEqual([
     "Gas",
-    "HDA VLE",
-    "BT Vapor",
+    "HDA Vapor–Liquid",
+    "Benzene–Toluene Vapor",
     "HDA Reactions",
   ]);
+  expect(formatStreamName("cooler_1_in")).toBe("Cooler 1 Inlet");
+  expect(formatStreamName("cooler_1_out")).toBe("Cooler 1 Outlet");
   expect(componentLabel("H2")).toBe("H₂");
   expect(eosLabel("soave_redlich_kwong")).toBe("Soave–Redlich–Kwong");
   expect(toolLabel("apply_flowsheet_patch")).toBe("Edit Flowsheet");

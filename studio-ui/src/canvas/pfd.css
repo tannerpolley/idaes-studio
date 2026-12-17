@@ -4,8 +4,10 @@
   left: 0;
 }
 .canvas .react-flow__node-energy {
-  padding-top: 68px;
   pointer-events: none !important;
+}
+.canvas .react-flow__node-energy.heat-duty {
+  padding-top: 68px;
 }
 .energy-stream {
   position: relative;
@@ -13,12 +15,15 @@
   align-items: center;
   gap: 5px;
   white-space: nowrap;
-  color: var(--pipe);
+  width: max-content;
+  background: var(--bg);
+  padding: 1px 5px;
+  color: var(--heat);
   font: 13px var(--mono);
   pointer-events: auto;
 }
 .energy-edge {
-  color: var(--pipe);
+  color: var(--heat);
 }
 .selected .energy-stream b {
   text-decoration: underline;

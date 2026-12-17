@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { EnergyStreamInfo } from "../api/contracts";
 import { useStudioStore, visibleProjection } from "../state/studioStore";
-import { formatQuantity } from "../utils/unitSystem";
+import { displayUnit, toDisplay } from "../utils/unitSystem";
 export type EnergyFlowNode = Node<
   EnergyStreamInfo & Record<string, unknown>,
   "energy"
@@ -11,6 +11,14 @@ export function EnergyNode({ data: e }: NodeProps<EnergyFlowNode>) {
     visibleProjection(s)?.variables?.find((v) => v.name === e.variable),
   );
   const system = useStudioStore((s) => s.unitSystem);
+  const raw = v?.units ?? "W";
+  const value = v?.value == null ? null : toDisplay(v.value, raw, system);
+  const quantity =
+    value == null
+      ? "—"
+      : (Math.abs(value) < 1e-9 ? 0 : Number(value.toPrecision(4))) +
+        " " +
+        displayUnit(raw, system);
   const heat = e.kind === "heat";
   return (
     <div className="energy-stream">
@@ -31,7 +39,7 @@ export function EnergyNode({ data: e }: NodeProps<EnergyFlowNode>) {
         <path d="M20 2L30 10L20 18Z" fill="currentColor" />
       </svg>
       <b>
-        {heat ? "Q" : "W"} {formatQuantity(v?.value, v?.units ?? "W", system)}
+        {heat ? "Q" : "W"} {quantity}
       </b>
     </div>
   );

@@ -81,9 +81,14 @@
   z-index: 2;
   background: var(--raised);
 }
+.energy-table tr > :last-child,
+.matrix tr > :nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .matrix td {
   font: 12px var(--mono);
-  text-align: right;
 }
 .matrix td:nth-child(2) {
   color: var(--muted);

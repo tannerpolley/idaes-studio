@@ -54,7 +54,11 @@ function Assumption({
           ))}
         </select>
       </div>
-      {a.note && <small>{message(a.note)}</small>}
+      {a.note && (
+        <small>
+          <strong>Basis</strong> {message(a.note)}
+        </small>
+      )}
     </div>
   );
 }

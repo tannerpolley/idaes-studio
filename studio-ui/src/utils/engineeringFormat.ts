@@ -32,6 +32,14 @@ export function formatUnitName(id: string, typeId?: string) {
 }
 export function formatStreamName(id: string) {
   const key = id.replace(/^fs\./, "");
+  const port = key
+    .replace(/^(?:s|a|stream|arc)_/i, "")
+    .match(/^(.+)_(in|out)$/i);
+  if (port)
+    return (
+      formatUnitName(port[1]) +
+      (port[2].toLowerCase() === "in" ? " Inlet" : " Outlet")
+    );
   const n = key.match(/^(?:a|s|stream|arc)_?(\d+)$/i);
   return n
     ? "Stream " + Number(n[1])
@@ -279,7 +287,15 @@ function title(name: string) {
     .join(" ");
 }
 export function packageLabel(name: string) {
-  return title(name.replace(/^fs\./, "").replace(/(^|_)rxn$/i, "$1Reactions"));
+  const key = name.replace(/^fs\./, "");
+  const packages: Record<string, string> = {
+    bt_vle: "Benzene–Toluene VLE",
+    bt_vapor: "Benzene–Toluene Vapor",
+    bt_liquid: "Benzene–Toluene Liquid",
+    hda_vle: "HDA Vapor–Liquid",
+  };
+  if (Object.hasOwn(packages, key)) return packages[key];
+  return title(key.replace(/(^|_)rxn$/i, "$1Reactions"));
 }
 export function componentLabel(name: string) {
   return /^[A-Z][A-Za-z]*\d[\dA-Za-z]*$/.test(name)
