@@ -1,3 +1,7 @@
+import { StatusBar } from "./StatusBar";
+import { Ribbon } from "./Ribbon";
+import { MenuBar } from "./MenuBar";
+import { CenterWorkspace } from "./CenterWorkspace";
 import { message } from "../utils/engineeringFormat";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
@@ -6,7 +10,7 @@ import { TopCommandBar } from "./TopCommandBar";
 import { BottomDrawer } from "./BottomDrawer";
 import { LeftRail } from "./LeftRail";
 import { RightInspector } from "./RightInspector";
-import type { Panels } from "./slots";
+import { Slot, type Panels } from "./slots";
 export function WorkspaceLayout({
   children,
   panels = {},
@@ -14,15 +18,28 @@ export function WorkspaceLayout({
   children: ReactNode;
   panels?: Panels;
 }) {
-  const { theme, error, connectOpen } = useStudioStore();
+  const { theme, error, connectOpen, ribbonCollapsed, aiDrawerOpen } =
+    useStudioStore();
   const ConnectAgent = panels["Connect AI"];
   return (
-    <div className="workspace" data-theme={theme}>
+    <div
+      className="workspace"
+      data-theme={theme}
+      data-ribbon={ribbonCollapsed ? "collapsed" : "expanded"}
+    >
+      <MenuBar />
       <TopCommandBar />
+      <Ribbon />
       <LeftRail panels={panels} />
-      {children}
+      <CenterWorkspace panels={panels}>{children}</CenterWorkspace>
       <RightInspector panels={panels} />
       <BottomDrawer panels={panels} />
+      <StatusBar />
+      {aiDrawerOpen && (
+        <aside className="ai-drawer" aria-label="AI Assistant">
+          <Slot name="Chat" panels={panels} />
+        </aside>
+      )}
       {error && (
         <div className="error" role="alert">
           {message(error)}

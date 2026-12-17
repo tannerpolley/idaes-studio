@@ -1,20 +1,33 @@
 import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
-import { SlidersHorizontal } from "lucide-react";
 import { rightTabs, setStudio, useStudioStore } from "../state/studioStore";
 import { Slot, type Panels } from "./slots";
 export function RightInspector({ panels }: { panels: Panels }) {
-  const { selectedUnitId, selectedArcId, activeRightTab } = useStudioStore();
+  const {
+    selectedUnitId,
+    selectedArcId,
+    selectedEnergyId,
+    manifest,
+    activeRightTab,
+  } = useStudioStore();
+  const energy =
+    selectedEnergyId &&
+    manifest?.units
+      ?.flatMap((unit) => unit.energy ?? [])
+      .find((e) => e.id === selectedEnergyId);
   return (
     <aside className="inspector">
       <header>
-        <SlidersHorizontal />
         {selectedUnitId
           ? formatUnitName(selectedUnitId)
           : selectedArcId
             ? formatStreamName(selectedArcId)
-            : "Flowsheet"}
+            : energy
+              ? formatUnitName(energy.unit) +
+                " · " +
+                (energy.kind === "heat" ? "Heat Duty" : "Shaft Work")
+              : "Flowsheet"}
       </header>
-      <nav aria-label="Inspector">
+      <nav aria-label="Property Editor">
         {rightTabs.map((tab) => (
           <button
             key={tab}

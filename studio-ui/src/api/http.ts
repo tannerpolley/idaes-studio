@@ -35,6 +35,8 @@ async function json<T>(path: string, body?: unknown): Promise<T> {
 export interface Status {
   rev: number;
   state_seq: number;
+  undo_depth: number;
+  redo_depth: number;
   seq?: number;
   active_job?: C.JobProgress | null;
   project?: string;
@@ -96,5 +98,11 @@ export const api = {
   connect: (body?: { client: string }) =>
     json<{ url: string; config?: C.JsonValue }>("connect", body),
   undo: () => json<C.PatchResult>("undo", {}),
+  manifest: () => json<C.StudioManifest>("manifest"),
+  redo: () => json<C.PatchResult>("redo", {}),
+  plan: (body: C.PlanRequest) => json<C.PlanResponse>("chat/plan", body),
+  previewPlan: (body: C.BuildRequest) =>
+    json<C.PatchResult>("chat/plan/preview", body),
+  build: (body: C.BuildRequest) => json<C.PatchResult>("chat/build", body),
   chat,
 };

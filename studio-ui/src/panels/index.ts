@@ -13,7 +13,11 @@ import ChatDrawer from "./ChatDrawer";
 import ConnectAgentModal from "./ConnectAgentModal";
 import "./panels.css";
 
-export default {
+import editorPanels from "./editor";
+import workspacePanels from "./workspace";
+const core = {
+  "Calculation Parameters": SpecFlipPanel,
+  "Inlet / Outlet Streams": StreamsPanel,
   Palette: PalettePanel,
   "Project Files": ProjectFilesPanel,
   Snapshots: SnapshotsPanel,
@@ -26,4 +30,9 @@ export default {
   Activity: ActivityFeed,
   Chat: ChatDrawer,
   "Connect AI": ConnectAgentModal,
-} satisfies Required<Panels>;
+} satisfies Panels;
+export default {
+  ...core,
+  ...editorPanels,
+  ...workspacePanels,
+} satisfies Panels;

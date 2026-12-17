@@ -371,7 +371,7 @@ function Canvas() {
           setStudio({
             selectedArcId: e.id,
             selectedUnitId: null,
-            activeRightTab: "Streams",
+            activeRightTab: "Inlet / Outlet Streams",
           })
         }
         onPaneClick={() =>

@@ -1,3 +1,4 @@
+import type { UnitSystem } from "../state/studioStore";
 import { catalogName, words } from "./catalogNames";
 const tags: Record<string, string> = {
   T_FEED: "Toluene Feed",
@@ -196,6 +197,18 @@ export function units(raw?: string | null) {
   return options[name] ?? [name];
 }
 const scale: Record<string, number> = {
+  psia: 6894.757293168,
+  "BTU/h": 0.29307107,
+  "lbmol/h": 0.125997881,
+  "kg/h": 1 / 3600,
+  "m³/h": 1 / 3600,
+  "lb/h": 1.259978805e-4,
+  "ft³/h": 7.86579072e-6,
+  "kJ/kmol": 1,
+  "BTU/lbmol": 2.326,
+  "ft²": 0.09290304,
+  ft: 0.3048,
+  "lb/ft³": 16.01846337,
   bar: 1e5,
   kPa: 1e3,
   atm: 101325,
@@ -205,20 +218,90 @@ const scale: Record<string, number> = {
 };
 export function convert(value: number, from: string, to: string) {
   if (from === to) return value;
-  const base = from === "°C" ? value + 273.15 : value * (scale[from] ?? 1);
+  const base =
+    from === "°F"
+      ? ((value - 32) * 5) / 9 + 273.15
+      : from === "°C"
+        ? value + 273.15
+        : value * (scale[from] ?? 1);
   return Number(
-    (to === "°C" ? base - 273.15 : base / (scale[to] ?? 1)).toPrecision(14),
+    (to === "°F"
+      ? ((base - 273.15) * 9) / 5 + 32
+      : to === "°C"
+        ? base - 273.15
+        : base / (scale[to] ?? 1)
+    ).toPrecision(14),
   );
 }
 export function measurement(
   value: number | null | undefined,
   raw?: string | null,
+  system?: UnitSystem,
 ) {
   if (value == null) return "—";
-  const unit = units(raw)[0],
+  const unit = system ? displayUnit(raw, system) : units(raw)[0],
     n = Number(convert(value, unitName(raw), unit).toPrecision(5));
   return (
     (unit === "bar" && Number.isInteger(n) ? n.toFixed(1) : String(n)) +
     (unit === "—" ? "" : " " + unit)
   );
+}
+
+const displayUnits: Record<string, [string, string]> = {
+  Pa: ["bar", "psia"],
+  K: ["°C", "°F"],
+  W: ["kW", "BTU/h"],
+  "mol/s": ["kmol/h", "lbmol/h"],
+  "kg/s": ["kg/h", "lb/h"],
+  "m³/s": ["m³/h", "ft³/h"],
+  "J/mol": ["kJ/kmol", "BTU/lbmol"],
+  "m²": ["m²", "ft²"],
+  m: ["m", "ft"],
+  "kg/m³": ["kg/m³", "lb/ft³"],
+};
+export function displayUnit(
+  raw: string | null | undefined,
+  system: UnitSystem,
+) {
+  const base = unitName(raw);
+  return system === "SI"
+    ? base
+    : (displayUnits[base]?.[system === "Metric" ? 0 : 1] ?? base);
+}
+function title(name: string) {
+  return name
+    .split(/[_\s-]+/)
+    .map((part) =>
+      /^(hda|vle|bt|eos|[b-df-hj-np-tv-z]{1,3})$/i.test(part)
+        ? part.toUpperCase()
+        : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase(),
+    )
+    .join(" ");
+}
+export function packageLabel(name: string) {
+  return title(name.replace(/^fs\./, "").replace(/(^|_)rxn$/i, "$1Reactions"));
+}
+export function componentLabel(name: string) {
+  return /^[A-Z][A-Za-z]*\d[\dA-Za-z]*$/.test(name)
+    ? name.replace(/\d/g, (n) => "₀₁₂₃₄₅₆₇₈₉"[Number(n)])
+    : title(name);
+}
+export function eosLabel(code: string) {
+  return title(code).replaceAll(" ", "–");
+}
+const toolNames: Record<string, string> = {
+  apply_flowsheet_patch: "Edit Flowsheet",
+  inspect_model: "Inspect Model",
+  run_diagnostics: "Run Diagnostics",
+  catalog_search: "Search Equipment Catalog",
+  solve_flowsheet: "Solve Flowsheet",
+  initialize_flowsheet: "Initialize Flowsheet",
+  snapshot_manage: "Manage Snapshots",
+  reload_workspace: "Reload Workspace",
+  export_python: "Export Model Script",
+  exec_kernel_python: "Run Custom Code",
+  cancel_job: "Stop Job",
+};
+export function toolLabel(name: string) {
+  return toolNames[name] ?? label(name);
 }

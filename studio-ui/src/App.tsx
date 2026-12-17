@@ -1,12 +1,17 @@
 import { recordActivity } from "./panels/ActivityFeed";
 import { useEffect } from "react";
-import { api } from "./api/http";
+import {
+  refreshManifest,
+  retryManifest,
+  refreshStatus,
+} from "./state/commands";
 import { connectWs } from "./api/ws";
 import { FlowsheetCanvas } from "./canvas/FlowsheetCanvas";
 import { WorkspaceLayout } from "./shell/WorkspaceLayout";
 import type { Panels } from "./shell/slots";
 import {
   applyWsEvent,
+  scheduleStatus,
   refreshModel,
   setStudio,
   showError,
@@ -23,31 +28,35 @@ export default function App({
 }: {
   panels?: Panels;
 }) {
+  const hash = useStudioStore((s) => s.projection?.struct_hash);
   useEffect(() => {
-    let timer: number;
+    if (hash != null) void refreshManifest().catch(showError);
+  }, [hash]);
+  useEffect(() => {
+    setStudio({ leftRailOpen: window.innerWidth >= 1280 });
+    let timer: number, highlightTimer: number;
     const sync = async () => {
-      await Promise.all([
-        refreshModel(),
-        api.status().then((status) =>
-          setStudio((s) => ({
-            activeJob:
-              status.active_job === undefined ? s.activeJob : status.active_job,
-            mcpClient:
-              status.mcp_clients === undefined
-                ? s.mcpClient
-                : (status.mcp_clients[0] ?? null),
-          })),
-        ),
-      ]);
+      await refreshModel();
+      if (!useStudioStore.getState().connected) await refreshStatus();
+      else scheduleStatus();
     };
     const close = connectWs(
       (event) => {
         recordActivity(event);
         setStudio((s) => applyWsEvent(s, event));
+        if (event.type === "solve_finished")
+          void retryManifest().catch(showError);
+        if (/^(chat|mcp):/i.test(event.actor) && "diff_summary" in event) {
+          clearTimeout(highlightTimer);
+          highlightTimer = window.setTimeout(
+            () => setStudio({ recentMcpEditUnitIds: [] }),
+            15000,
+          );
+        }
         if (event.actor.toLowerCase().startsWith("mcp:")) {
           clearTimeout(timer);
           timer = window.setTimeout(
-            () => setStudio({ recentMcpEditUnitIds: [], mcpClient: null }),
+            () => setStudio({ mcpClient: null }),
             15000,
           );
         }
@@ -60,6 +69,7 @@ export default function App({
     void refreshModel().catch(showError);
     return () => {
       clearTimeout(timer);
+      clearTimeout(highlightTimer);
       close();
     };
   }, []);

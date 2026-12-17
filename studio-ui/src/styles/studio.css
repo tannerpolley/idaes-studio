@@ -30,13 +30,85 @@
   font-variant-numeric: tabular-nums;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 360px;
-  grid-template-rows: 52px minmax(0, 1fr) auto;
-  grid-template-areas: "bar bar bar" "rail canvas inspector" "rail bottom inspector";
-  height: 100dvh;
+  position: relative;
+  --ribbon-h: 96px;
+  --dock-right: 360px;
+  --dock-left: 260px;
+  grid-template-columns: auto minmax(0, 1fr) var(--dock-right);
+  grid-template-rows: 28px 40px var(--ribbon-h) minmax(0, 1fr) auto 26px;
+  grid-template-areas:
+    "menu menu menu" "quick quick quick" "ribbon ribbon ribbon"
+    "rail center inspector" "rail console inspector" "status status status";
+  height: 100vh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
+}
+.workspace[data-ribbon="collapsed"] {
+  --ribbon-h: 28px;
+}
+.menubar {
+  grid-area: menu;
+}
+.ribbon {
+  grid-area: ribbon;
+}
+.statusbar {
+  grid-area: status;
+}
+.menubar,
+.ribbon,
+.statusbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.center {
+  grid-area: center;
+}
+.center,
+.center-panel:not([hidden]),
+.ai-drawer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.center-panel {
+  flex: 1;
+  overflow: hidden;
+}
+.center > nav,
+.center-panel > nav {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.center nav > button {
+  font-size: 12px;
+}
+.center > nav [aria-selected="true"] {
+  color: var(--text);
+  background: var(--bg);
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0;
+}
+.rail > section,
+.inspector,
+.drawer {
+  min-width: 0;
+  overflow: auto;
+}
+.ai-drawer {
+  position: absolute;
+  right: 0;
+  top: calc(68px + var(--ribbon-h));
+  bottom: 26px;
+  width: min(440px, 45vw);
+  z-index: 30;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
 }
 .workspace[data-theme="light"] {
   color-scheme: light;
@@ -122,7 +194,7 @@ aside header svg {
   align-items: center;
 }
 .command {
-  grid-area: bar;
+  grid-area: quick;
   gap: 6px;
   border-bottom: 1px solid var(--border);
   padding: 0 12px;
@@ -250,7 +322,7 @@ details button {
 }
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 17%, transparent);
+    opacity: 0.5;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -263,11 +335,10 @@ details button {
   grid-area: rail;
   align-items: stretch;
   border-right: 1px solid var(--border);
-  position: relative;
   z-index: 4;
 }
 .rail nav {
-  width: 47px;
+  width: 43px;
   padding: 10px 5px;
   display: flex;
   flex-direction: column;
@@ -280,14 +351,14 @@ details button {
   width: 19px;
   height: 19px;
 }
-.rail section,
+.rail > section,
 .inspector,
 .drawer {
   display: flex;
   flex-direction: column;
 }
-.rail section {
-  width: 232px;
+.rail > section {
+  width: var(--dock-left);
   border-left: 1px solid var(--border);
   background: var(--surface);
 }
@@ -335,7 +406,7 @@ details button {
   font-size: 12px;
 }
 .drawer {
-  grid-area: bottom;
+  grid-area: console;
   position: relative;
   border-top: 1px solid var(--border);
   max-height: 55dvh;
@@ -357,7 +428,7 @@ details button {
   background: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .canvas {
-  grid-area: canvas;
+  height: 100%;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -437,7 +508,7 @@ details button {
   pointer-events: none;
   inset: 17px 19px;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--heat);
+  outline: 3px solid var(--heat);
   opacity: 0.4;
 }
 .unit-residual-ring.high {
@@ -632,7 +703,16 @@ details button {
   max-width: 70vw;
   overflow-wrap: anywhere;
 }
+@media (max-width: 1439px) {
+  .workspace {
+    --dock-right: 320px;
+    --dock-left: 240px;
+  }
+}
 @media (max-width: 1279px) {
+  .workspace {
+    --dock-right: 300px;
+  }
   .command {
     gap: 3px;
     padding: 0 6px;
@@ -648,17 +728,19 @@ details button {
   .command summary {
     padding: 0 7px;
   }
-  .rail section {
+  .rail > section {
     position: absolute;
-    left: 47px;
-    top: 0;
-    bottom: 0;
-    box-shadow: 4px 0 10px #0002;
+    left: 44px;
+    top: calc(68px + var(--ribbon-h));
+    bottom: 26px;
+    width: 260px;
+    z-index: 20;
+    border-right: 1px solid var(--border);
   }
 }
 @media (max-width: 1100px) {
-  .workspace {
-    grid-template-columns: auto minmax(0, 1fr) 310px;
+  .ribbon .group-label {
+    display: none;
   }
   .brand span {
     display: none;

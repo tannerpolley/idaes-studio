@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type {
   ModelProjection,
+  StudioManifest,
   WsEvent,
   DiagnosticsReport,
   IpoptIterationRow,
@@ -9,16 +10,64 @@ import type {
   FlowsheetOp,
 } from "../api/contracts";
 import { api } from "../api/http";
-export const rightTabs = [
-  "Specifications",
-  "Streams",
-  "Equations",
-  "Diagnostics",
-  "Optimization",
+export const menus = [
+  "File",
+  "Edit",
+  "Insert",
+  "Solve",
+  "Tools",
+  "View",
+  "Help",
 ] as const;
-export const bottomTabs = ["Solver", "Activity", "Chat"] as const;
+export const ribbonTabs = [
+  "Flowsheet",
+  "Setup",
+  "Simulation",
+  "Optimization",
+  "Results",
+  "AI Assistant",
+] as const;
+export const centerTabs = [
+  "Flowsheet",
+  "Compounds & Thermodynamics",
+  "Stream Table",
+  "Results & Reports",
+] as const;
+export const resultSections = [
+  "Convergence",
+  "Diagnostics",
+  "Equations",
+  "Optimization",
+  "Summary Report",
+] as const;
+export const rightTabs = [
+  "General",
+  "Connections",
+  "Calculation Parameters",
+  "Inlet / Outlet Streams",
+  "Thermal & Results",
+] as const;
+export const bottomTabs = ["Solver", "Activity"] as const;
 export const leftTabs = ["Palette", "Project Files", "Snapshots"] as const;
+export type UnitSystem = "SI" | "Metric" | "Field";
+
+const savedSystem = localStorage.getItem("studio.unitSystem");
 export interface StudioState {
+  openMenu: (typeof menus)[number] | null;
+  activeRibbonTab: (typeof ribbonTabs)[number];
+  ribbonCollapsed: boolean;
+  activeCenterTab: (typeof centerTabs)[number];
+  activeResultSection: (typeof resultSections)[number];
+  unitSystem: UnitSystem;
+  aiDrawerOpen: boolean;
+  aiMode: "build" | "ask";
+  manifest: StudioManifest | null;
+  undoDepth: number;
+  redoDepth: number;
+  selectedEnergyId: string | null;
+  showEnergyStreams: boolean;
+  canvasCommand: { kind: "fit" | "layout" | "delete"; nonce: number } | null;
+  lastBuild: { rev: number; summary: string } | null;
   rev: number;
   stateSeq: number;
   lastEventSeq: number;
@@ -46,6 +95,22 @@ export interface StudioState {
   connected: boolean;
 }
 export const initialState: StudioState = {
+  openMenu: null,
+  activeRibbonTab: "Flowsheet",
+  ribbonCollapsed: false,
+  activeCenterTab: "Flowsheet",
+  activeResultSection: "Diagnostics",
+  unitSystem:
+    savedSystem === "Field" || savedSystem === "SI" ? savedSystem : "Metric",
+  aiDrawerOpen: false,
+  aiMode: "ask",
+  manifest: null,
+  undoDepth: 0,
+  redoDepth: 0,
+  selectedEnergyId: null,
+  showEnergyStreams: true,
+  canvasCommand: null,
+  lastBuild: null,
   rev: 0,
   stateSeq: 0,
   lastEventSeq: 0,
@@ -58,7 +123,7 @@ export const initialState: StudioState = {
   solveStatus: null,
   selectedUnitId: null,
   selectedArcId: null,
-  activeRightTab: rightTabs[0],
+  activeRightTab: "Calculation Parameters",
   activeBottomTab: bottomTabs[0],
   leftRailTab: leftTabs[0],
   leftRailOpen: false,
@@ -87,17 +152,17 @@ export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
   if (e.actor.toLowerCase().startsWith("mcp:")) {
     next.mcpClient = e.actor.slice(4);
     next.mcpActivityFeed = [...s.mcpActivityFeed, e].slice(-200);
-    if ("diff_summary" in e) {
-      const diff = e.diff_summary;
-      const ids =
-        diff?.unit_ids ??
-        diff?.changed_units ??
-        diff?.units ??
-        diff?.affected_units;
-      next.recentMcpEditUnitIds = Array.isArray(ids)
-        ? ids.filter((id): id is string => typeof id === "string")
-        : [];
-    }
+  }
+  if (/^(mcp|chat):/i.test(e.actor) && "diff_summary" in e) {
+    const diff = e.diff_summary;
+    const ids =
+      diff?.unit_ids ??
+      diff?.changed_units ??
+      diff?.units ??
+      diff?.affected_units;
+    next.recentMcpEditUnitIds = Array.isArray(ids)
+      ? ids.filter((id): id is string => typeof id === "string")
+      : [];
   }
   if (e.rev < s.rev || e.state_seq < s.stateSeq) return next;
   switch (e.type) {
@@ -148,7 +213,30 @@ export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
   return next;
 }
 export const useStudioStore = create<StudioState>(() => initialState);
-export const setStudio = useStudioStore.setState;
+type Update =
+  Partial<StudioState> | ((state: StudioState) => Partial<StudioState>);
+export function setStudio(update: StudioState, replace: true): void;
+export function setStudio(update: Update): void;
+export function setStudio(update: Update, replace = false) {
+  useStudioStore.setState((state) => {
+    const change = typeof update === "function" ? update(state) : update;
+    if (change === state) return state;
+    const next = { ...(replace ? initialState : state), ...change };
+    if (
+      change.selectedEnergyId != null &&
+      change.selectedEnergyId !== state.selectedEnergyId
+    )
+      next.selectedUnitId = next.selectedArcId = null;
+    else if (
+      change.selectedArcId != null &&
+      change.selectedArcId !== state.selectedArcId
+    )
+      next.selectedUnitId = next.selectedEnergyId = null;
+    else if (change.selectedUnitId != null)
+      next.selectedArcId = next.selectedEnergyId = null;
+    return next;
+  }, true);
+}
 export const visibleProjection = (s: StudioState) =>
   s.paretoPreviewSnapshot ?? s.projection;
 export function previewSnapshot(model: ModelProjection | null) {
@@ -196,6 +284,33 @@ export async function patch(...ops: [FlowsheetOp, ...FlowsheetOp[]]) {
         : {},
     );
   }
+  scheduleStatus();
   await refreshModel();
   return result;
+}
+
+let statusTimer: number;
+export function scheduleStatus() {
+  clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(
+    () => void refreshStatus().catch(showError),
+    150,
+  );
+}
+export async function refreshStatus() {
+  const status = await api.status();
+  setStudio((s) =>
+    status.rev < s.rev || status.state_seq < s.stateSeq
+      ? s
+      : {
+          undoDepth: status.undo_depth,
+          redoDepth: status.redo_depth,
+          activeJob:
+            status.active_job === undefined ? s.activeJob : status.active_job,
+          mcpClient:
+            status.mcp_clients === undefined
+              ? s.mcpClient
+              : (status.mcp_clients[0] ?? null),
+        },
+  );
 }

@@ -225,7 +225,7 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
             setStudio({
               selectedArcId: props.id,
               selectedUnitId: null,
-              activeRightTab: "Streams",
+              activeRightTab: "Inlet / Outlet Streams",
             })
           }
           className={"stream nodrag nopan" + (selected ? " selected" : "")}

@@ -1,3 +1,4 @@
+import { openResults, solve, undo, setMode } from "../state/commands";
 import { useState } from "react";
 import {
   Activity,
@@ -12,13 +13,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { api } from "../api/http";
-import {
-  patch,
-  refreshModel,
-  setStudio,
-  showError,
-  useStudioStore,
-} from "../state/studioStore";
+import { setStudio, showError, useStudioStore } from "../state/studioStore";
 export function TopCommandBar() {
   const {
     projection,
@@ -45,27 +40,6 @@ export function TopCommandBar() {
     } finally {
       setPending(false);
     }
-  }
-  function solve() {
-    if (activeJob) return api.cancel(activeJob.job_id);
-    setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" });
-    const seq = useStudioStore.getState().lastEventSeq;
-    return api
-      .solve({ wait: false, mode: projection?.mode, pipeline: "auto" })
-      .then(async (job) => {
-        if (job.error) throw Error(job.error.message);
-        if (job.status === "queued" || job.status === "running") {
-          setStudio((s) =>
-            s.lastEventSeq === seq
-              ? {
-                  activeJob: { stage: job.status, job_id: job.job_id },
-                  iterations: [],
-                  staleWhileRunning: true,
-                }
-              : s,
-          );
-        } else await refreshModel();
-      });
   }
   return (
     <header className="command">
@@ -97,7 +71,7 @@ export function TopCommandBar() {
         className={
           "dof " + (dof === 0 ? "ok" : dof == null ? "" : dof > 0 ? "uc" : "oc")
         }
-        onClick={() => setStudio({ activeRightTab: "Diagnostics" })}
+        onClick={() => openResults("Diagnostics")}
       >
         <Activity />
         Degrees of Freedom:{" "}
@@ -115,7 +89,7 @@ export function TopCommandBar() {
             key={mode}
             disabled={locked}
             aria-pressed={(projection?.mode ?? "simulate") === mode}
-            onClick={() => execute(() => patch({ op: "set_mode", mode }))}
+            onClick={() => execute(() => setMode(mode))}
           >
             {mode === "simulate" ? "Simulation" : "Optimization"}
           </button>
@@ -155,14 +129,7 @@ export function TopCommandBar() {
         title="Undo"
         aria-label="Undo"
         disabled={locked}
-        onClick={() =>
-          execute(async () => {
-            const result = await api.undo();
-            if (!result.ok)
-              throw Error(result.errors?.[0]?.message ?? "Undo failed");
-            await refreshModel();
-          })
-        }
+        onClick={() => execute(undo)}
       >
         <Undo2 />
       </button>
