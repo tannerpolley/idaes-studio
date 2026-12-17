@@ -1,5 +1,7 @@
+import type { UnitSystem } from "../utils/unitSystem";
 import { measurement } from "../utils/engineeringFormat";
 import type {
+  EnergyStreamInfo,
   DmPartitionSummary,
   ModelProjection,
   StreamInfo,
@@ -26,6 +28,7 @@ export type Unit = {
   client?: string;
   converged?: boolean;
   connected?: string[];
+  power?: boolean;
 };
 export type Arc = {
   name: string;
@@ -55,7 +58,10 @@ function entries<T extends { name: string }>(value: unknown): T[] {
     ([name, v]) => ({ name, ...(typeof v === "object" ? v : {}) }) as T,
   );
 }
-export function graphOf(model: ModelProjection | null): Graph {
+export function graphOf(
+  model: ModelProjection | null,
+  system?: UnitSystem,
+): Graph {
   const topology = model?.topology;
   const units = entries<Unit>(topology?.units).map((u) => ({
     ...u,
@@ -122,9 +128,19 @@ export function graphOf(model: ModelProjection | null): Graph {
     ]) {
       const value = stream.values?.[key];
       if (value == null) continue;
-      kpis[label] = measurement(value, stream.units?.[key]);
+      kpis[label] = measurement(value, stream.units?.[key], system);
     }
     unit.kpis = kpis;
   }
   return { units, arcs };
+}
+
+export function energyKey(e: EnergyStreamInfo) {
+  return ("energy__" + e.unit + "__" + e.id.replace(e.unit + ".", "")).replace(
+    /\W/g,
+    "_",
+  );
+}
+export function energyName(e: EnergyStreamInfo) {
+  return e.kind === "heat" ? "Heat Duty" : "Shaft Work";
 }

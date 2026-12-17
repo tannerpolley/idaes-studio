@@ -1,0 +1,287 @@
+import { useEffect, useState } from "react";
+import { api } from "../api/http";
+import type { FlowsheetOp, PatchResult } from "../api/contracts";
+import {
+  useStudioStore,
+  visibleProjection,
+  patch,
+  showError,
+} from "../state/studioStore";
+import { formatStreamName, label, message } from "../utils/engineeringFormat";
+import {
+  displayUnit,
+  fromDisplay,
+  toDisplay,
+  formatQuantity,
+} from "../utils/unitSystem";
+import { endpoint, energyName, graphOf } from "./graph";
+import SpecFlipPanel from "../panels/SpecFlipPanel";
+
+export function CalculationParameters({ close }: { close?: () => void } = {}) {
+  const selection = useSelection();
+  const { model, arc, energy, system } = selection;
+  if (!arc && !energy) return close ? null : <SpecFlipPanel engineeringOnly />;
+  return (
+    <Conditions
+      selection={selection}
+      key={JSON.stringify([
+        arc?.name,
+        energy?.id,
+        model?.rev,
+        model?.state_seq,
+        system,
+      ])}
+      close={close}
+    />
+  );
+}
+
+function Conditions({
+  close,
+  selection,
+}: {
+  close?: () => void;
+  selection: ReturnType<typeof useSelection>;
+}) {
+  const { arc, energy, model, system, equipment, graph, locked } = selection;
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<PatchResult>();
+  const [error, fail] = useState("");
+  const [busy, save] = useState(false);
+  const source = arc && endpoint(arc.source)[0];
+  const feed = /(?:^|[:.])Feed$/i.test(
+    (
+      equipment.find((u) => u.name === source) ??
+      graph.units.find((u) => u.name === source)
+    )?.type_id ?? "",
+  );
+  const duty =
+    energy && model?.variables?.find((v) => v.name === energy.variable);
+  const [fixed, fix] = useState(!!duty?.fixed);
+  const rows = energy
+    ? [
+        {
+          key: energy.kind,
+          title: energyName(energy),
+          variable: duty,
+          value: duty?.value,
+          raw: duty?.units ?? "W",
+        },
+      ]
+    : ["temperature", "pressure", "flow_mol", "vapor_frac"].map((key) => {
+        const variable = feed
+          ? model?.variables?.find(
+              (v) =>
+                v.fixed &&
+                endpoint(v.name)[0] === source &&
+                v.name
+                  .replace(/\[[^\]]*\]$/, "")
+                  .split(".")
+                  .at(-1) === key,
+            )
+          : undefined;
+        return {
+          key,
+          title: label(key),
+          variable,
+          value: variable?.value ?? arc?.stream?.values?.[key],
+          raw: variable?.units ?? arc?.stream?.units?.[key],
+        };
+      });
+  const changes: FlowsheetOp[] = [];
+  let invalid = false;
+  for (const { key, variable, raw, value } of rows) {
+    if (!variable) continue;
+    const target = energy?.target ?? variable.name;
+    if (energy && !fixed) {
+      if (variable.fixed) changes.push({ op: "unfix_spec", target });
+      continue;
+    }
+    if (draft[key] === undefined && (!energy || variable.fixed)) continue;
+    const next =
+      draft[key] === undefined
+        ? value
+        : draft[key] === ""
+          ? null
+          : fromDisplay(+draft[key], displayUnit(raw, system), raw);
+    if (next == null || !Number.isFinite(next)) invalid = true;
+    else changes.push({ op: "set_spec", target, value: next, fixed: true });
+  }
+  const request =
+    !invalid && changes.length && !locked
+      ? JSON.stringify({
+          expected_rev: model?.rev,
+          ops: changes,
+          dry_run: true,
+        })
+      : "";
+  useEffect(() => {
+    if (!request) return;
+    let live = true;
+    const timer = setTimeout(
+      () =>
+        void api
+          .patch(JSON.parse(request))
+          .then((r) => {
+            if (live) setPreview(r);
+          })
+          .catch((e) => {
+            if (live) fail(message(String(e)));
+          }),
+      150,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [request]);
+  function reset() {
+    setPreview(undefined);
+    fail("");
+  }
+  const editable = rows.some((r) => r.variable);
+  return (
+    <div className="sp stream-conditions">
+      <strong>
+        {energy ? energyName(energy) : arc && formatStreamName(arc.name)}
+      </strong>
+      {energy && duty ? (
+        <select
+          aria-label={energyName(energy) + " specification"}
+          disabled={locked || busy}
+          value={fixed ? "Fixed" : "Calculated"}
+          onChange={(e) => {
+            reset();
+            fix(e.target.value === "Fixed");
+          }}
+        >
+          <option>Fixed</option>
+          <option>Calculated</option>
+        </select>
+      ) : (
+        !editable && <span>Calculated</span>
+      )}
+      {rows.map(({ key, title, variable, raw, value }) => (
+        <label key={key}>
+          {title}
+          {variable && (!energy || fixed) ? (
+            <span>
+              <input
+                type="number"
+                aria-label={title}
+                step="any"
+                disabled={locked || busy}
+                value={
+                  draft[key] ??
+                  (value == null
+                    ? ""
+                    : Number(toDisplay(value, raw, system).toPrecision(12)))
+                }
+                onChange={(e) => {
+                  reset();
+                  setDraft({ ...draft, [key]: e.target.value });
+                }}
+              />
+              {displayUnit(raw, system)}
+            </span>
+          ) : (
+            <span>{formatQuantity(value, raw, system)}</span>
+          )}
+        </label>
+      ))}
+      {editable && (
+        <>
+          <output aria-live="polite">
+            {error ||
+              (preview
+                ? preview.ok
+                  ? "Degrees of Freedom " +
+                    (preview.dof_before ?? model?.dof) +
+                    " → " +
+                    (preview.dof_after ?? "—")
+                  : message(preview.errors?.[0]?.message ?? "Edit rejected")
+                : invalid
+                  ? "Enter a value"
+                  : request
+                    ? "Checking specifications…"
+                    : "")}
+          </output>
+          <button
+            disabled={!request || !preview?.ok || !preview.dry_run || busy}
+            onClick={async () => {
+              save(true);
+              try {
+                await patch(...(changes as [FlowsheetOp, ...FlowsheetOp[]]));
+                reset();
+                setDraft({});
+                close?.();
+              } catch (e) {
+                showError(e);
+              } finally {
+                save(false);
+              }
+            }}
+          >
+            Apply
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+export function StreamPopover({
+  close,
+  x,
+  y,
+}: {
+  close: () => void;
+  x: number;
+  y: number;
+}) {
+  return (
+    <section
+      className="stream-popover"
+      role="dialog"
+      aria-label="Stream conditions"
+      style={{ left: x, top: y }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <button aria-label="Close stream conditions" onClick={close}>
+        ×
+      </button>
+      <CalculationParameters close={close} />
+    </section>
+  );
+}
+
+export function useSelection() {
+  const state = useStudioStore(),
+    model = visibleProjection(state);
+  const graph = graphOf(model, state.unitSystem);
+  const equipment = state.manifest?.units ?? [];
+  const unit = graph.units.find((u) => u.name === state.selectedUnitId);
+  const details = equipment.find((u) => u.name === state.selectedUnitId);
+  const arc = graph.arcs.find((a) => a.name === state.selectedArcId);
+  const duties = equipment.flatMap((u) => u.energy ?? []);
+  const energy = duties.find((e) => e.id === state.selectedEnergyId);
+  const locked = !!(
+    state.activeJob ||
+    state.paretoPreviewSnapshot ||
+    state.staleWhileRunning ||
+    model?.rev !== state.rev
+  );
+  return {
+    model,
+    graph,
+    unit,
+    details,
+    arc,
+    duties,
+    energy,
+    locked,
+    equipment,
+    system: state.unitSystem,
+  };
+}

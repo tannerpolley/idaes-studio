@@ -75,6 +75,15 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       style={{ width, height }}
       title={heat ? "Residual " + max_residual : catalogName(u.type_id)}
     >
+      {u.power && (
+        <Handle
+          type="target"
+          id="power"
+          position={Position.Bottom}
+          isConnectable={false}
+          className="power-anchor"
+        />
+      )}
       <svg className="nozzles" width={width} height={height}>
         {u.ports.map((p) => {
           const f = offset(u.ports, p);

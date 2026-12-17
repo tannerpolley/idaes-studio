@@ -1,3 +1,8 @@
+import { EnergyNode, type EnergyFlowNode } from "./EnergyNode";
+import { EnergyEdge, type EnergyFlowEdge } from "./EnergyEdge";
+import { StreamPopover } from "./StreamPopover";
+import type { EnergyStreamInfo } from "../api/contracts";
+import "./pfd.css";
 import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
@@ -29,6 +34,8 @@ import {
   type StreamFlowEdge,
 } from "./StreamEdge";
 import {
+  energyKey,
+  energyName,
   dmMembers,
   endpoint,
   graphOf,
@@ -37,8 +44,9 @@ import {
   type Graph,
 } from "./graph";
 import { layoutGraph, type Layout } from "./layoutEngine";
-const nodeTypes = { unit: UnitNode },
-  edgeTypes = { stream: StreamEdge };
+type CanvasNode = UnitFlowNode | EnergyFlowNode;
+const nodeTypes = { unit: UnitNode, energy: EnergyNode },
+  edgeTypes = { stream: StreamEdge, energy: EnergyEdge };
 export const paletteMime = "application/idaes-unit";
 function nextName(base: string, items: { name: string }[]) {
   let n = 1;
@@ -65,8 +73,29 @@ function Canvas() {
   const client = useStudioStore((s) => s.mcpClient),
     edits = useStudioStore((s) => s.recentMcpEditUnitIds);
   const solved = useStudioStore((s) => s.solveStatus === "converged");
-  const graph = useMemo(() => graphOf(model), [model]);
-  const [nodes, setNodes, onNodesChange] = useNodesState<UnitFlowNode>([]);
+  const {
+    unitSystem,
+    manifest,
+    showEnergyStreams,
+    canvasCommand,
+    activeCenterTab,
+    selectedUnitId,
+    selectedEnergyId,
+  } = useStudioStore();
+  const graph = useMemo(() => graphOf(model, unitSystem), [model, unitSystem]);
+  const duties =
+    manifest?.units
+      ?.flatMap((u) => u.energy ?? [])
+      .filter((e) => graph.units.some((u) => u.name === e.unit)) ?? [];
+  const [popover, open] = useState<{ x: number; y: number } | null>(null);
+  function inspect(x: number, y: number) {
+    const box = canvas.current!.getBoundingClientRect();
+    open({
+      x: Math.max(0, Math.min(box.width - 304, x - box.left)),
+      y: Math.max(0, Math.min(box.height - 330, y - box.top)),
+    });
+  }
+  const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>([]);
   const [routes, setRoutes] = useState<Layout["routes"]>({});
   const reconnecting = useRef<string | null>(null);
   const manual = useRef<Layout["routes"]>({});
@@ -121,6 +150,7 @@ function Canvas() {
   }, [fitView]);
   // Keep manual positions through numerical updates and solve iterations.
   const structure = JSON.stringify({
+    duties,
     units: graph.units.map(({ name, ports, type_id }) => ({
       name,
       ports,
@@ -134,22 +164,27 @@ function Canvas() {
   });
   useEffect(() => {
     const controller = new AbortController();
-    const shape: Graph = JSON.parse(structure);
+    const shape: Graph & { duties: EnergyStreamInfo[] } = JSON.parse(structure);
     if (!shape.units.length) {
       setNodes([]);
       setBusy(false);
       return;
     }
-    const saved = model?.topology?.canvas_layout as
-      (Layout["positions"] & { stream_routes?: Layout["routes"] }) | undefined;
-    if (
-      !generation &&
-      saved &&
-      !preview &&
-      !Object.keys(positionsRef.current).length
-    ) {
-      for (const u of shape.units)
-        if (saved[u.name]) positionsRef.current[u.name] ??= saved[u.name];
+    // The service publishes canvas edits directly and the planner nests initial positions.
+    const saved = (model?.topology?.canvas ??
+      model?.topology?.canvas_layout) as
+      | { positions?: Layout["positions"]; stream_routes?: Layout["routes"] }
+      | undefined;
+    if (!generation && saved && !preview) {
+      const positions = saved as Layout["positions"];
+      for (const key of [
+        ...shape.units.map((u) => u.name),
+        ...shape.duties.map(energyKey),
+      ]) {
+        const point = positions[key] ?? saved.positions?.[key];
+        if (Number.isFinite(point?.x) && Number.isFinite(point?.y))
+          positionsRef.current[key] ??= point;
+      }
       for (const arc of shape.arcs) {
         const route = saved.stream_routes?.[arc.name];
         if (
@@ -157,7 +192,7 @@ function Canvas() {
           route.length >= 2 &&
           route.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y))
         )
-          manual.current[arc.name] = route;
+          manual.current[arc.name] ??= route;
       }
     }
     setBusy(true);
@@ -170,6 +205,28 @@ function Canvas() {
         const placed = Object.fromEntries(
           shape.units.map((u) => [u.name, custom[u.name] ?? positions[u.name]]),
         );
+        const energyNodes: EnergyFlowNode[] = shape.duties.map((e, i) => {
+          const id = energyKey(e),
+            parent = placed[e.unit];
+          const offset = shape.duties
+            .slice(0, i)
+            .filter((d) => d.unit === e.unit).length;
+          const position = custom[id] ?? {
+            x: parent.x,
+            y: parent.y + 90 + offset * 30,
+          };
+          placed[id] = position;
+          return {
+            id,
+            type: "energy",
+            ariaLabel: energyName(e) + " · " + formatUnitName(e.unit),
+            data: { ...e },
+            position,
+            width: 140,
+            height: 90,
+            connectable: false,
+          };
+        });
         if (!preview) {
           positionsRef.current = placed;
           if (resetPending.current) {
@@ -177,8 +234,9 @@ function Canvas() {
             persist(placed, {});
           }
         }
-        setNodes(
-          shape.units.map((u) => ({
+        setNodes([
+          ...energyNodes,
+          ...shape.units.map((u): UnitFlowNode => ({
             id: u.name,
             ariaLabel: formatUnitName(u.name, u.type_id),
             type: "unit",
@@ -187,7 +245,7 @@ function Canvas() {
             width,
             height,
           })),
-        );
+        ]);
         const moved = shape.units.some(
           ({ name }) =>
             placed[name].x !== positions[name].x ||
@@ -214,7 +272,11 @@ function Canvas() {
       });
     return () => controller.abort();
   }, [structure, generation, fitView, setNodes, preview]);
-  const units = nodes.flatMap((n) => {
+  const units = nodes.flatMap<CanvasNode>((n) => {
+    if (n.type === "energy")
+      return showEnergyStreams
+        ? [{ ...n, selected: n.data.id === selectedEnergyId }]
+        : [];
     const u = graph.units.find((u) => u.name === n.id);
     return u
       ? [
@@ -222,6 +284,7 @@ function Canvas() {
             ...n,
             data: {
               ...u,
+              power: duties.some((e) => e.unit === u.name),
               connected: graph.arcs
                 .flatMap((a) => [a.source, a.destination])
                 .map(endpoint)
@@ -242,51 +305,100 @@ function Canvas() {
       : [];
   });
   const selectedArc = useStudioStore((s) => s.selectedArcId);
-  const edges: StreamFlowEdge[] = graph.arcs.map((a) => {
-    const [source, sourceHandle] = endpoint(a.source),
-      [target, targetHandle] = endpoint(a.destination);
-    const route = routes[a.name];
-    const recycle =
-      a.recycle ??
-      (route?.length
-        ? route.at(-1)!.x < route[0].x
-        : positionsRef.current[target]?.x < positionsRef.current[source]?.x);
-    return {
-      id: a.name,
-      ariaLabel: formatStreamName(a.name),
-      type: "stream",
-      source,
-      target,
-      sourceHandle: sourceHandle || null,
-      targetHandle: targetHandle || null,
-      selected: selectedArc === a.name,
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        color:
-          selectedArc === a.name || recycle ? "var(--accent)" : "var(--pipe)",
-        markerUnits: "userSpaceOnUse",
-        width: 32,
-        height: 32,
-      },
-      data: {
-        ...a,
-        overlay:
-          report?.arc_overlays?.[a.name] ??
-          report?.arc_overlays?.["fs." + a.name],
-        route,
-        recycle,
-        move: locked
-          ? undefined
-          : (points, save) => {
-              setRoutes((r) => ({ ...r, [a.name]: points }));
-              if (save) {
-                manual.current[a.name] = points;
-                persist(positionsRef.current, manual.current);
-              }
-            },
-      },
-    };
-  });
+  useEffect(() => {
+    if (activeCenterTab !== "Flowsheet" || !canvas.current?.clientWidth) return;
+    const id = requestAnimationFrame(
+      () =>
+        void fitView({
+          padding: { left: 48, right: 172, y: 60 },
+          maxZoom: 1.1,
+        }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [activeCenterTab, showEnergyStreams, fitView]);
+  function arrange() {
+    manual.current = {};
+    positionsRef.current = {};
+    relayout((g) => g + 1);
+    resetPending.current = true;
+  }
+  useEffect(() => {
+    if (!canvasCommand) return;
+    setStudio({ canvasCommand: null });
+    if (canvasCommand.kind === "fit")
+      void fitView({ padding: { left: 48, right: 172, y: 60 }, maxZoom: 1.1 });
+    else if (!locked && !busy) {
+      if (canvasCommand.kind === "layout") arrange();
+      else if (selectedArc) replaceStream(selectedArc);
+      else if (selectedUnitId)
+        void patch({ op: "remove_unit", name: selectedUnitId })
+          .then(() => setStudio({ selectedUnitId: null }))
+          .catch(showError);
+    }
+  }, [canvasCommand]);
+  useEffect(() => open(null), [selectedArc, selectedEnergyId, activeCenterTab]);
+  const edges: (StreamFlowEdge | EnergyFlowEdge)[] =
+    graph.arcs.map<StreamFlowEdge>((a) => {
+      const [source, sourceHandle] = endpoint(a.source),
+        [target, targetHandle] = endpoint(a.destination);
+      const route = routes[a.name];
+      const recycle =
+        a.recycle ??
+        (route?.length
+          ? route.at(-1)!.x < route[0].x
+          : positionsRef.current[target]?.x < positionsRef.current[source]?.x);
+      return {
+        id: a.name,
+        ariaLabel: formatStreamName(a.name),
+        type: "stream",
+        source,
+        target,
+        sourceHandle: sourceHandle || null,
+        targetHandle: targetHandle || null,
+        selected: selectedArc === a.name,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color:
+            selectedArc === a.name || recycle ? "var(--accent)" : "var(--pipe)",
+          markerUnits: "userSpaceOnUse",
+          width: 32,
+          height: 32,
+        },
+        data: {
+          ...a,
+          inspect,
+          overlay:
+            report?.arc_overlays?.[a.name] ??
+            report?.arc_overlays?.["fs." + a.name],
+          route,
+          recycle,
+          move: locked
+            ? undefined
+            : (points, save) => {
+                setRoutes((r) => ({ ...r, [a.name]: points }));
+                if (save) {
+                  manual.current[a.name] = points;
+                  persist(positionsRef.current, manual.current);
+                }
+              },
+        },
+      };
+    });
+  if (showEnergyStreams)
+    for (const e of duties) {
+      const value = model?.variables?.find((v) => v.name === e.variable)?.value;
+      edges.push({
+        type: "energy",
+        id: energyKey(e),
+        source: energyKey(e),
+        target: e.unit,
+        sourceHandle: "power",
+        targetHandle: "power",
+        reconnectable: false,
+        selectable: false,
+        data: { reverse: e.kind === "heat" && (value ?? 0) < 0 },
+      });
+    }
   return (
     <main
       ref={canvas}
@@ -309,14 +421,21 @@ function Canvas() {
         dropped.current[name] = { x, y };
         void patch(
           { op: "add_unit", name, type_id },
-          { op: "update_canvas_layout", layout: { [name]: { x, y } } },
+          {
+            op: "update_canvas_layout",
+            layout: {
+              ...positionsRef.current,
+              [name]: { x, y },
+              stream_routes: manual.current,
+            },
+          },
         ).catch((error) => {
           delete dropped.current[name];
           showError(error);
         });
       }}
     >
-      <ReactFlow<UnitFlowNode, StreamFlowEdge>
+      <ReactFlow<CanvasNode, StreamFlowEdge | EnergyFlowEdge>
         nodes={units}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -364,18 +483,39 @@ function Canvas() {
         nodesConnectable={!locked}
         nodesDraggable={!locked}
         deleteKeyCode={null}
+        onNodeDoubleClick={(event, n) => {
+          if (n.type === "energy") {
+            event.stopPropagation();
+            inspect(event.clientX, event.clientY);
+          }
+        }}
         onNodeClick={(_, n) =>
-          setStudio({ selectedUnitId: n.id, selectedArcId: null })
+          n.type === "energy"
+            ? setStudio({
+                selectedEnergyId: n.data.id,
+                activeRightTab: "Calculation Parameters",
+              })
+            : setStudio({ selectedUnitId: n.id, selectedArcId: null })
         }
         onEdgeClick={(_, e) =>
-          setStudio({
-            selectedArcId: e.id,
-            selectedUnitId: null,
-            activeRightTab: "Inlet / Outlet Streams",
-          })
+          e.type === "energy"
+            ? setStudio({
+                selectedEnergyId:
+                  duties.find((d) => energyKey(d) === e.id)?.id ?? null,
+                activeRightTab: "Calculation Parameters",
+              })
+            : setStudio({
+                selectedArcId: e.id,
+                selectedUnitId: null,
+                activeRightTab: "Inlet / Outlet Streams",
+              })
         }
         onPaneClick={() =>
-          setStudio({ selectedUnitId: null, selectedArcId: null })
+          setStudio({
+            selectedUnitId: null,
+            selectedArcId: null,
+            selectedEnergyId: null,
+          })
         }
         connectionLineComponent={ConnectionPreview}
         connectionRadius={24}
@@ -429,15 +569,7 @@ function Canvas() {
           style={{ width: 132, height: 84 }}
         />
         <Panel position="top-left">
-          <button
-            disabled={busy || !units.length || locked}
-            onClick={() => {
-              manual.current = {};
-              positionsRef.current = {};
-              relayout((g) => g + 1);
-              resetPending.current = true;
-            }}
-          >
+          <button disabled={busy || !units.length || locked} onClick={arrange}>
             <Network />
             {busy ? "Routing…" : "Auto-Layout"}
           </button>
@@ -450,6 +582,7 @@ function Canvas() {
           </Panel>
         )}
       </ReactFlow>
+      {popover && <StreamPopover {...popover} close={() => open(null)} />}
       {!graph.units.length && (
         <div className="empty">
           <Workflow size={34} />

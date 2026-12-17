@@ -46,7 +46,7 @@ export default function PalettePanel() {
     }).catch(showError);
   }
   return (
-    <div className="sp">
+    <div className="sp equipment-palette">
       <input
         type="search"
         placeholder="Search catalog"

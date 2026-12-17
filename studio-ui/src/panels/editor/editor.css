@@ -1,0 +1,45 @@
+.property-sheet .property-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.property-row strong {
+  text-align: right;
+}
+.property-sheet select {
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0;
+}
+.property-sheet .entry {
+  display: grid;
+  gap: 6px;
+}
+.property-sheet .entry p {
+  margin: 0;
+  color: var(--muted);
+}
+.rail .equipment-palette {
+  padding: 10px;
+  gap: 0;
+}
+.rail .equipment-palette input {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  margin-bottom: 6px;
+}
+.rail .equipment-palette summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.rail .equipment-palette .catalog-item {
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  padding: 5px;
+}

@@ -30,7 +30,7 @@ export function LeftRail({ panels }: { panels: Panels }) {
       {leftRailOpen && (
         <section>
           <header>
-            {leftRailTab}
+            {leftRailTab === "Palette" ? "Equipment Palette" : leftRailTab}
             <button
               aria-label="Close drawer"
               onClick={() => setStudio({ leftRailOpen: false })}

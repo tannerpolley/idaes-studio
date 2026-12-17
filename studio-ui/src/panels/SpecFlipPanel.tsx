@@ -1,8 +1,8 @@
+import { unitChoices } from "../utils/unitSystem";
 import {
   message,
   convert,
   unitName,
-  units,
   label,
   qualified,
   isInternal,
@@ -33,15 +33,23 @@ function fields(v: VariableInfo) {
   };
 }
 type Draft = ReturnType<typeof fields>;
-export default function SpecFlipPanel() {
+export default function SpecFlipPanel({
+  engineeringOnly = false,
+}: { engineeringOnly?: boolean } = {}) {
   const model = useStudioStore(visibleProjection),
     unit = useStudioStore((s) => s.selectedUnitId);
-  return <Editor key={JSON.stringify([model?.rev, model?.state_seq, unit])} />;
+  return (
+    <Editor
+      engineeringOnly={engineeringOnly}
+      key={JSON.stringify([model?.rev, model?.state_seq, unit])}
+    />
+  );
 }
-function Editor() {
+function Editor({ engineeringOnly }: { engineeringOnly: boolean }) {
   const model = useStudioStore(visibleProjection);
   const {
     selectedUnitId: unit,
+    unitSystem,
     activeJob,
     staleWhileRunning,
     paretoPreviewSnapshot,
@@ -203,7 +211,7 @@ function Editor() {
       )}
       {filtered.slice(0, shown).map((v) => {
         const base = unitName(v.units),
-          choices = units(v.units),
+          choices = unitChoices(v.units, unitSystem),
           selected = displayUnits[v.name] ?? choices[0];
         const name = unit ? label(v.name) : qualified(v.name);
         const d = drafts[v.name] ?? fields(v);
@@ -296,14 +304,16 @@ function Editor() {
         />
         Show advanced / internal variables
       </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={paths}
-          onChange={(e) => technical(e.target.checked)}
-        />
-        Show technical paths
-      </label>
+      {!engineeringOnly && (
+        <label>
+          <input
+            type="checkbox"
+            checked={paths}
+            onChange={(e) => technical(e.target.checked)}
+          />
+          Show technical paths
+        </label>
+      )}
     </div>
   );
 }
