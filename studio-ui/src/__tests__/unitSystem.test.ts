@@ -48,6 +48,8 @@ it("formats quantities and retains legacy defaults", () => {
   expect(formatQuantity(101325, "Pa", "Field")).toBe("14.696 psia");
   expect(formatQuantity(298.15, "K", "Metric")).toBe("25 °C");
   expect(formatQuantity(273.15, "K", "Field")).toBe("32 °F");
+  expect(displayUnit("kg*m**2/mol/s**2", "Field")).toBe("BTU/lbmol");
+  expect(displayUnit("kg*m**2/mol/s**2", "Metric")).toBe("kJ/kmol");
   expect(unitChoices("Pa", "Metric")).toEqual(["bar", "kPa", "Pa", "atm"]);
   expect(measurement(5000, "kg*m**2/s**3")).toBe("5 kW");
   expect(measurement(354, "K")).toBe("354 K");

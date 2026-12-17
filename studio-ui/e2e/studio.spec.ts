@@ -372,6 +372,7 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
         )
         .toBe(true);
       await assertNoBannedText(page);
+      await expect(page.getByRole("button", { name: "Auto-Layout" })).toBeVisible();
       await page.screenshot({
         path: join(screenshotDir, `studio-ws-${width}.png`),
       });

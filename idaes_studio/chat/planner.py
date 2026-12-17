@@ -87,12 +87,13 @@ def _insert_position(positions, source, destination):
     sx, dx = src.get("x", 0), dst.get("x", 0)
     sy, dy = src.get("y", 0), dst.get("y", 0)
     x = (sx + dx) / 2
-    y = min(sy, dy) - 130 if sx > dx else (sy + dy) / 2
-    # Move upward past each obstacle, starting with the lowest on the canvas.
+    y = min(sy, dy) - 220 if sx > dx else (sy + dy) / 2
+    # Move upward past each obstacle, starting with the lowest on the canvas,
+    # leaving room for heat (below) and work (above) energy badges.
     for unit in sorted(positions.values(), key=lambda p: p.get("y", 0), reverse=True):
         uy = unit.get("y", 0)
-        if abs(x - unit.get("x", 0)) < 180 and abs(y - uy) < 140:
-            y = uy - 140
+        if abs(x - unit.get("x", 0)) < 200 and abs(y - uy) < 230:
+            y = uy - 230
     return {"x": x, "y": y}
 
 

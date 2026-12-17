@@ -192,6 +192,7 @@ export function unitName(raw?: string | null) {
   if (!s || s === "dimensionless" || s === "1") return "—";
   if (["kg/m/s**2", "kg/(m*s**2)"].includes(s)) return "Pa";
   if (s === "kg*m**2/s**3") return "W";
+  if (["kg*m**2/mol/s**2", "kg*m**2/(mol*s**2)"].includes(s)) return "J/mol";
   return s.replaceAll("**2", "²").replaceAll("**3", "³").replaceAll("*", "·");
 }
 const options: Record<string, string[]> = {

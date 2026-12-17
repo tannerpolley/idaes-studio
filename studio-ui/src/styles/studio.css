@@ -539,6 +539,8 @@ details button {
 .unit-caption {
   top: calc(100% - 3px);
   text-align: center;
+  background: var(--bg);
+  padding: 0 4px;
 }
 .unit.terminal .unit-caption {
   top: calc(100% - 20px);
