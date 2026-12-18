@@ -9,3 +9,7 @@ __pycache__/
 .pytest_cache/
 playwright-report/
 test-results/
+
+.venv-benchmarks/
+benchmarks/dotnet/bin/
+benchmarks/dotnet/obj/
