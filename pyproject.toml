@@ -39,8 +39,9 @@ idaes_studio = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["idaes_studio"]
+testpaths = ["idaes_studio", "benchmarks/tests"]
 markers = [
+    "benchmark: requires external simulators or long benchmark runs",
     "unit: isolated behavior",
     "component: cooperating Studio components",
     "integration: end-to-end workflows",
