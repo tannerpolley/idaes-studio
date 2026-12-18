@@ -3,6 +3,10 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import {
   Blocks,
+  Equal,
+  Variable,
+  StepForward,
+  Waypoints,
   Library,
   Network,
   Scan,
@@ -41,6 +45,7 @@ import * as commands from "../state/commands";
 import { exportTable } from "../panels/workspace/StreamTable";
 import { assistant, locked, palette, runAction } from "./MenuBar";
 import { SystemSelect } from "./StatusBar";
+import { ContinuationDialog } from "./ContinuationDialog";
 import "./shell.css";
 
 export function Ribbon() {
@@ -52,6 +57,16 @@ export function Ribbon() {
   const options = (solver?.options ?? solver) as
     Record<string, JsonValue> | undefined;
   const [settings, edit] = useState(false);
+  const [continuation, showContinuation] = useState(false);
+  const units =
+    s.multiSelection?.units ?? (s.selectedUnitId ? [s.selectedUnitId] : []);
+  const hasSelection =
+    units.length ||
+    s.selectedArcId ||
+    s.selectedEnergyId ||
+    s.multiSelection?.arcs.length ||
+    s.multiSelection?.energy.length;
+  const dof = s.projection?.dof;
   function tool(
     title: string,
     Icon: LucideIcon,
@@ -103,7 +118,7 @@ export function Ribbon() {
                   "Delete Selection",
                   Trash2,
                   () => commands.requestCanvas("delete"),
-                  busy || !(s.selectedUnitId || s.selectedArcId),
+                  busy || !hasSelection,
                 )}
                 <span className="group-label">Equipment</span>
               </div>
@@ -150,11 +165,103 @@ export function Ribbon() {
               </div>
             </>
           )}
+          {tab === "Initialization" && (
+            <>
+              <div>
+                <select
+                  aria-label="Method"
+                  value={s.initMethod}
+                  onChange={(e) =>
+                    setStudio({
+                      initMethod: e.target.value as typeof s.initMethod,
+                    })
+                  }
+                >
+                  <option value="auto">Automatic</option>
+                  <option value="hook">Project Routine</option>
+                  <option value="sequential">
+                    Sequential with Tear Streams
+                  </option>
+                  <option value="default">Unit by Unit</option>
+                  <option value="legacy">Unit by Unit (Classic)</option>
+                  <option value="block_triangular">Block Decomposition</option>
+                </select>
+                <span className="group-label">Method</span>
+              </div>
+              <div>
+                <select
+                  aria-label="Scope"
+                  value={s.initScope}
+                  onChange={(e) =>
+                    setStudio({
+                      initScope: e.target.value as typeof s.initScope,
+                    })
+                  }
+                >
+                  <option value="flowsheet">Whole Flowsheet</option>
+                  <option value="selected" disabled={!units.length}>
+                    Selected Equipment
+                  </option>
+                </select>
+                <span className="group-label">Scope</span>
+              </div>
+              <div>
+                {tool(
+                  "Initialize",
+                  Power,
+                  () =>
+                    commands.initialize({
+                      strategy: s.initMethod,
+                      targets:
+                        s.initScope === "selected"
+                          ? units.map((name) => "fs." + name)
+                          : undefined,
+                    }),
+                  busy || (s.initScope === "selected" && !units.length),
+                )}
+                {tool("Stop", Square, commands.cancel, !s.activeJob)}
+                <span className="group-label">Run</span>
+              </div>
+              <div className="init-actions">
+                <span
+                  style={{
+                    color:
+                      dof && s.projection?.mode !== "optimize"
+                        ? "var(--danger)"
+                        : undefined,
+                  }}
+                >
+                  Degrees of Freedom {dof ?? "—"}
+                </span>
+                {tool(
+                  "Check Conditioning",
+                  Stethoscope,
+                  () => commands.runDiagnostics(["svd", "jacobian_cond"]),
+                  busy,
+                )}
+                <span className="group-label">Pre-checks</span>
+              </div>
+              <div className="init-actions">
+                {tool(
+                  "Solve from Current Point",
+                  StepForward,
+                  commands.solveFromCurrentPoint,
+                  busy,
+                )}
+                {tool(
+                  "Continuation Solve…",
+                  Waypoints,
+                  () => showContinuation(true),
+                  busy,
+                )}
+                <span className="group-label">Recovery</span>
+              </div>
+            </>
+          )}
           {tab === "Simulation" && (
             <>
               <div>
                 {tool("Solve Flowsheet", Play, commands.solve, busy)}
-                {tool("Initialize", Power, commands.initialize, busy)}
                 {tool("Stop", Square, commands.cancel, !s.activeJob)}
                 <span className="group-label">Calculation</span>
               </div>
@@ -200,6 +307,12 @@ export function Ribbon() {
                 {tool("Results & Reports", NotebookText, () =>
                   commands.openResults("Summary Report"),
                 )}
+                {tool("Equations", Equal, () =>
+                  commands.openResults("Equations"),
+                )}
+                {tool("Variables", Variable, () =>
+                  commands.openResults("Variables"),
+                )}
                 <span className="group-label">Review</span>
               </div>
               <div>
@@ -233,6 +346,9 @@ export function Ribbon() {
             </div>
           )}
         </div>
+      )}
+      {continuation && (
+        <ContinuationDialog onClose={() => showContinuation(false)} />
       )}
       {settings && (
         <dialog
