@@ -1,0 +1,39 @@
+costing:
+  package: idaes_sslw
+  scope: {isbl: "H101 and two compressors only", osbl: "Excluded", provenance: illustrative}
+  basis:
+    base_currency: USD
+    base_year: 2018
+    cepci_base: {value: 603.1, provenance: library_default, source: "IDAES USD_2018"}
+    target_year: 2022
+    cepci_target: {value: 816, provenance: library_default, source: "IDAES USD_2022"}
+  finance:
+    lifetime_years: {value: 20, provenance: illustrative}
+    discount_rate: {value: 0.08, provenance: illustrative}
+    tax_rate: {value: 0.21, provenance: illustrative}
+    operating_hours: {value: 8000, provenance: illustrative}
+    installation: {kind: lang, factor: {value: 3, provenance: illustrative}}
+    working_capital_fraction: {value: 0.1, provenance: illustrative}
+    fixed_om_fraction: {value: 0.03, provenance: illustrative}
+    depreciation_years: {value: 10, provenance: illustrative}
+  units:
+    H101: {method: cost_fired_heater, kwargs: {integer: false}, provenance: illustrative}
+    C101: {method: cost_compressor, kwargs: {integer: false}, provenance: illustrative}
+    C102: {method: cost_compressor, kwargs: {integer: false}, provenance: illustrative}
+  utilities:
+    power:
+      kind: electricity
+      terms: [{target: "C101.work_mechanical[0]", sign: 1}, {target: "C102.work_mechanical[0]", sign: 1}]
+      unit: kWh
+      rate: {value: 0.08, provenance: illustrative, source: "Example price, 2022"}
+    heat:
+      kind: fuel
+      terms: [{target: "H101.heat_duty[0]", sign: 1}]
+      unit: kWh
+      rate: {value: 0.018, provenance: illustrative, source: "Delivered heat, 2022"}
+  product:
+    metric: MPSP
+    target: "BENZ.inlet.flow_mol_comp[0,benzene]"
+    unit: mol
+    sale_price: {value: 0.14, provenance: illustrative, source: "Example price, 2022"}
+    provenance: illustrative

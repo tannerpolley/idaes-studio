@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field, field_validator, model_validator
 
+from ..costing.schema import CostingSpec
 from ..contracts.kernel_msgs import Contract, JsonObject
 from ..contracts.ops import (
     AddInequalityOp,
@@ -79,6 +80,7 @@ class FlowsheetDocument(Contract):
     solver: JsonObject = {}
     initialization: JsonObject = {}
     canvas: JsonObject = {}
+    costing: CostingSpec | None = None
 
     @field_validator("specs", mode="before")
     @classmethod
