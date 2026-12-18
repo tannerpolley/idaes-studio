@@ -153,10 +153,8 @@ def minimum_reflux(alpha, z, lk, q, d):
     return theta, rmin
 
 
-def gilliland(x):
-    return (
-        1 - exp((1 + 54.4 * x) * (x - 1) / ((11 + 117.2 * x) * sqrt(x))) if x else 1.0
-    )
+def _gilliland_complement(x):
+    return exp((1 + 54.4 * x) * (x - 1) / ((11 + 117.2 * x) * sqrt(x))) if x else 0.0
 
 
 def binary_start(feed, k, q, specs, stages):
@@ -199,7 +197,9 @@ def binary_start(feed, k, q, specs, stages):
         raise ValueError(
             "Insufficient stages at total reflux for the requested binary split"
         )
-    x = brentq(lambda x: gilliland(x) - (stages - nmin) / (stages + 1), 0, 1)
+    x = brentq(
+        lambda x: 1 - _gilliland_complement(x) - (stages - nmin) / (stages + 1), 0, 1
+    )
     return (minimum + x) / (1 - x), d, b
 
 
@@ -224,8 +224,12 @@ def estimate(column, inputs):
     if rmin < 0 or r <= rmin:
         raise ValueError(f"Expected 0 <= minimum reflux ({rmin:g}) < reflux ratio")
     x = (r - rmin) / (r + 1)
-    y = gilliland(x)
-    n = (nmin + y) / (1 - y)
+    one_minus_y = _gilliland_complement(x)
+    n = (nmin + (1 - one_minus_y)) / one_minus_y if one_minus_y else float("inf")
+    if not isfinite(n) or not isfinite(one_minus_y):
+        raise ValueError(
+            "Gilliland stage count outside numerical domain near minimum reflux"
+        )
     trays = ceil(n) - 1
     if trays < 3:
         raise ValueError("Estimate has no interior feed tray")

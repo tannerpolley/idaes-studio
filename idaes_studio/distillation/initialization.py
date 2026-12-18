@@ -146,9 +146,10 @@ def initialize_column(col, fug, solver, optarg, outlvl):
     flags = None
     complete = False
     try:
-        for arc in col.feed.sources():
+        sources = col.feed.sources() or col.feed_tray.feed.sources()
+        for arc in sources:
             propagate_state(arc=arc)
-        if not col.feed.sources() and any(
+        if not sources and any(
             not v.fixed for m in col.feed.vars.values() for v in m.values()
         ):
             raise ValueError("Fix or connect the column feed")

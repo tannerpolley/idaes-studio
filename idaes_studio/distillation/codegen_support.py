@@ -64,8 +64,17 @@ def column_reference(doc, root):
     from pyomo.contrib.solver.common.results import SolutionStatus
     from ..kernel.builder import build_model
 
-    model = build_model(doc, root)
-    hooks = model._studio_hooks
+    from ..kernel.specs import _optimize
+    from ..workspace import load_hooks
+    from dataclasses import replace
+
+    # Generated scripts initialize with the declared fixed specifications.
+    hooks = load_hooks(root)
+    model = build_model(
+        doc.model_copy(update={"mode": "simulate"}),
+        root,
+        hooks=replace(hooks, custom_scaling=None),
+    )
     strategy = doc.initialization.get("strategy", "auto")
     if strategy == "hook" or (strategy == "auto" and hooks.custom_init):
         hooks.custom_init(model)
@@ -75,6 +84,8 @@ def column_reference(doc, root):
             model.fs.find_component(name).initialize(**opts)
     if hooks.custom_scaling:
         hooks.custom_scaling(model)
+    if doc.mode == "optimize":
+        _optimize(model, doc.optimization, hooks, model._studio_overrides)
     solver = Ipopt()
     solver.config.writer_config.linear_presolve = False
     solver.config.solver_options.update(

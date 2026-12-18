@@ -14,6 +14,7 @@ from .contracts import (
     Profile,
     WarmStartResult,
     condenser_pair,
+    feed_sources,
 )
 
 
@@ -39,7 +40,7 @@ def _declaration(doc, name):
     if not bank:
         reason = "A declarative databank package is required"
     elif unit.type_id != COLUMN:
-        reason = "Warm starts require distillation:TrayColumn"
+        reason = "Warm starts require a Studio tray distillation column"
     info = column_info(
         name,
         bank["components"] if bank else [],
@@ -221,16 +222,15 @@ class DistillationFacade:
             ):
                 status = "converged" if run.status == "converged" else "failed"
             source = None
-            for arc in s.document.arcs.values():
-                if arc.destination == name + ".feed" and arc.source.endswith(".outlet"):
-                    upstream = arc.source.split(".")[0]
-                    if s.document.units[upstream].type_id in (
-                        "idaes.models.unit_models:Feed",
-                        "idaes.models.unit_models.feed:Feed",
-                    ):
-                        source = upstream
-                    elif inputs and status != "converged":
-                        raise ValueError("Solve the upstream feed before estimating")
+            for path in feed_sources(s.document, name):
+                upstream, _, port = path.partition(".")
+                if port == "outlet" and s.document.units[upstream].type_id in (
+                    "idaes.models.unit_models:Feed",
+                    "idaes.models.unit_models.feed:Feed",
+                ):
+                    source = upstream
+                elif inputs and status != "converged":
+                    raise ValueError("Solve the upstream feed before estimating")
             values = await s.supervisor.request("export_values")
             return Snapshot(
                 s.rev,
@@ -269,7 +269,10 @@ class DistillationFacade:
             self._check(estimate.rev, estimate.state_seq + 1)
             last = await s.solve_flowsheet(pipeline="direct", wait=True, actor=actor)
             solve_id = last.job_id
-            if last.status not in ("cancelled", "timeout"):
+            if last.status != "converged" and s.state_seq == estimate.state_seq + 1:
+                # Kernel or refresh errors can leave only the initialized state.
+                self._check(estimate.rev, estimate.state_seq + 1)
+            else:
                 self._check(estimate.rev, estimate.state_seq + 2)
                 profile = await self.profile(unit_id)
         status = last.status
