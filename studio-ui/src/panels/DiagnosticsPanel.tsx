@@ -1,3 +1,5 @@
+import { focusUnit } from "./recovery/focus";
+import { RecoveryWizard } from "./recovery/RecoveryWizard";
 import {
   formatUnitName,
   message,
@@ -15,13 +17,6 @@ const partitions = {
   square: "Square",
   well_constrained: "Well constrained",
 } as const;
-function focus(name: string) {
-  setStudio({ selectedUnitId: name, selectedArcId: null });
-  const node = Array.from(
-    document.querySelectorAll<HTMLElement>(".react-flow__node"),
-  ).find((n) => n.dataset.id === name);
-  node?.focus();
-}
 export default function DiagnosticsPanel() {
   const {
     paretoPreviewSnapshot: preview,
@@ -54,6 +49,7 @@ export default function DiagnosticsPanel() {
   const locked = busy || !!preview || !!activeJob;
   return (
     <div className="sp">
+      <RecoveryWizard />
       <div className="line">
         <button disabled={locked} onClick={() => run()}>
           Run Diagnostics
@@ -112,7 +108,7 @@ export default function DiagnosticsPanel() {
                       ),
                   )
                   .map((u) => (
-                    <button key={u.name} onClick={() => focus(u.name)}>
+                    <button key={u.name} onClick={() => focusUnit(u.name)}>
                       {formatUnitName(u.name, u.type_id)}
                     </button>
                   ))}

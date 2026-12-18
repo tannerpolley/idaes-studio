@@ -1,0 +1,91 @@
+.rc-panel,
+.rc-issues,
+.rc-checkpoints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.rc-panel {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rc-panel > h3:first-child {
+  margin: 0;
+  color: var(--text);
+}
+.rc-line,
+.rc-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rc-panel > .rc-line:first-of-type {
+  justify-content: flex-start;
+}
+.rc-panel button {
+  white-space: normal;
+  max-width: 100%;
+}
+.rc-ladder {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.rc-ladder li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rc-row {
+  flex-wrap: nowrap;
+}
+.rc-row span {
+  white-space: nowrap;
+}
+.rc-row strong {
+  font-weight: 500;
+}
+.rc-panel details {
+  margin-block: 6px;
+  color: var(--muted);
+}
+.rc-value {
+  font-family: var(--mono);
+  color: var(--text);
+}
+.rc-checkpoints {
+  gap: 6px;
+}
+.rc-card,
+.rc-confirm {
+  margin-top: 6px;
+  padding: 10px;
+  background: var(--surface);
+}
+.rc-confirm {
+  background: var(--bg);
+}
+.rc-card button,
+.rc-confirm .rc-line {
+  margin-top: 6px;
+}
+.rc-critical {
+  border-left: 2px solid var(--text);
+}
+.rc-warning {
+  border: 1px dashed var(--border);
+}
+.rc-info {
+  color: var(--muted);
+}
+.rc-card[aria-current="true"] {
+  background: var(--raised);
+}
+.rc-panel details summary {
+  display: list-item;
+  width: fit-content;
+}

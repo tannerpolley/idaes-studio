@@ -1,0 +1,176 @@
+{
+  "rev": 7,
+  "state_seq": 18,
+  "struct_hash": "cb413ce3025018a383293f674443db0bb6c43b2e3b66aa2f1bcdadfc586d4036",
+  "job_id": "case01",
+  "plan": {
+    "tol": 1e-8,
+    "max_iter": 300
+  },
+  "status": "failed",
+  "started_at": "2026-01-15T12:00:00Z",
+  "finished_at": "2026-01-15T12:00:07Z",
+  "stages": [
+    {
+      "id": "precheck",
+      "status": "ok",
+      "summary": "The model has enough specifications.",
+      "started_at": "2026-01-15T12:00:00Z",
+      "finished_at": "2026-01-15T12:00:01Z",
+      "wall_s": 1,
+      "checkpoint": null,
+      "log_range": null,
+      "tear": null,
+      "units": [],
+      "scaling": null,
+      "solve": null,
+      "homotopy": null
+    },
+    {
+      "id": "tear_warm_start",
+      "status": "skipped",
+      "summary": "No recycle loops found.",
+      "started_at": "2026-01-15T12:00:01Z",
+      "finished_at": "2026-01-15T12:00:02Z",
+      "wall_s": 1,
+      "checkpoint": null,
+      "log_range": null,
+      "tear": null,
+      "units": [],
+      "scaling": null,
+      "solve": null,
+      "homotopy": null
+    },
+    {
+      "id": "unit_initialize",
+      "status": "ok",
+      "summary": "The heater initialized.",
+      "started_at": "2026-01-15T12:00:02Z",
+      "finished_at": "2026-01-15T12:00:03Z",
+      "wall_s": 1,
+      "checkpoint": ".idaes-studio/jobs/case01/recovery/stage-2-unit_initialize.json.gz",
+      "log_range": null,
+      "tear": null,
+      "units": [
+        {
+          "unit_id": "H101",
+          "method": "default_initializer",
+          "status": "ok",
+          "message": null
+        }
+      ],
+      "scaling": null,
+      "solve": null,
+      "homotopy": null
+    },
+    {
+      "id": "scale",
+      "status": "ok",
+      "summary": "Updated heater scaling.",
+      "started_at": "2026-01-15T12:00:03Z",
+      "finished_at": "2026-01-15T12:00:04Z",
+      "wall_s": 1,
+      "checkpoint": ".idaes-studio/jobs/case01/recovery/stage-3-scale.json.gz",
+      "log_range": null,
+      "tear": null,
+      "units": [],
+      "scaling": {
+        "mechanism": "custom_scaler",
+        "units_scaled": ["H101"],
+        "units_skipped": [],
+        "hazards": [
+          {
+            "code": "tiny_reference_value",
+            "message": "A small reference value required a bounded factor.",
+            "unit_id": "H101",
+            "count": 1
+          }
+        ],
+        "variables_scaled": 26,
+        "constraints_scaled": 12,
+        "condition_before": 345670000.0,
+        "condition_after": 67450.0,
+        "reverted": false
+      },
+      "solve": null,
+      "homotopy": null
+    },
+    {
+      "id": "solve",
+      "status": "failed",
+      "summary": "The solver reached the iteration limit.",
+      "started_at": "2026-01-15T12:00:04Z",
+      "finished_at": "2026-01-15T12:00:05Z",
+      "wall_s": 1,
+      "checkpoint": ".idaes-studio/jobs/case01/recovery/stage-4-solve.json.gz",
+      "log_range": null,
+      "tear": null,
+      "units": [],
+      "scaling": null,
+      "solve": {
+        "status": "failed",
+        "termination": "maxIterations",
+        "iterations": 300,
+        "restoration_entered": false,
+        "restoration_iterations": 0,
+        "final_inf_pr": 0.12,
+        "final_inf_du": 0.8,
+        "max_scaled_residual": 0.12,
+        "max_unscaled_residual": 12000,
+        "max_relative_residual": 0.12,
+        "worst_equation": "fs.H101.control_volume.enthalpy_balances[0]",
+        "active_bounds": 1,
+        "ipopt_options": {},
+        "iterate_recovered": true
+      },
+      "homotopy": null
+    },
+    {
+      "id": "homotopy",
+      "status": "skipped",
+      "summary": "No easier starting case was available.",
+      "started_at": "2026-01-15T12:00:05Z",
+      "finished_at": "2026-01-15T12:00:06Z",
+      "wall_s": 1,
+      "checkpoint": null,
+      "log_range": null,
+      "tear": null,
+      "units": [],
+      "scaling": null,
+      "solve": null,
+      "homotopy": null
+    },
+    {
+      "id": "verify",
+      "status": "not_run",
+      "summary": "No solution to verify.",
+      "started_at": null,
+      "finished_at": null,
+      "wall_s": null,
+      "checkpoint": null,
+      "log_range": null,
+      "tear": null,
+      "units": [],
+      "scaling": null,
+      "solve": null,
+      "homotopy": null
+    }
+  ],
+  "verification": null,
+  "continuation_dependent": false,
+  "evidence": {
+    "job_dir": ".idaes-studio/jobs/case01",
+    "pre_snapshot": "recovery-case01-pre",
+    "failed_snapshot": "recovery-case01-failed",
+    "stage_checkpoints": [
+      ".idaes-studio/jobs/case01/recovery/stage-2-unit_initialize.json.gz",
+      ".idaes-studio/jobs/case01/recovery/stage-3-scale.json.gz",
+      ".idaes-studio/jobs/case01/recovery/stage-4-solve.json.gz"
+    ],
+    "ipopt_log": ".idaes-studio/jobs/case01/ipopt.log",
+    "trace": ".idaes-studio/jobs/case01/recovery/trace.jsonl",
+    "failed_iterate": ".idaes-studio/jobs/case01/recovery/failed-iterate.json.gz",
+    "diagnostics": ".idaes-studio/jobs/case01/recovery/diagnostics-failed.json"
+  },
+  "message": "The heat balance remains open."
+}
