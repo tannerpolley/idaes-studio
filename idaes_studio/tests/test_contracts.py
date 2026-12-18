@@ -72,7 +72,8 @@ def test_missing_idaes(monkeypatch):
     assert "pip install 'idaes-studio[idaes]'" in result.output
 
 
-COMMANDS = {"serve", "init", "connect", "mcp-stdio", "export", "token"}
+LAZY_COMMANDS = {"serve", "init", "connect", "mcp-stdio", "export", "token"}
+COMMANDS = LAZY_COMMANDS | {"import-dwsim"}
 
 
 @pytest.mark.unit
@@ -90,7 +91,7 @@ def test_help():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("command", sorted(COMMANDS))
+@pytest.mark.parametrize("command", sorted(LAZY_COMMANDS))
 def test_missing_component(monkeypatch, command):
     def missing(name):
         raise ModuleNotFoundError(name=name)

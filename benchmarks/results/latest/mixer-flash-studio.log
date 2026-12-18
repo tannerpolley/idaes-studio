@@ -1,0 +1,205 @@
+2026-12-18 04:18:47 [INFO] idaes.init.fs.mix.fresh_state: Starting initialization
+2026-12-18 04:18:47 [INFO] idaes.init.fs.mix.fresh_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:47 [INFO] idaes.init.fs.mix.fresh_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.fresh_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.fresh_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.returning_state: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.returning_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.returning_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.returning_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.returning_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.mixed_state: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.mixed_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.mixed_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.mixed_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.mixed_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.mixed_state: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat.control_volume: Initialization Complete
+2026-12-18 04:18:48 [INFO] idaes.init.fs.heat: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep.control_volume: Initialization Complete
+2026-12-18 04:18:48 [INFO] idaes.init.fs.sep: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.fresh_state: Starting initialization
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.fresh_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:48 [INFO] idaes.init.fs.mix.fresh_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.fresh_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.fresh_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.returning_state: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.returning_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.returning_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.returning_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.returning_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.mixed_state: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.mixed_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.mixed_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.mixed_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.mixed_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.mixed_state: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat.control_volume: Initialization Complete
+2026-12-18 04:18:49 [INFO] idaes.init.fs.heat: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep.control_volume: Initialization Complete
+2026-12-18 04:18:49 [INFO] idaes.init.fs.sep: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.fresh_state: Starting initialization
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.fresh_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:49 [INFO] idaes.init.fs.mix.fresh_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.fresh_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.fresh_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.returning_state: Starting initialization
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.returning_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.returning_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.returning_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.returning_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.mixed_state: Starting initialization
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.mixed_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.mixed_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.mixed_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.mixed_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix.mixed_state: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.mix: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat.control_volume: Initialization Complete
+2026-12-18 04:18:50 [INFO] idaes.init.fs.heat: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep.control_volume: Initialization Complete
+2026-12-18 04:18:50 [INFO] idaes.init.fs.sep: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.fresh_state: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.fresh_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.fresh_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.fresh_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.fresh_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.returning_state: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.returning_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.returning_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.returning_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.returning_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.mixed_state: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.mixed_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.mixed_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.mixed_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.mixed_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix.mixed_state: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.mix: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat.control_volume: Initialization Complete
+2026-12-18 04:18:51 [INFO] idaes.init.fs.heat: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:51 [INFO] idaes.init.fs.sep.control_volume: Initialization Complete
+2026-12-18 04:18:52 [INFO] idaes.init.fs.sep: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.fresh_state: Starting initialization
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.fresh_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.fresh_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.fresh_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.fresh_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.returning_state: Starting initialization
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.returning_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.returning_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.returning_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.returning_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.mixed_state: Starting initialization
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.mixed_state: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.mixed_state: Equilibrium temperature initialization completed.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.mixed_state: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.mixed_state: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix.mixed_state: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.mix: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat.control_volume: Initialization Complete
+2026-12-18 04:18:52 [INFO] idaes.init.fs.heat: Initialization Complete: optimal - Optimal Solution Found
+2026-12-18 04:18:52 [INFO] idaes.init.fs.sep.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:52 [INFO] idaes.init.fs.sep.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.sep.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:52 [INFO] idaes.init.fs.sep.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep.control_volume: Initialization Complete
+2026-12-18 04:18:53 [INFO] idaes.init.fs.sep: Initialization Complete: optimal - Optimal Solution Found

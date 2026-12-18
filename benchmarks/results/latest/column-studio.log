@@ -1,0 +1,1285 @@
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray: Begin initialization.
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Starting initialization
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Equilibrium temperature initialization completed.
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:09 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_out: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.feed_tray: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser.control_volume: Initialization Complete
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.condenser: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:10 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.reboiler: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1]: Begin initialization.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Starting initialization
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Starting initialization
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Starting initialization
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[1]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2]: Begin initialization.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Starting initialization
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Starting initialization
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Starting initialization
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[2]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[3]: Begin initialization.
+2026-12-18 04:18:11 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[3]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4]: Begin initialization.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.rectification_section[4]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10]: Begin initialization.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Starting initialization
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:12 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Starting initialization
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[10]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9]: Begin initialization.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Starting initialization
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Starting initialization
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Starting initialization
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[9]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8]: Begin initialization.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Starting initialization
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Starting initialization
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:13 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[8]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7]: Begin initialization.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[7]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6]: Begin initialization.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Starting initialization
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:14 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:15 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:15 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:15 [INFO] idaes.init.fs.col.stripping_section[6]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:15 [INFO] idaes.init.fs.col.stripping_section[6]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:15 [INFO] idaes.init.fs.col.stripping_section[6]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:15 [INFO] idaes.init.fs.col.stripping_section[6]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:16 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray: Begin initialization.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_out: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.feed_tray: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser.control_volume: Initialization Complete
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.condenser: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:17 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.reboiler: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1]: Begin initialization.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[1]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2]: Begin initialization.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Starting initialization
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[2]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[3]: Begin initialization.
+2026-12-18 04:18:18 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[3]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4]: Begin initialization.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.rectification_section[4]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.stripping_section[10]: Begin initialization.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Starting initialization
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:19 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Starting initialization
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Starting initialization
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[10]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9]: Begin initialization.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Starting initialization
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Starting initialization
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Starting initialization
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[9]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8]: Begin initialization.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Starting initialization
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:20 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[8]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7]: Begin initialization.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[7]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6]: Begin initialization.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Starting initialization
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:21 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Starting initialization
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:22 [INFO] idaes.init.fs.col.stripping_section[6]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:23 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray: Begin initialization.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_out: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.feed_tray: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:24 [INFO] idaes.init.fs.col.condenser.control_volume: Initialization Complete
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.condenser: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.reboiler: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1]: Begin initialization.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[1]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2]: Begin initialization.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Starting initialization
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:25 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[2]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3]: Begin initialization.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[3]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4]: Begin initialization.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Starting initialization
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:26 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.rectification_section[4]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.rectification_section[4]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.rectification_section[4]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.rectification_section[4]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10]: Begin initialization.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Starting initialization
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Starting initialization
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Starting initialization
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[10]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9]: Begin initialization.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Starting initialization
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Starting initialization
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Starting initialization
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[9]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[8]: Begin initialization.
+2026-12-18 04:18:27 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[8]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7]: Begin initialization.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[7]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6]: Begin initialization.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Starting initialization
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:28 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Starting initialization
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Starting initialization
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:29 [INFO] idaes.init.fs.col.stripping_section[6]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:30 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray: Begin initialization.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_out: Starting initialization
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.feed_tray: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:31 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser.control_volume: Initialization Complete
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.condenser: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.reboiler: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1]: Begin initialization.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[1]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[2]: Begin initialization.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Starting initialization
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:32 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[2]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3]: Begin initialization.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[3]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4]: Begin initialization.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Starting initialization
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:33 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.rectification_section[4]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10]: Begin initialization.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[10]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9]: Begin initialization.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Starting initialization
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:34 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[9]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[9]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[9]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[9]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8]: Begin initialization.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Starting initialization
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Starting initialization
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Starting initialization
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[8]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7]: Begin initialization.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Starting initialization
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Starting initialization
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Starting initialization
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:35 [INFO] idaes.init.fs.col.stripping_section[7]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[7]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[7]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[7]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6]: Begin initialization.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Starting initialization
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Starting initialization
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Starting initialization
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:36 [INFO] idaes.init.fs.col.stripping_section[6]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.flash: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray: Begin initialization.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_feed: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_out: Starting initialization
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.feed_tray: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:38 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser.control_volume: Initialization Complete
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.condenser: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_in: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler.control_volume.properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.reboiler: Initialization Complete, optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1]: Begin initialization.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Starting initialization
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[1]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[2]: Begin initialization.
+2026-12-18 04:18:39 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[2]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3]: Begin initialization.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[3]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4]: Begin initialization.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Starting initialization
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:40 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.rectification_section[4]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10]: Begin initialization.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[10]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9]: Begin initialization.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Starting initialization
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:41 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[9]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8]: Begin initialization.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[8]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7]: Begin initialization.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Starting initialization
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:42 [INFO] idaes.init.fs.col.stripping_section[7].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[7]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[7]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[7]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[7]: Initialization complete, status optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6]: Begin initialization.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Starting initialization
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Equilibrium temperature initialization completed.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_liq: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Starting initialization
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Equilibrium temperature initialization completed.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_in_vap: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Starting initialization
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Bubble, dew, and critical point initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Equilibrium temperature initialization completed.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Phase equilibrium initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6].properties_out: Property package initialization: optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6]: Mass balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6]: Mass and energy balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6]: Mass, energy and pressure balance solve optimal - Optimal Solution Found.
+2026-12-18 04:18:43 [INFO] idaes.init.fs.col.stripping_section[6]: Initialization complete, status optimal - Optimal Solution Found.
