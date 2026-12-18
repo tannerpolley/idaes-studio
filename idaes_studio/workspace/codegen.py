@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 from ..contracts.mcp_io import ExportPythonOutput
+from ..distillation.codegen_support import column_reference, render_column
 from .project import atomic_write_text, project_path
 from .resolver import _checked_ref, _merge, directive, split_ref
 from .schema import FlowsheetDocument, load_flowsheet
@@ -36,6 +37,8 @@ class _Expressions:
         self.check_refs = False
 
     def reference(self, ref):
+        if ref == "distillation:TrayColumn":
+            return render_column(self)
         module, attr = split_ref(ref)
         self.imports.add(f"import {module}")
         return f"{module}.{attr}"
@@ -302,6 +305,8 @@ def export_python(
     source = generate_python(doc, project_root=os.path.relpath(root, target.parent))
     target.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(target, source)
+    if verify and reference_values is None:
+        reference_values = column_reference(doc, root)
     error = _verify(target, doc, reference_values) if verify else None
     return ExportPythonOutput(
         path=str(target),

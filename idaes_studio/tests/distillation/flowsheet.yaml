@@ -1,0 +1,50 @@
+version: 1
+name: Benzene–toluene distillation
+mode: simulate
+
+property_packages:
+  thermo:
+    type_id: idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock
+    config:
+      $databank:
+        method: ideal
+        components: [benzene, toluene]
+        phases: VL
+        state: FTPx
+
+units:
+  col:
+    type_id: distillation:TrayColumn
+    config:
+      property_package: {$ref: thermo}
+      number_of_trays: 10
+      feed_tray_location: 5
+      condenser_type:
+        $ref: idaes.models_extra.column_models.condenser:CondenserType.totalCondenser
+      condenser_temperature_spec:
+        $ref: idaes.models_extra.column_models.condenser:TemperatureSpec.atBubblePoint
+      has_pressure_change: false
+      has_heat_transfer: false
+      has_liquid_side_draw: false
+      has_vapor_side_draw: false
+      product_specs: []
+
+specs:
+  - {target: 'col.feed.flow_mol[0]', value: 40, units: mol/s}
+  - {target: 'col.feed.temperature[0]', value: 368, units: K}
+  - {target: 'col.feed.pressure[0]', value: 101325, units: Pa}
+  - {target: 'col.feed.mole_frac_comp[0,benzene]', value: 0.5}
+  - {target: 'col.feed.mole_frac_comp[0,toluene]', value: 0.5}
+  - {target: col.condenser.reflux_ratio, value: 1.4}
+  - {target: 'col.condenser.condenser_pressure[0]', value: 101325, units: Pa}
+  - {target: col.reboiler.boilup_ratio, value: 1.3}
+
+initialization:
+  strategy: legacy
+  targets: [col]
+
+solver:
+  name: ipopt
+  options:
+    tol: 1.0e-10
+    constr_viol_tol: 1.0e-9
