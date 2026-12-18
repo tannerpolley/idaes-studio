@@ -66,3 +66,42 @@ def test_installed_package(name, spec, tmp_path):
     if name == "watertap":
         assert pyo.value(m.fs.costing.utilization_factor) == pytest.approx(8000 / 8766)
         assert result["expenses"][0]["annual_cost"]["value"] > 0
+        b.power = pyo.Param(initialize=1, mutable=True, units=pyo.units.kW)
+        b.demand = pyo.Expression(expr=2 * b.power)
+        m.fs.costing.cost_flow(b.demand, "electricity")
+        spec["utilities"]["power"] = dict(
+            kind="electricity",
+            terms=[dict(target="U.power", sign=1)],
+            unit="kWh",
+            rate=dict(value=0.08, provenance="illustrative"),
+        )
+        with pytest.raises(ValueError, match="Already priced by package: electricity"):
+            collect(m, spec, rates(m, spec), ["U"])
+
+
+@pytest.mark.integration
+def test_save_rejects_incompatible_watertap_unit(hda, spec):
+    if importlib.util.find_spec("watertap") is None:
+        pytest.skip("watertap not installed")
+    from fastapi.testclient import TestClient
+    from idaes_studio.server import create_app, get_token
+
+    spec.update(
+        package="watertap",
+        units={"C101": dict(method="default", provenance="illustrative")},
+    )
+    spec["finance"]["installation"].update(
+        kind="package",
+        factor=dict(value=1, provenance="library_default", source="WaterTAP"),
+    )
+    app = create_app(hda, enable_watcher=False, allow_testserver=True, mount_mcp=False)
+    with TestClient(app) as api:
+        api.headers["Authorization"] = "Bearer " + get_token(hda)
+        response = api.post(
+            "/api/costing/save",
+            json=dict(expected_rev=app.state.service.rev, costing=spec),
+        )
+        assert response.status_code == 422, response.text
+        assert (
+            "Incompatible method default on C101" in response.json()["error"]["message"]
+        )

@@ -243,6 +243,22 @@ def attach(m, spec, Costing, methods):
     return before, after
 
 
+def flow_components(expr):
+    from pyomo.core.base.expression import ExpressionData, ScalarExpression
+    from pyomo.core.expr.visitor import (
+        identify_components,
+        identify_mutable_parameters,
+        identify_variables,
+    )
+
+    return {
+        id(expr),
+        *map(id, identify_variables(expr)),
+        *map(id, identify_mutable_parameters(expr)),
+        *map(id, identify_components(expr, {ExpressionData, ScalarExpression})),
+    }
+
+
 def collect(m, spec, original, unit_ids):
     data = rates(m, spec)
     pairs = [("product", original["product"], data["product"])]
@@ -312,16 +328,14 @@ def collect(m, spec, original, unit_ids):
             )
         )
     if package == "watertap":
-        from pyomo.core.expr.visitor import identify_variables
-
         paid = {
-            id(v)
+            component
             for item in spec["utilities"].values()
             for term in item["terms"]
-            for v in identify_variables(scalar(m, term["target"]))
+            for component in flow_components(scalar(m, term["target"]))
         }
         for kind, terms in cost._registered_flows.items():
-            if any(id(v) in paid for expr in terms for v in identify_variables(expr)):
+            if any(paid & flow_components(expr) for expr in terms):
                 raise ValueError(f"Already priced by package: {kind}")
         fixed = converted(cost.total_fixed_operating_cost, usd / u.year)
         variable = converted(cost.total_variable_operating_cost, usd / u.year)
@@ -346,6 +360,17 @@ def collect(m, spec, original, unit_ids):
             f"Native WaterTAP rates in {cost.base_currency}/{cost.base_period} converted to {usd}/year."
         )
     elif package == "custom":
+        if (
+            any(cost._registered_flows.values())
+            or len(cost.used_flows)
+            or any(
+                abs(converted(v, usd / u.year)) > 1e-8
+                for v in cost.aggregate_flow_costs.values()
+            )
+        ):
+            raise ValueError(
+                "Custom binding requires purchased capital only, no operating flows"
+            )
         for name in (
             "aggregate_fixed_operating_cost",
             "aggregate_variable_operating_cost",

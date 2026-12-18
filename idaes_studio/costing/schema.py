@@ -9,6 +9,7 @@ from pydantic import (
     StrictBool,
     StrictFloat,
     StrictInt,
+    model_serializer,
     model_validator,
 )
 from ..contracts.kernel_msgs import Contract
@@ -43,6 +44,13 @@ Id = Annotated[str, AfterValidator(identifier)]
 class Tagged(Contract):
     provenance: Provenance
     source: Text | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_tag(self, handler):
+        fields = handler(self)
+        if self.source is None:
+            fields.pop("source", None)
+        return fields
 
     @model_validator(mode="after")
     def sourced(self):
@@ -107,6 +115,14 @@ class Finance(Contract):
     working_capital_fraction: Assumption
     fixed_om_fraction: Assumption
     depreciation_years: Assumption
+
+    @model_serializer(mode="wrap")
+    def serialize_time_basis(self, handler):
+        fields = handler(self)
+        fields.pop(
+            "capacity_factor" if self.operating_hours else "operating_hours", None
+        )
+        return fields
 
     @model_validator(mode="after")
     def domain(self):
@@ -186,6 +202,20 @@ class CostingSpec(Contract):
         ):
             raise ValueError(
                 "Package-installed costs require exactly one native installation factor"
+            )
+        caller_inputs = [
+            self.scope,
+            self.product,
+            self.product.sale_price,
+            *self.units.values(),
+            *(u.rate for u in self.utilities.values()),
+            *(v for _, v in self.finance if isinstance(v, Assumption)),
+        ]
+        if not native:
+            caller_inputs.append(install.factor)
+        if any(v and v.provenance == "library_default" for v in caller_inputs):
+            raise ValueError(
+                "Only registered indices and native installation may use library_default"
             )
         if self.product.unit != {"LCOW": "m**3", "LCOE": "kWh"}.get(
             self.product.metric, self.product.unit
