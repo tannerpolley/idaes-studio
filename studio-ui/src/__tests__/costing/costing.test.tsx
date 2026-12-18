@@ -14,6 +14,7 @@ import { initialState, setStudio } from "../../state/studioStore";
 import { costing, type Tornado } from "../../api/costing";
 import { EconomicsPanel } from "../../panels/costing/EconomicsPanel";
 import { Results, StudyResults } from "../../panels/costing/Results";
+import { targetLabel } from "../../panels/costing/common";
 import { amount, data, draft, evaluation, study, monte } from "./fixtures";
 const banned =
   /\b(MCP|JSON|API|schema|endpoint|patch|op|a0\d|Traceback)\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b|BENZ\.inlet/;
@@ -435,8 +436,36 @@ it("switches installation choices and registered base index with the package", a
   });
   expect(costing.finance.installation).toEqual({
     kind: "package",
-    factor: { value: 1, provenance: "library_default" },
+    factor: {
+      value: 1,
+      provenance: "library_default",
+      source: "WaterTAP native installation",
+    },
   });
+});
+it("formats non-HDA unit targets without raw codes or backend labels", () => {
+  expect(
+    targetLabel({
+      target: "P1.outlet.flow_vol[0]",
+      label: "P1 · outlet flow vol (0)",
+      unit_id: "P1",
+      units: "m**3/s",
+      fixed: false,
+      value: 0.1,
+      can_sweep: false,
+    }),
+  ).toBe("Pump 1 · Outlet Volumetric Flow · m³/s");
+  expect(
+    targetLabel({
+      target: "pump.flow_vol",
+      label: "pump · flow vol",
+      unit_id: "pump",
+      units: "m**3/s",
+      fixed: false,
+      value: 0.1,
+      can_sweep: false,
+    }),
+  ).toBe("Pump · Volumetric Flow · m³/s");
 });
 it("keeps all three constant percentiles inside the plot", () => {
   render(

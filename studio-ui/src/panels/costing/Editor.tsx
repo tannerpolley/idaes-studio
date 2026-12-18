@@ -18,7 +18,11 @@ const packages = {
   watertap: "WaterTAP",
   custom: "Project costing",
 };
-const packageFactor = (): A => ({ value: 1, provenance: "library_default" });
+const packageFactor = (pkg: PackageId): A => ({
+  value: 1,
+  provenance: "library_default",
+  source: packages[pkg] + " native installation",
+});
 function StringList({
   label,
   value,
@@ -83,7 +87,7 @@ export function preset(data: Packages): CostingSpec {
       operating_hours: example(8000),
       installation: {
         kind: native ? "package" : "lang",
-        factor: native ? packageFactor() : example(3),
+        factor: native && pkg ? packageFactor(pkg.id) : example(3),
       },
       working_capital_fraction: example(0.1),
       fixed_om_fraction: example(0.03),
@@ -279,7 +283,7 @@ export function Editor({
             b.cepci_base = index(data, year);
           }
           if (v === "watertap" || v === "prommis")
-            f.installation = { kind: "package", factor: packageFactor() };
+            f.installation = { kind: "package", factor: packageFactor(v) };
           else if (f.installation.kind === "package")
             f.installation = { kind: "lang", factor: example(3) };
           save();
@@ -579,7 +583,7 @@ export function Editor({
           set={(v) =>
             edit(f.installation.factor, () => {
               f.installation.kind = v;
-              if (v === "package") f.installation.factor = packageFactor();
+              if (v === "package") f.installation.factor = packageFactor(d.package);
             })
           }
         />

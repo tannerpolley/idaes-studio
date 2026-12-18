@@ -96,13 +96,16 @@ export function PickOne<T extends string>({
 }
 
 export function targetLabel(t: Target) {
+  const path =
+    t.unit_id && !t.target.startsWith("fs.") ? "fs." + t.target : t.target;
   const unit = t.unit_id && formatUnitName(t.unit_id);
   const name =
+    !t.label.includes(" · ") &&
     unit &&
     t.label.toLowerCase().includes(unit.toLowerCase()) &&
     !t.target.includes("[")
       ? t.label
-      : qualified(t.target);
+      : qualified(path);
   return name + " · " + unitName(t.units);
 }
 export function title(value: string) {
