@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { continuationSolve } from "../state/commands";
 import { useStudioStore } from "../state/studioStore";
-import { qualified, unitName } from "../utils/engineeringFormat";
+import {
+  isInternal,
+  isKeySpec,
+  qualified,
+  unitName,
+} from "../utils/engineeringFormat";
 import { locked, runAction } from "./MenuBar";
 
 export function ContinuationDialog({ onClose }: { onClose: () => void }) {
@@ -13,10 +18,15 @@ export function ContinuationDialog({ onClose }: { onClose: () => void }) {
     return () => element.close?.();
   }, []);
   const state = useStudioStore();
-  const variables =
+  const fixed =
     state.projection?.variables?.filter((v) => v.fixed === true) ?? [];
+  const visible = fixed.filter((v) => !isInternal(v.name));
+  const variables = (visible.length ? visible : fixed).sort(
+    (a, b) => Number(isKeySpec(b.name)) - Number(isKeySpec(a.name)),
+  );
   const [name, select] = useState(variables[0]?.name ?? "");
   const variable = variables.find((v) => v.name === name);
+  const unit = unitName(variable?.units);
   const [target, setTarget] = useState("");
   const [step, setStep] = useState("0.1");
   const stepInit = Number(step || "0.1");
@@ -80,7 +90,8 @@ export function ContinuationDialog({ onClose }: { onClose: () => void }) {
             <p>
               Current Value{" "}
               <output>
-                {variable?.value ?? "—"} {unitName(variable?.units)}
+                {variable?.value ?? "—"}
+                {unit && unit !== "—" ? ` ${unit}` : null}
               </output>
             </p>
             <label>

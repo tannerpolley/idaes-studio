@@ -322,3 +322,57 @@ it("opens equation and variable reports and enables deletion for a group of stre
     });
   }
 });
+
+it("prioritizes process specifications and omits internal parameters and dimensionless units", () => {
+  workstation();
+  const temperature = "fs.T_FEED.properties[0.0].temperature";
+  const ratio = "fs.M101.ratio";
+  act(() =>
+    setStudio({
+      activeRibbonTab: "Initialization",
+      projection: {
+        rev: 1,
+        state_seq: 1,
+        struct_hash: "abc",
+        dof: 0,
+        variables: [
+          {
+            name: "fs.gas.PR_kappa[benzene,benzene]",
+            fixed: true,
+            value: 0,
+            units: "1",
+          },
+          { name: ratio, fixed: true, value: 0, units: "dimensionless" },
+          { name: temperature, fixed: true, value: 300, units: "K" },
+        ],
+      },
+    }),
+  );
+  fireEvent.click(screen.getByText("Continuation Solve…"));
+  const modal = within(screen.getByRole("dialog"));
+  const select = modal.getByLabelText<HTMLSelectElement>("Specified Variable");
+  expect(Array.from(select.options, (option) => option.value)).toEqual([
+    temperature,
+    ratio,
+  ]);
+  expect(select.value).toBe(temperature);
+  fireEvent.change(select, { target: { value: ratio } });
+  expect(modal.getByRole("status").textContent).toBe("0");
+});
+
+it("only enables ribbon deletion when equipment or streams are selected", () => {
+  workstation();
+  const remove = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Delete Selection",
+  });
+  act(() => setStudio({ selectedEnergyId: "H101.heat_duty" }));
+  expect(remove.disabled).toBe(true);
+  const energy = ["H101.heat_duty", "P1.work"];
+  act(() => setStudio({ multiSelection: { units: [], arcs: [], energy } }));
+  expect(remove.disabled).toBe(true);
+  act(() =>
+    setStudio({ multiSelection: { units: [], arcs: ["a01"], energy } }),
+  );
+  expect(remove.disabled).toBe(false);
+  expect(screen.getByText("1 Stream · 2 Energy Selected")).toBeTruthy();
+});

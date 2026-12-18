@@ -60,12 +60,8 @@ export function Ribbon() {
   const [continuation, showContinuation] = useState(false);
   const units =
     s.multiSelection?.units ?? (s.selectedUnitId ? [s.selectedUnitId] : []);
-  const hasSelection =
-    units.length ||
-    s.selectedArcId ||
-    s.selectedEnergyId ||
-    s.multiSelection?.arcs.length ||
-    s.multiSelection?.energy.length;
+  const canDelete =
+    units.length || s.selectedArcId || s.multiSelection?.arcs.length;
   const dof = s.projection?.dof;
   function tool(
     title: string,
@@ -118,7 +114,7 @@ export function Ribbon() {
                   "Delete Selection",
                   Trash2,
                   () => commands.requestCanvas("delete"),
-                  busy || !hasSelection,
+                  busy || !canDelete,
                 )}
                 <span className="group-label">Equipment</span>
               </div>
@@ -223,15 +219,18 @@ export function Ribbon() {
                 <span className="group-label">Run</span>
               </div>
               <div className="init-actions">
-                <span
-                  style={{
-                    color:
-                      dof && s.projection?.mode !== "optimize"
-                        ? "var(--danger)"
-                        : undefined,
-                  }}
-                >
-                  Degrees of Freedom {dof ?? "—"}
+                <span className="init-metric">
+                  Degrees of Freedom{" "}
+                  <strong
+                    style={{
+                      color:
+                        dof && s.projection?.mode !== "optimize"
+                          ? "var(--danger)"
+                          : undefined,
+                    }}
+                  >
+                    {dof ?? "—"}
+                  </strong>
                 </span>
                 {tool(
                   "Check Conditioning",
