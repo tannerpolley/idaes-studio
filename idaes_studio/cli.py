@@ -126,3 +126,19 @@ def export(**kwargs):
 def token(project_dir):
     """Print the local project's bearer token."""
     click.echo(_run("server", "get_token", project_dir=project_dir))
+
+
+@main.command("import-dwsim")
+@click.argument("file", type=click.Path(path_type=Path))
+@click.option("--project", required=True, type=click.Path(path_type=Path), metavar="NEW_DIR")
+@click.option("--validate", is_flag=True, help="Solve and verify the standalone export.")
+@click.option("--reference", type=click.Path(path_type=Path), help="Compare live JSON evidence. Implies --validate.")
+@click.option("--allow-if97-to-iapws95", is_flag=True, help="Allow the model change for subcooled pure water.")
+def import_dwsim_command(file, project, **options):
+    """Convert a DWSIM .dwxmz or .dwxml file into an empty Studio project."""
+    from idaes_studio.importers.dwsim import import_dwsim
+
+    report=import_dwsim(file,project,**options)
+    if report.status in ("rejected","validation_failed"):
+        raise click.ClickException(report.diagnostics[-1] if report.diagnostics else report.unsupported[0].reason)
+    click.echo(f"{report.status}: {project / 'import-report.json'}")
