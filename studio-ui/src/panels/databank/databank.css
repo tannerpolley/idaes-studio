@@ -1,0 +1,153 @@
+.db-editor {
+  min-width: 0;
+  margin: 14px 0 20px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.db-editor legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.db-editor label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 500;
+}
+.db-editor :is(input:not([type="radio"]), select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 3px 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font: inherit;
+}
+.db-editor :is(input, button, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.db-row,
+.db-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.db-row label {
+  flex: 1 1 140px;
+}
+.db-row label:has(input),
+.db-row label:last-child:has(select) {
+  flex-grow: 2;
+}
+.db-scroll {
+  overflow: auto;
+}
+.db-results {
+  max-height: 230px;
+}
+.db-results > table > thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.db-scroll table {
+  min-width: 460px;
+}
+.db-editor table button {
+  color: var(--accent);
+}
+.db-tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 5px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.db-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: 6px;
+}
+.db-methods label {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  padding: 9px 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.db-methods input {
+  margin: 1px 4px;
+  accent-color: var(--accent);
+}
+.db-methods label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+.db-methods label:has(:disabled),
+.db-editor small,
+.db-editor [data-origin="default"] input {
+  color: var(--muted);
+}
+.db-editor small {
+  display: block;
+  line-height: 1.4;
+  margin-top: 4px;
+  font-size: 11px;
+}
+.db-editor td input[type="number"] {
+  min-width: 84px;
+  text-align: right;
+}
+.db-editor [data-origin="override"] input {
+  font-weight: 700;
+}
+.db-editor [data-origin="override"] .db-tag {
+  color: var(--ok);
+  margin-top: 4px;
+}
+.db-editor :is([role="alert"], [data-severity="error"]) {
+  color: var(--danger);
+}
+.db-actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  margin: 16px 0 0;
+  padding-top: 10px;
+}
+.db-actions button {
+  min-width: 76px;
+}
+.db-actions .db-primary {
+  color: var(--ink);
+  background: var(--accent);
+}
+.db-editor button:disabled {
+  opacity: 0.55;
+}
+.db-editor .db-scroll :is(th, td) {
+  overflow-wrap: normal;
+}
+.db-editor td[data-origin] {
+  width: 104px;
+  min-width: 104px;
+}
+.db-editor td[data-origin] input {
+  width: 86px;
+}
+.db-editor .db-scroll th:first-child {
+  min-width: 90px;
+}
+.db-editor .db-scroll th:last-child {
+  min-width: 85px;
+}
