@@ -1,6 +1,11 @@
 """Structural, independent shortcut and solved-column regressions."""
 
 import json
+import asyncio
+import math
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from pyomo.environ import Constraint, value
@@ -18,7 +23,7 @@ from idaes_studio.distillation.contracts import (
     Purity,
     Recovery,
 )
-from idaes_studio.distillation.facade import Snapshot, _declaration
+from idaes_studio.distillation.facade import Snapshot, _declaration, DistillationFacade
 from idaes_studio.distillation.fug import estimate, split, feed_state
 from idaes_studio.distillation.profiles import balances, extract_profile
 from idaes_studio.kernel.builder import build_model
@@ -40,6 +45,11 @@ def test_workspace_rules():
     doc = document()
     assert load_flowsheet(dump_flowsheet(doc)) == doc
     assert resolve_ref(NATIVE) is TrayColumn
+    native = doc.model_copy(deep=True)
+    native.units["col"].type_id = NATIVE
+    assert _declaration(native, "col")[0].fug_unavailable_reason == (
+        "Warm starts require a Studio tray distillation column"
+    )
     with pytest.raises(ValueError):
         resolve_ref("distillation:Other")
     spec = document("product").units["col"].config["product_specs"][0]
@@ -68,8 +78,39 @@ def test_workspace_rules():
 
 
 @pytest.mark.component
-def test_arcs_and_dof(tmp_path, monkeypatch):
-    model = build_model(document("connected"), tmp_path)
+@pytest.mark.parametrize(
+    "source,dest",
+    [
+        ("source.outlet", "col.feed"),
+        ("fs.source.outlet", "col.feed"),
+        ("source.outlet", "fs.col.feed"),
+        ("fs.source.outlet", "fs.col.feed_tray.feed"),
+        ("source.outlet", "col.feed_tray.feed"),
+    ],
+)
+def test_arcs_and_dof(tmp_path, monkeypatch, inputs, source, dest):
+    data = document("connected").model_dump()
+    data["arcs"]["a"].update(source=source, destination=dest)
+    doc = FlowsheetDocument.model_validate(data)
+    model = build_model(doc, tmp_path)
+    service = SimpleNamespace(
+        document=doc,
+        rev=0,
+        state_seq=0,
+        latest_run=None,
+        _write=nullcontext,
+        supervisor=SimpleNamespace(
+            request=AsyncMock(return_value=variables_in(capture_checkpoint(model)))
+        ),
+    )
+    snap = asyncio.run(DistillationFacade(service)._snapshot("col", inputs))
+    assert snap.source == "source"
+    if dest == "fs.col.feed_tray.feed":
+        result = snap.fug(inputs)
+        assert (
+            result.distillate.flow_mol_s + result.bottoms.flow_mol_s
+            == pytest.approx(40)
+        )
     c = model.fs.col
     assert_units_consistent(model)
     assert degrees_of_freedom(model) == 0
@@ -127,6 +168,19 @@ def test_zero_reference():
 def test_shortcut(tmp_path, inputs):
     c = build_model(document(), tmp_path).fs.col
     est = FugEstimate.model_validate(estimate(c, inputs))
+    near = estimate(c, inputs.model_copy(update={"reflux_ratio": est.r_min + 1e-5}))
+    x = (near["reflux_ratio"] - est.r_min) / (near["reflux_ratio"] + 1)
+    exponent = (1 + 54.4 * x) * (1 - x) / ((11 + 117.2 * x) * math.sqrt(x))
+    assert near["n_equilibrium"] == pytest.approx(
+        (est.n_min + 1) * math.exp(exponent) - 1, rel=1e-12
+    )
+    with pytest.raises(ValueError, match="Gilliland.*numerical domain"):
+        estimate(
+            c,
+            inputs.model_copy(
+                update={"reflux_ratio": math.nextafter(est.r_min, math.inf)}
+            ),
+        )
     assert est.q == pytest.approx(0.583114, abs=3e-6)
     assert 1 < est.theta < est.relative_volatility["benzene"]
     assert sum(
@@ -189,6 +243,7 @@ def test_benchmark(variant, tmp_path, inputs, record_property):
     record_property(variant, json.dumps(evidence))
     print("BENCHMARK", variant, json.dumps(evidence))
     assert p.summary.balances.passed
+    check_balances(c, p.summary.balances)
     assert p.summary.condenser_duty_W < 0 < p.summary.reboiler_duty_W
     assert len(p.stages) == 12 and p.stages[5].role == "feed"
     assert [s.idaes_tray_index for s in p.stages] == [None, *range(1, 11), None]
@@ -247,13 +302,16 @@ def test_options(variant, tmp_path, inputs):
     c.initialize(fug=estimate(c, inputs) if variant == "product" else None)
     p = extract_profile(c, status="converged")
     assert p.summary.balances.passed
+    check_balances(c, p.summary.balances)
     if variant == "side":
         assert p.stages[4].heat_duty_W == 100
         assert p.stages[1].pressure_drop_Pa == pytest.approx(-300)
         assert p.stages[-1].pressure_drop_Pa == pytest.approx(0)
         assert p.summary.distillate.flow_mol_s + p.summary.bottoms.flow_mol_s < 39.6
         c.rectification_section[3].liq_side_sf.fix(0)
-        assert not extract_profile(c, status="converged").summary.balances.passed
+        disturbed = extract_profile(c, status="converged").summary.balances
+        assert not disturbed.passed
+        check_balances(c, disturbed)
     elif variant in ("product", "product_auto"):
         assert p.summary.distillate.mole_frac["benzene"] == pytest.approx(
             0.88, abs=1e-8
@@ -321,3 +379,113 @@ def test_seed_transfer_and_cleanup(tmp_path, inputs, monkeypatch):
     assert all(eq.active for eq in c.product_equations.values())
     assert not any(r.fixed for r in c.operating_ratios().values())
     assert degrees_of_freedom(c) == 0
+
+
+def check_balances(c, actual):
+    feed = c.feed_tray.properties_in_feed[0]
+    cond, reb = c.condenser, c.reboiler
+    streams = [
+        (cond.distillate, cond.control_volume.properties_out[0], "Liq"),
+        (reb.bottoms, reb.control_volume.properties_out[0], "Liq"),
+    ]
+    if hasattr(cond, "vapor_outlet"):
+        streams.append(
+            (cond.vapor_outlet, cond.control_volume.properties_out[0], "Vap")
+        )
+    duties = [value(u.heat_duty[0]) for u in (cond, reb)]
+    for tray in [
+        *c.rectification_section.values(),
+        c.feed_tray,
+        *c.stripping_section.values(),
+    ]:
+        if hasattr(tray, "heat_duty"):
+            duties.append(value(tray.heat_duty[0]))
+        for name, phase in (("liq_side_draw", "Liq"), ("vap_side_draw", "Vap")):
+            if hasattr(tray, name):
+                streams.append((getattr(tray, name), tray.properties_out[0], phase))
+
+    incoming = {
+        i: value(feed.flow_mol * feed.mole_frac_comp[i])
+        for i in feed.params.component_list
+    }
+    mw = {i: value(feed.params.get_component(i).mw) for i in incoming}
+    residual = {
+        i: flow
+        - math.fsum(
+            value(port.flow_mol[0] * port.mole_frac_comp[0, i])
+            for port, _, _ in streams
+            if value(port.flow_mol[0])
+        )
+        for i, flow in incoming.items()
+    }
+    mol = math.fsum(residual.values())
+    mass = math.fsum(mw[i] * residual[i] for i in incoming)
+    hin = math.fsum(
+        value(feed.flow_mol_phase[p] * feed.enth_mol_phase[p])
+        for p in feed.params.phase_list
+    )
+    hout = [
+        value(port.flow_mol[0] * state.enth_mol_phase[phase])
+        for port, state, phase in streams
+    ]
+    energy = hin + math.fsum(duties) - math.fsum(hout)
+    assert actual.component_residual_mol_s == residual
+    assert actual.molar_residual_mol_s == mol
+    assert actual.mass_residual_kg_s == mass
+    assert actual.energy_residual_W == energy
+    assert actual.relative_component == {
+        i: abs(residual[i]) / incoming[i] for i in incoming
+    }
+    assert actual.relative_molar == abs(mol) / math.fsum(incoming.values())
+    assert actual.relative_mass == abs(mass) / math.fsum(
+        mw[i] * incoming[i] for i in incoming
+    )
+    assert actual.relative_energy == abs(energy) / max(
+        abs(hin), math.fsum(map(abs, hout)), math.fsum(map(abs, duties))
+    )
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("variant", ["partial", "side"])
+def test_dry_product(tmp_path, variant):
+    c = build_model(document(variant), tmp_path).fs.col
+    state = (
+        c.condenser.control_volume if variant == "partial" else c.stripping_section[7]
+    ).properties_out[0]
+    state.flow_mol_phase["Vap"].set_value(0)
+    p = extract_profile(c, status="failed")
+    assert len(p.stages) == 12 and not p.summary.balances.passed
+    assert math.isfinite(p.summary.balances.energy_residual_W)
+    if variant == "partial":
+        assert p.summary.vapor_product.flow_mol_s == 0
+        assert set(p.summary.vapor_product.mole_frac.values()) == {0}
+
+
+@pytest.mark.component
+def test_reference_decision_order(tmp_path, monkeypatch):
+    from idaes_studio.distillation.codegen_support import column_reference
+    from idaes_studio.distillation.model import StudioTrayColumnData
+
+    data = document().model_dump()
+    target = "col.condenser.reflux_ratio"
+    data.update(
+        mode="optimize",
+        optimization=dict(decisions=[target], objective=dict(target=target)),
+    )
+    doc = FlowsheetDocument.model_validate(data)
+    events = []
+
+    def initialize(col):
+        assert col.condenser.reflux_ratio.fixed
+        events.append("initialize")
+
+    def solve(self, model):
+        assert not model.fs.col.condenser.reflux_ratio.fixed
+        assert model.objective.expr is model.fs.col.condenser.reflux_ratio
+        events.append("solve")
+        return SimpleNamespace(solution_status=SolutionStatus.optimal)
+
+    monkeypatch.setattr(StudioTrayColumnData, "initialize", initialize)
+    monkeypatch.setattr(Ipopt, "solve", solve)
+    column_reference(doc, tmp_path)
+    assert events == ["initialize", "solve"]

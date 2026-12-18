@@ -176,6 +176,15 @@ def condenser_pair(config):
     return kind, temp
 
 
+def feed_sources(doc, name):
+    return [
+        a.source.removeprefix("fs.")
+        for a in doc.arcs.values()
+        if a.destination.removeprefix("fs.")
+        in (name + ".feed", name + ".feed_tray.feed")
+    ]
+
+
 def validate_columns(doc):
     for name, unit in doc.units.items():
         if unit.type_id != COLUMN:
@@ -201,12 +210,7 @@ def validate_columns(doc):
             or bank.get("state", "FTPx") not in (None, "FTPx")
         ):
             raise ValueError("Columns require two-phase FTPx")
-        feeds = [
-            a.source.removeprefix("fs.")
-            for a in doc.arcs.values()
-            if a.destination.removeprefix("fs.")
-            in (name + ".feed", name + ".feed_tray.feed")
-        ]
+        feeds = feed_sources(doc, name)
         if len(feeds) > 1:
             raise ValueError("Only one feed is supported")
         fixed = {}

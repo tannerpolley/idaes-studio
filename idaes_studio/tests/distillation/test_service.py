@@ -138,3 +138,42 @@ def test_intervening_edit_and_cancel(tmp_path, inputs):
         s.solve_flowsheet.assert_not_awaited()
 
     asyncio.run(exercise())
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_unpublished_solve(tmp_path, inputs):
+    est = FugEstimate.model_validate(
+        estimate(build_model(document(), tmp_path).fs.col, inputs)
+    )
+    s = SimpleNamespace(rev=0, state_seq=0, _writer=asyncio.Lock(), active_job=None)
+    facade = DistillationFacade(s)
+    facade.fug = AsyncMock(return_value=est)
+
+    async def initialize(**kwargs):
+        s.state_seq += 1
+        return SimpleNamespace(job_id="init", status="converged", error=None)
+
+    s.initialize_flowsheet = initialize
+    for status in ("failed", "infeasible", "timeout"):
+        s.state_seq = 0
+        s.solve_flowsheet = AsyncMock(
+            return_value=SimpleNamespace(
+                job_id="solve",
+                status=status,
+                error=SimpleNamespace(message="No publication"),
+            )
+        )
+        result = asyncio.run(facade.warm_start("col", inputs))
+        assert result.status == status and result.message == "No publication"
+        assert result.estimate == est and result.profile is None
+        assert (result.initialization_job_id, result.solve_job_id) == ("init", "solve")
+
+    async def conflicting_solve(**kwargs):
+        s.rev += 1
+        return SimpleNamespace(job_id="solve", status="failed", error=None)
+
+    s.state_seq = 0
+    s.solve_flowsheet = conflicting_solve
+    with pytest.raises(StudioError, match="changed"):
+        asyncio.run(facade.warm_start("col", inputs))

@@ -98,13 +98,18 @@ def extract_profile(col, *, rev=0, state_seq=0, status="unverified", info=None):
 
     def external(port, state, phase):
         rate = value(port.flow_mol[0])
-        x = {i: value(port.mole_frac_comp[0, i]) for i in components}
+        # Port fractions can divide by the absent phase's molar flow.
+        if rate == 0 or value(state.flow_mol_phase[phase]) == 0:
+            rate = 0.0
+            x = dict.fromkeys(components, 0.0)
+        else:
+            x = {i: value(port.mole_frac_comp[0, i]) for i in components}
         product = Product(
             flow_mol_s=rate,
             mole_frac=x,
             recovery={i: rate * x[i] / v if v else None for i, v in inlet.items()},
         )
-        outputs.append((product, value(state.enth_mol_phase[phase])))
+        outputs.append((product, value(state.enth_mol_phase[phase]) if rate else 0.0))
         return product
 
     cond, reb = col.condenser, col.reboiler
