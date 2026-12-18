@@ -40,6 +40,7 @@ from idaes_studio.chat import providers
 from idaes_studio.cli import main
 from idaes_studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
 from idaes_studio.mcp.stdio_bridge import discover
+from idaes_studio.mcp.tools_databank import DATABANK_TOOLS
 from idaes_studio.server import create_app, get_token
 from idaes_studio.server.security import StudioGuard
 from idaes_studio.workspace import (
@@ -150,14 +151,29 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
             app.state.server_info["mcp_url"], project
         ) as client:
             tools = await client.list_tools()
-            assert {t.name for t in tools} == TOOLS == TOOL_MODELS.keys()
-            assert len(tools) == 11
+            assert {t.name for t in tools} == TOOLS | DATABANK_TOOLS
+            assert TOOLS == TOOL_MODELS.keys()
+            assert len(tools) == 14
             serialized = json.dumps(
-                [t.model_dump(mode="json", by_alias=True) for t in tools]
+                [t.model_dump(mode="json", by_alias=True) for t in tools],
             )
-            assert len(serialized) <= 12000
+            # The original 11 tools occupied 11,933 bytes with default JSON spacing.
+            print("MCP_BYTES", len(serialized.encode()))
+            assert len(serialized.encode()) <= 14500
+            tool = next(t for t in tools if t.name == "databank_validate_package")
+            spec = tool.input_schema["properties"]["spec"]
+            assert set(spec["required"]) == {"method", "components"}
+            assert {
+                "method",
+                "components",
+                "phases",
+                "state",
+                "bounds",
+                "bips",
+            } <= spec["properties"].keys()
             for tool in tools:
-                assert tool.input_schema == tool_input_schema(tool.name)
+                if tool.name in TOOL_MODELS:
+                    assert tool.input_schema == tool_input_schema(tool.name)
             assert {str(r.uri) for r in await client.list_resources()} == RESOURCES
             for uri in RESOURCES:
                 data = json.loads((await client.read_resource(uri))[0].text)
@@ -243,7 +259,7 @@ def test_stdio_boot_and_proxy(project):
             assert info
             async with _client(info["mcp_url"], project) as direct:
                 tools = await proxy.list_tools()
-                assert {t.name for t in tools} == TOOLS
+                assert {t.name for t in tools} == TOOLS | DATABANK_TOOLS
                 assert {t.name: t.input_schema for t in tools} == {
                     t.name: t.input_schema for t in await direct.list_tools()
                 }
@@ -351,7 +367,9 @@ def test_chat_through_mcp(project, monkeypatch, backend):
     def respond(request):
         body = json.loads(request.content)
         requests.append(body)
-        assert {tool.get("function", tool)["name"] for tool in body["tools"]} == TOOLS
+        assert {tool.get("function", tool)["name"] for tool in body["tools"]} == (
+            TOOLS | DATABANK_TOOLS
+        )
         assert get_token(project) not in request.headers.values()
         if backend == "openai":
             assert request.url.path == "/v1/chat/completions"

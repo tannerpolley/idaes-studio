@@ -1,0 +1,6260 @@
+{
+  "nrtl": [
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3044,
+      "b_ij": -164.81310291877531,
+      "b_ji": 129.27704783387958,
+      "pair": [
+        "acetic_acid",
+        "c_1_propanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.305,
+      "b_ij": -96.00236068862058,
+      "b_ji": -17.208648709010642,
+      "pair": [
+        "acetic_acid",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3051,
+      "b_ij": -109.26209475240638,
+      "b_ji": 8.376843964387204,
+      "pair": [
+        "acetic_acid",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2971,
+      "b_ij": -199.5232741052929,
+      "b_ji": 446.13949277986086,
+      "pair": [
+        "acetone",
+        "benzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3054,
+      "b_ij": -327.69198091664146,
+      "b_ji": 151.89123044978064,
+      "pair": [
+        "acetone",
+        "chloroform"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2925,
+      "b_ij": 216.3192324748812,
+      "b_ji": 366.1671903308434,
+      "pair": [
+        "acetone",
+        "cyclohexane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3006,
+      "b_ij": 22.831372166559106,
+      "b_ji": 188.88330093290168,
+      "pair": [
+        "acetone",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3003,
+      "b_ij": 59.42031348139431,
+      "b_ji": 149.0753649061816,
+      "pair": [
+        "acetone",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3086,
+      "b_ij": -379.9079519467007,
+      "b_ji": -141.09420246098443,
+      "pair": [
+        "acetone",
+        "phenol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.295,
+      "b_ij": -124.77288075539218,
+      "b_ji": 366.09734345959384,
+      "pair": [
+        "acetone",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5663,
+      "b_ij": 409.6929122710524,
+      "b_ji": 666.7541568707342,
+      "pair": [
+        "acetone",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2964,
+      "b_ij": 170.17032775044984,
+      "b_ji": 266.56882285584066,
+      "pair": [
+        "acetonitrile",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.298,
+      "b_ij": 554.8194631759159,
+      "b_ji": 2.67883886462733,
+      "pair": [
+        "acetonitrile",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2981,
+      "b_ij": 158.3067762823564,
+      "b_ji": 172.9586671855665,
+      "pair": [
+        "acetonitrile",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2938,
+      "b_ij": 711.0513143557968,
+      "b_ji": -105.69190312809268,
+      "pair": [
+        "acetonitrile",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.9353,
+      "b_ij": 397.9082656258116,
+      "b_ji": 364.3789997185556,
+      "pair": [
+        "acetonitrile",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2994,
+      "b_ij": 656.5038769050843,
+      "b_ji": -170.21305108884388,
+      "pair": [
+        "acrylonitrile",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3023,
+      "b_ij": 300.938515705993,
+      "b_ji": -65.63608115917107,
+      "pair": [
+        "acrylonitrile",
+        "styrene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.299,
+      "b_ij": -89.74739220918428,
+      "b_ji": 390.93469965253905,
+      "pair": [
+        "aniline",
+        "benzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3005,
+      "b_ij": -263.2076686257424,
+      "b_ji": 917.5474499270154,
+      "pair": [
+        "aniline",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2989,
+      "b_ij": 193.23781052212655,
+      "b_ji": 122.60757742470034,
+      "pair": [
+        "aniline",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2992,
+      "b_ij": 520.5352673245051,
+      "b_ji": -130.543651399696,
+      "pair": [
+        "aniline",
+        "m_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3008,
+      "b_ij": 59.00113160998984,
+      "b_ji": 205.1847454669208,
+      "pair": [
+        "aniline",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.295,
+      "b_ij": 445.4094722026142,
+      "b_ji": -59.55628339934568,
+      "pair": [
+        "aniline",
+        "p_cymene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2972,
+      "b_ij": 205.41844061827757,
+      "b_ji": 156.99402748531816,
+      "pair": [
+        "aniline",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.0235,
+      "b_ij": -3719.570732530295,
+      "b_ji": 6021.2871162947,
+      "pair": [
+        "aniline",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.1704,
+      "b_ij": -724.0767494047856,
+      "b_ji": 1740.3740883513713,
+      "pair": [
+        "anisole",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3214,
+      "b_ij": 774.1259577675057,
+      "b_ji": -412.43490518713384,
+      "pair": [
+        "benzene",
+        "bromobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3035,
+      "b_ij": 29.603851614245542,
+      "b_ji": -19.903640920663282,
+      "pair": [
+        "benzene",
+        "c_1_2_dichloroethane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3012,
+      "b_ij": -79.15990483413701,
+      "b_ji": 299.7485021531751,
+      "pair": [
+        "benzene",
+        "c_1_nitropropane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2899,
+      "b_ij": 439.93560108307463,
+      "b_ji": 143.8087699124902,
+      "pair": [
+        "benzene",
+        "c_1_propanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3068,
+      "b_ij": 547.7430391299962,
+      "b_ji": -224.644093861458,
+      "pair": [
+        "benzene",
+        "c_2_nitropropane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3008,
+      "b_ij": 217.16559740827276,
+      "b_ji": 81.16644240200998,
+      "pair": [
+        "benzene",
+        "carbon_disulfide"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3055,
+      "b_ij": 42.2811090680065,
+      "b_ji": -2.4869612565042503,
+      "pair": [
+        "benzene",
+        "carbon_tetrachloride"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3061,
+      "b_ij": -145.03471333999988,
+      "b_ji": 89.00901818768155,
+      "pair": [
+        "benzene",
+        "chloroform"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3693,
+      "b_ij": 964.0266176312819,
+      "b_ji": -407.8610422032569,
+      "pair": [
+        "benzene",
+        "cumene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2813,
+      "b_ij": -21.237323650295064,
+      "b_ji": 26.344146442100588,
+      "pair": [
+        "benzene",
+        "diethylamine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.6691,
+      "b_ij": 407.8815735602236,
+      "b_ji": 205.59768741610984,
+      "pair": [
+        "benzene",
+        "dimethyl_sulfoxide"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.297,
+      "b_ij": 526.9694322798201,
+      "b_ji": 128.5016871766647,
+      "pair": [
+        "benzene",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3034,
+      "b_ij": -35.64666273835877,
+      "b_ji": 28.72890381135124,
+      "pair": [
+        "benzene",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2957,
+      "b_ij": 246.6124445280667,
+      "b_ji": 281.8133554036523,
+      "pair": [
+        "benzene",
+        "ethylenediamine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2878,
+      "b_ij": -228.55587090511065,
+      "b_ji": 309.62121650284075,
+      "pair": [
+        "benzene",
+        "m_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4893,
+      "b_ij": 550.9527242805113,
+      "b_ji": 383.3301467062124,
+      "pair": [
+        "benzene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.1563,
+      "b_ij": 452.09237857333784,
+      "b_ji": -324.5047896792737,
+      "pair": [
+        "benzene",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3013,
+      "b_ij": -93.24376152793371,
+      "b_ji": 148.169167170257,
+      "pair": [
+        "benzene",
+        "methyl_iodide"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3251,
+      "b_ij": 352.4598424920105,
+      "b_ji": -226.76451000976175,
+      "pair": [
+        "benzene",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3074,
+      "b_ij": 370.7654594620951,
+      "b_ji": -126.51170553144381,
+      "pair": [
+        "benzene",
+        "n_n_dimethylformamide"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3032,
+      "b_ij": -96.69026179091341,
+      "b_ji": 71.20828137555625,
+      "pair": [
+        "benzene",
+        "n_propylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.311,
+      "b_ij": 659.8850592726159,
+      "b_ji": -263.3454501340143,
+      "pair": [
+        "benzene",
+        "nitrobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3004,
+      "b_ij": 265.34192331121733,
+      "b_ji": -28.760556320008313,
+      "pair": [
+        "benzene",
+        "nitroethane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2961,
+      "b_ij": 137.6365307243611,
+      "b_ji": 264.1414427921027,
+      "pair": [
+        "benzene",
+        "nitromethane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.283,
+      "b_ij": 725.6285274802357,
+      "b_ji": -435.57168128857336,
+      "pair": [
+        "benzene",
+        "p_dichlorobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3056,
+      "b_ij": -25.293575022015215,
+      "b_ji": 7.154775327285452,
+      "pair": [
+        "benzene",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2986,
+      "b_ij": 187.91233884301585,
+      "b_ji": 160.11866853467203,
+      "pair": [
+        "benzene",
+        "phenol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2795,
+      "b_ij": 272.2847928929465,
+      "b_ji": -160.9460620916507,
+      "pair": [
+        "benzene",
+        "pyridine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.311,
+      "b_ij": -323.8720414378523,
+      "b_ji": 488.3375203028867,
+      "pair": [
+        "benzene",
+        "styrene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3045,
+      "b_ij": -174.75344997374322,
+      "b_ji": 253.4198977333313,
+      "pair": [
+        "benzene",
+        "thiophene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3033,
+      "b_ij": 55.91559071838881,
+      "b_ji": -61.012198153664315,
+      "pair": [
+        "benzene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3064,
+      "b_ij": 70.70611860307783,
+      "b_ji": -64.14061334951944,
+      "pair": [
+        "benzene",
+        "trichloroethylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3037,
+      "b_ij": 65.72354071409316,
+      "b_ji": -13.75268791880117,
+      "pair": [
+        "benzene",
+        "triethylamine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4995,
+      "b_ij": 679.1880070361418,
+      "b_ji": 413.043750500714,
+      "pair": [
+        "bromobenzene",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3049,
+      "b_ij": 7.5799958330919095,
+      "b_ji": -23.88893833816011,
+      "pair": [
+        "bromobenzene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3261,
+      "b_ij": -330.0620945974673,
+      "b_ji": 441.96558868120866,
+      "pair": [
+        "c_1_2_3_trimethylbenzene",
+        "c_1_2_4_trimethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2956,
+      "b_ij": 320.5471693361193,
+      "b_ji": 183.20190207774726,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "c_1_propanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2926,
+      "b_ij": 472.7178879148051,
+      "b_ji": 167.74833213572026,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2921,
+      "b_ij": 513.3559348839848,
+      "b_ji": 175.424090646037,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.287,
+      "b_ij": 361.4393421697158,
+      "b_ji": -241.1413411159614,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "o_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2733,
+      "b_ij": 426.78974559971965,
+      "b_ji": -280.747989329282,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3097,
+      "b_ij": -109.58953970285403,
+      "b_ji": 126.59513933009792,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2986,
+      "b_ij": 465.40253523438025,
+      "b_ji": -30.786769771641094,
+      "pair": [
+        "c_1_2_propylene_oxide",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.467,
+      "b_ij": 680.8861716738867,
+      "b_ji": 307.38118507142434,
+      "pair": [
+        "c_1_3_butadiene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3152,
+      "b_ij": -226.7435760771682,
+      "b_ji": 224.91497693634037,
+      "pair": [
+        "c_1_4_butanediol",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5778,
+      "b_ij": 966.2520556962269,
+      "b_ji": 659.670184531812,
+      "pair": [
+        "c_1_4_butanediol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2988,
+      "b_ij": 56.27951908501512,
+      "b_ji": 254.40952926791,
+      "pair": [
+        "c_1_4_dioxane",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2985,
+      "b_ij": 38.631308113493304,
+      "b_ji": 305.6580607448178,
+      "pair": [
+        "c_1_4_dioxane",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.292,
+      "b_ij": 276.21544066910525,
+      "b_ji": 360.28465462814955,
+      "pair": [
+        "c_1_4_dioxane",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2483,
+      "b_ij": -244.73070540450144,
+      "b_ji": 399.46437138924983,
+      "pair": [
+        "c_1_butanol",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4447,
+      "b_ij": 253.64181754760426,
+      "b_ji": 1325.3268195999854,
+      "pair": [
+        "c_1_butanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4163,
+      "b_ij": 575.6357933644858,
+      "b_ji": 661.0038672614438,
+      "pair": [
+        "c_1_heptene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.1563,
+      "b_ij": -233.89915655570724,
+      "b_ji": 1505.222468698739,
+      "pair": [
+        "c_1_hexanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5011,
+      "b_ij": 704.0950088125232,
+      "b_ji": 477.91961791062846,
+      "pair": [
+        "c_1_hexene",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4402,
+      "b_ij": 615.2378119580983,
+      "b_ji": 576.2409651754715,
+      "pair": [
+        "c_1_hexene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3353,
+      "b_ij": 408.27901634778095,
+      "b_ji": -309.81867984778563,
+      "pair": [
+        "c_1_methylnaphthalene",
+        "c_2_methylnaphthalene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4396,
+      "b_ij": 577.6020230477257,
+      "b_ji": 732.8679443330557,
+      "pair": [
+        "c_1_octene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3034,
+      "b_ij": -1.416009445312177,
+      "b_ji": -6.9774910856338375,
+      "pair": [
+        "c_1_propanol",
+        "c_2_methyl_1_propanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.631,
+      "b_ij": 270.35162473305763,
+      "b_ji": 773.7696783377887,
+      "pair": [
+        "c_1_propanol",
+        "carbon_tetrachloride"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5914,
+      "b_ij": 177.77261620887575,
+      "b_ji": 859.3924316406502,
+      "pair": [
+        "c_1_propanol",
+        "cyclohexane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2921,
+      "b_ij": 283.62323477783394,
+      "b_ji": 239.32949918559913,
+      "pair": [
+        "c_1_propanol",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3057,
+      "b_ij": -88.21076104169245,
+      "b_ji": 84.16351729962193,
+      "pair": [
+        "c_1_propanol",
+        "isopropanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3025,
+      "b_ij": 139.20843758115117,
+      "b_ji": -213.32291240656951,
+      "pair": [
+        "c_1_propanol",
+        "methacrylic_acid"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3011,
+      "b_ij": 4.798147929957382,
+      "b_ji": 12.530317349979319,
+      "pair": [
+        "c_1_propanol",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3016,
+      "b_ij": 107.3784433946138,
+      "b_ji": 74.91278229336076,
+      "pair": [
+        "c_1_propanol",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2993,
+      "b_ij": 253.66793464139283,
+      "b_ji": 63.22706860840578,
+      "pair": [
+        "c_1_propanol",
+        "methyl_methacrylate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2946,
+      "b_ij": 229.6123803156913,
+      "b_ji": 270.9894554917673,
+      "pair": [
+        "c_1_propanol",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5193,
+      "b_ij": 603.3461305180822,
+      "b_ji": 693.0830054390163,
+      "pair": [
+        "c_1_propanol",
+        "n_heptane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.294,
+      "b_ij": 241.88454604498574,
+      "b_ji": 549.5897038520766,
+      "pair": [
+        "c_1_propanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2907,
+      "b_ij": 558.223441388315,
+      "b_ji": 168.18160415406274,
+      "pair": [
+        "c_1_propanol",
+        "n_octane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3005,
+      "b_ij": 171.10520899978386,
+      "b_ji": 56.231612585426035,
+      "pair": [
+        "c_1_propanol",
+        "n_propyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.307,
+      "b_ij": -95.50382109678335,
+      "b_ji": -16.33737440871088,
+      "pair": [
+        "c_1_propanol",
+        "propionic_acid"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.311,
+      "b_ij": 188.6414536251022,
+      "b_ji": -207.4704189100255,
+      "pair": [
+        "c_1_propanol",
+        "pyridine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3003,
+      "b_ij": -152.09800335609526,
+      "b_ji": 283.04141235320265,
+      "pair": [
+        "c_1_propanol",
+        "tetrahydrofuran"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.0175,
+      "b_ij": 12.893490887305378,
+      "b_ji": 463.9688627834422,
+      "pair": [
+        "c_1_propanol",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3007,
+      "b_ij": 98.66605264528961,
+      "b_ji": 466.290214491472,
+      "pair": [
+        "c_1_propanol",
+        "trichloroethylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3067,
+      "b_ij": -219.00204677382317,
+      "b_ji": 499.0003899640521,
+      "pair": [
+        "c_1_propanol",
+        "triethylamine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4738,
+      "b_ij": 755.1670108770797,
+      "b_ji": 549.0342501310007,
+      "pair": [
+        "c_2_2_4_trimethylpentane",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4313,
+      "b_ij": 697.6989375758939,
+      "b_ji": 728.2044076283091,
+      "pair": [
+        "c_2_2_4_trimethylpentane",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2721,
+      "b_ij": 403.85435795558635,
+      "b_ji": -281.7126108530458,
+      "pair": [
+        "c_2_butanol",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3036,
+      "b_ij": 143.6399900809547,
+      "b_ji": -155.27392247591266,
+      "pair": [
+        "c_2_butanol",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3023,
+      "b_ij": 41.28624405027944,
+      "b_ji": 26.75472325948223,
+      "pair": [
+        "c_2_methyl_1_propanol",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4385,
+      "b_ij": 321.96856323043994,
+      "b_ji": 1253.5280604238214,
+      "pair": [
+        "c_2_methyl_1_propanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.0056,
+      "b_ij": -8006.452397038499,
+      "b_ji": 10037.837486139,
+      "pair": [
+        "c_2_methyl_2_butanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4569,
+      "b_ij": 710.924201101635,
+      "b_ji": 339.5587529897493,
+      "pair": [
+        "c_2_methyl_2_butene",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3381,
+      "b_ij": 682.2073242371345,
+      "b_ji": 332.5860424896837,
+      "pair": [
+        "c_2_methyl_2_butene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5155,
+      "b_ij": 237.40478511387303,
+      "b_ji": 1021.9823609823815,
+      "pair": [
+        "c_2_methyl_2_propanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2862,
+      "b_ij": 587.1733088968255,
+      "b_ji": 548.5224758654324,
+      "pair": [
+        "c_2_methylpropanal",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2439,
+      "b_ij": -297.7489090148644,
+      "b_ji": 529.8187116004435,
+      "pair": [
+        "carbon_disulfide",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3033,
+      "b_ij": -53.75219962192426,
+      "b_ji": 6.7885824727584,
+      "pair": [
+        "carbon_tetrachloride",
+        "cumene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3034,
+      "b_ij": -86.74307095028996,
+      "b_ji": 61.627132423599804,
+      "pair": [
+        "carbon_tetrachloride",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3047,
+      "b_ij": -116.97730567414939,
+      "b_ji": 82.47385707199312,
+      "pair": [
+        "carbon_tetrachloride",
+        "m_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4622,
+      "b_ij": 674.2638529349963,
+      "b_ji": 245.9056726932677,
+      "pair": [
+        "carbon_tetrachloride",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3044,
+      "b_ij": -97.10561919386329,
+      "b_ji": 61.25152936379633,
+      "pair": [
+        "carbon_tetrachloride",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3041,
+      "b_ij": -35.0648403137275,
+      "b_ji": 47.99904166129293,
+      "pair": [
+        "carbon_tetrachloride",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2909,
+      "b_ij": 648.7605863333722,
+      "b_ji": -143.61286654809913,
+      "pair": [
+        "chloroform",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2873,
+      "b_ij": 671.9699770134955,
+      "b_ji": -53.07240035412078,
+      "pair": [
+        "chloroform",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2974,
+      "b_ij": 316.63649937544034,
+      "b_ji": -293.6874241599958,
+      "pair": [
+        "chloroform",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3043,
+      "b_ij": -13.906874383865192,
+      "b_ji": 13.212532071543595,
+      "pair": [
+        "cumene",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.086,
+      "b_ij": -42.69742258807003,
+      "b_ji": 1502.6719508151539,
+      "pair": [
+        "cumene",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4376,
+      "b_ij": 701.3870335369063,
+      "b_ji": 383.33950658953546,
+      "pair": [
+        "cyclohexane",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.441,
+      "b_ij": 937.228214916292,
+      "b_ji": 661.1960468012869,
+      "pair": [
+        "cyclohexane",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2963,
+      "b_ij": 118.48268690861096,
+      "b_ji": 304.8192441044288,
+      "pair": [
+        "cyclohexane",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.292,
+      "b_ij": -419.604022271124,
+      "b_ji": 865.4693610491347,
+      "pair": [
+        "cyclohexanol",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4399,
+      "b_ij": 322.74004909724687,
+      "b_ji": 1123.6754804094794,
+      "pair": [
+        "cyclohexanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2673,
+      "b_ij": -86.38568443759912,
+      "b_ji": 1501.5563131093872,
+      "pair": [
+        "cyclohexanone",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4568,
+      "b_ij": 814.701957768205,
+      "b_ji": 593.0840752153485,
+      "pair": [
+        "cyclohexene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2946,
+      "b_ij": 384.2940134006759,
+      "b_ji": 35.82842563385853,
+      "pair": [
+        "diethyl_ether",
+        "ethanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2953,
+      "b_ij": 355.27243710864184,
+      "b_ji": 106.25883025453238,
+      "pair": [
+        "diethyl_ether",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3792,
+      "b_ij": 776.9835905323853,
+      "b_ji": 1049.9562845276246,
+      "pair": [
+        "diethyl_ether",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3457,
+      "b_ij": 467.4739378001212,
+      "b_ji": -278.7336015366865,
+      "pair": [
+        "diethylamine",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2932,
+      "b_ij": -85.12723302822542,
+      "b_ji": 690.5742547767117,
+      "pair": [
+        "diethylamine",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2974,
+      "b_ij": -50.27163139652671,
+      "b_ji": 597.1859182768037,
+      "pair": [
+        "diethylene_glycol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5409,
+      "b_ij": 1341.1540803675887,
+      "b_ji": 2114.5660199390127,
+      "pair": [
+        "diisopropyl_ether",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3079,
+      "b_ij": -250.31000101630895,
+      "b_ji": -84.70100608335196,
+      "pair": [
+        "dimethyl_sulfoxide",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2898,
+      "b_ij": 96.62021363185038,
+      "b_ji": 535.0652281347483,
+      "pair": [
+        "dimethyl_sulfoxide",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2988,
+      "b_ij": 166.31933962644382,
+      "b_ji": 153.78595263731017,
+      "pair": [
+        "ethanol",
+        "ethyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4962,
+      "b_ij": 403.4407114990504,
+      "b_ji": 506.68324386979117,
+      "pair": [
+        "ethanol",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3704,
+      "b_ij": 827.3172688973923,
+      "b_ji": -102.54059144346337,
+      "pair": [
+        "ethanol",
+        "ethylene_glycol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.496,
+      "b_ij": 470.58202292682296,
+      "b_ji": 810.3249039438795,
+      "pair": [
+        "ethanol",
+        "isopentane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5056,
+      "b_ij": 328.84722199969457,
+      "b_ji": 705.784367108432,
+      "pair": [
+        "ethanol",
+        "isoprene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3125,
+      "b_ij": 347.2915262732114,
+      "b_ji": -266.3778510428779,
+      "pair": [
+        "ethanol",
+        "isopropanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3009,
+      "b_ij": -35.48160673137118,
+      "b_ji": 33.86174305303865,
+      "pair": [
+        "ethanol",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3013,
+      "b_ij": 79.51462428330028,
+      "b_ji": 94.76323290933323,
+      "pair": [
+        "ethanol",
+        "methyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3022,
+      "b_ij": 220.00370525525247,
+      "b_ji": 16.926443194624536,
+      "pair": [
+        "ethanol",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3009,
+      "b_ij": -27.221459376802336,
+      "b_ji": 321.8997731202106,
+      "pair": [
+        "ethanol",
+        "methyl_isopropyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2963,
+      "b_ij": 229.95502249605062,
+      "b_ji": 194.5392872016144,
+      "pair": [
+        "ethanol",
+        "methyl_methacrylate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5229,
+      "b_ij": 324.97056967948015,
+      "b_ji": 696.3104039171108,
+      "pair": [
+        "ethanol",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2958,
+      "b_ij": 423.7075762789931,
+      "b_ji": -27.83966457370557,
+      "pair": [
+        "ethanol",
+        "n_butyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4758,
+      "b_ij": 560.7348591141472,
+      "b_ji": 657.1665667087489,
+      "pair": [
+        "ethanol",
+        "n_heptane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2882,
+      "b_ij": 289.5014427925397,
+      "b_ji": 612.9749846818144,
+      "pair": [
+        "ethanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4717,
+      "b_ij": 607.2902142557855,
+      "b_ji": 697.1463018842055,
+      "pair": [
+        "ethanol",
+        "n_octane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2886,
+      "b_ij": 207.70617726146966,
+      "b_ji": 595.5005354152097,
+      "pair": [
+        "ethanol",
+        "n_pentane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2964,
+      "b_ij": 277.9732871435232,
+      "b_ji": 133.91919770845234,
+      "pair": [
+        "ethanol",
+        "n_pentyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.295,
+      "b_ij": 382.6950836549369,
+      "b_ji": 65.1150979761398,
+      "pair": [
+        "ethanol",
+        "n_propyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.618,
+      "b_ij": 513.7068801866468,
+      "b_ji": 447.5363295609467,
+      "pair": [
+        "ethanol",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3017,
+      "b_ij": 82.35967655984226,
+      "b_ji": -85.53735694802691,
+      "pair": [
+        "ethanol",
+        "pyridine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5676,
+      "b_ij": 601.4279079783383,
+      "b_ji": 354.8149099087847,
+      "pair": [
+        "ethanol",
+        "sulfolane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3015,
+      "b_ij": -100.99188300716756,
+      "b_ji": 332.81470544570556,
+      "pair": [
+        "ethanol",
+        "tetrahydrofuran"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2918,
+      "b_ij": 111.87053320429722,
+      "b_ji": 532.2610876062797,
+      "pair": [
+        "ethanol",
+        "thiophene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2937,
+      "b_ij": 272.9527161797593,
+      "b_ji": 388.70659452406653,
+      "pair": [
+        "ethanol",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2996,
+      "b_ij": -124.81892534270732,
+      "b_ji": 351.1971137166021,
+      "pair": [
+        "ethanol",
+        "triethylamine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2959,
+      "b_ij": 161.4027841402542,
+      "b_ji": 254.20824145451047,
+      "pair": [
+        "ethanol",
+        "vinyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2937,
+      "b_ij": -29.166654483541816,
+      "b_ji": 624.8676222389441,
+      "pair": [
+        "ethanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2962,
+      "b_ij": 211.72232203636997,
+      "b_ji": 173.88328275641715,
+      "pair": [
+        "ethyl_acetate",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4393,
+      "b_ij": 647.1342814450109,
+      "b_ji": 808.2118348007648,
+      "pair": [
+        "ethyl_acetate",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4251,
+      "b_ij": 522.4209818823849,
+      "b_ji": 543.5390425032408,
+      "pair": [
+        "ethylbenzene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3076,
+      "b_ij": -154.89384076226105,
+      "b_ji": 180.00560256682317,
+      "pair": [
+        "ethylbenzene",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3026,
+      "b_ij": -397.50790416495994,
+      "b_ji": 481.65617391271684,
+      "pair": [
+        "ethylbenzene",
+        "n_butylbenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3003,
+      "b_ij": 261.3799752800748,
+      "b_ji": -32.21707065170464,
+      "pair": [
+        "ethylbenzene",
+        "nitrobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3466,
+      "b_ij": -271.6338281044125,
+      "b_ji": 409.618637067908,
+      "pair": [
+        "ethylbenzene",
+        "styrene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3005,
+      "b_ij": -242.80891000606962,
+      "b_ji": 333.6766701846356,
+      "pair": [
+        "ethylbenzene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.1967,
+      "b_ij": 683.2346972367254,
+      "b_ji": -55.491376651649354,
+      "pair": [
+        "ethylenediamine",
+        "o_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2969,
+      "b_ij": 298.16029098349964,
+      "b_ji": 217.78878447855766,
+      "pair": [
+        "ethylenediamine",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.395,
+      "b_ij": 219.8911350456088,
+      "b_ji": 1309.6979782944409,
+      "pair": [
+        "furfural",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3697,
+      "b_ij": 671.093569873954,
+      "b_ji": 279.9716222330002,
+      "pair": [
+        "isobutene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.426,
+      "b_ij": 727.4755444559895,
+      "b_ji": 273.5134033839837,
+      "pair": [
+        "isoprene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.291,
+      "b_ij": 413.7147434266813,
+      "b_ji": 498.77152572021686,
+      "pair": [
+        "m_xylene",
+        "methanol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.296,
+      "b_ij": 155.44622484418264,
+      "b_ji": 276.09995178616737,
+      "pair": [
+        "m_xylene",
+        "n_n_dimethylformamide"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3085,
+      "b_ij": -128.28867434813466,
+      "b_ji": 141.92038829108273,
+      "pair": [
+        "m_xylene",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3009,
+      "b_ij": 176.63151559471396,
+      "b_ji": -39.70326636375237,
+      "pair": [
+        "m_xylene",
+        "pyridine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2965,
+      "b_ij": 174.3836842605283,
+      "b_ji": 191.95606004835184,
+      "pair": [
+        "methanol",
+        "methyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3003,
+      "b_ij": 154.70332184687842,
+      "b_ji": 109.65646790080935,
+      "pair": [
+        "methanol",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2962,
+      "b_ij": 150.23956329693095,
+      "b_ji": 294.1680491364405,
+      "pair": [
+        "methanol",
+        "methyl_formate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2987,
+      "b_ij": 323.2562013727565,
+      "b_ji": -3.1653011876605865,
+      "pair": [
+        "methanol",
+        "methyl_isopropyl_ketone"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2963,
+      "b_ij": 297.03992301411796,
+      "b_ji": 191.64617745962332,
+      "pair": [
+        "methanol",
+        "methyl_methacrylate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.8178,
+      "b_ij": 234.41777460693106,
+      "b_ji": 428.489117964345,
+      "pair": [
+        "methanol",
+        "methyl_tert_butyl_ether"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.7259,
+      "b_ij": 358.3036806125783,
+      "b_ji": 306.41616097203377,
+      "pair": [
+        "methanol",
+        "methylal"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4397,
+      "b_ij": 726.9433897993146,
+      "b_ji": 865.2651545624409,
+      "pair": [
+        "methanol",
+        "methylcyclohexane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4707,
+      "b_ij": 431.30201451269636,
+      "b_ji": 678.3853718802113,
+      "pair": [
+        "methanol",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4647,
+      "b_ij": 530.2784529662481,
+      "b_ji": 724.7115105243408,
+      "pair": [
+        "methanol",
+        "n_butane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2961,
+      "b_ij": 165.16480305073762,
+      "b_ji": 227.95930414814788,
+      "pair": [
+        "methanol",
+        "n_butyl_acetate"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4408,
+      "b_ij": 788.2627028342732,
+      "b_ji": 804.3021209571995,
+      "pair": [
+        "methanol",
+        "n_heptane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4365,
+      "b_ij": 814.9051074938785,
+      "b_ji": 816.3685705411996,
+      "pair": [
+        "methanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4381,
+      "b_ij": 846.2601630846998,
+      "b_ji": 760.5837665795672,
+      "pair": [
+        "methanol",
+        "n_octane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2921,
+      "b_ij": 490.46518281247285,
+      "b_ji": 428.29366749753405,
+      "pair": [
+        "methanol",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3084,
+      "b_ij": -435.4187528723431,
+      "b_ji": 526.6959324633636,
+      "pair": [
+        "methanol",
+        "propanal"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3056,
+      "b_ij": -25.233943507295614,
+      "b_ji": -39.29435017083127,
+      "pair": [
+        "methanol",
+        "propionic_acid"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3027,
+      "b_ij": -22.68956490201915,
+      "b_ji": 42.36887055464869,
+      "pair": [
+        "methanol",
+        "pyridine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.7182,
+      "b_ij": 538.0803686136129,
+      "b_ji": 456.2057956840635,
+      "pair": [
+        "methanol",
+        "sulfolane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3002,
+      "b_ij": 85.25308823355346,
+      "b_ji": 192.81253969436676,
+      "pair": [
+        "methanol",
+        "tetrahydrofuran"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2976,
+      "b_ij": -45.34264638785964,
+      "b_ji": 612.4702554897151,
+      "pair": [
+        "methanol",
+        "thiophene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4064,
+      "b_ij": 444.85764166217945,
+      "b_ji": 507.24715167902986,
+      "pair": [
+        "methanol",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2874,
+      "b_ij": -239.96038551474652,
+      "b_ji": 566.6827127122892,
+      "pair": [
+        "methanol",
+        "triethylamine"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2912,
+      "b_ij": -17.58490595420767,
+      "b_ji": 900.6203022250439,
+      "pair": [
+        "methanol",
+        "vinyl_chloride"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2999,
+      "b_ij": -95.13209282738782,
+      "b_ji": 398.95345259688855,
+      "pair": [
+        "methanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.9809,
+      "b_ij": 342.9493455625573,
+      "b_ji": 468.72967182401396,
+      "pair": [
+        "methyl_ethyl_ketone",
+        "n_heptane"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2996,
+      "b_ij": 253.15651262949805,
+      "b_ji": -91.36116693116148,
+      "pair": [
+        "methyl_ethyl_ketone",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3536,
+      "b_ij": 339.4021510709245,
+      "b_ji": 910.770391181574,
+      "pair": [
+        "methyl_ethyl_ketone",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4898,
+      "b_ij": 809.2122352333603,
+      "b_ji": 915.0014106972783,
+      "pair": [
+        "methylal",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2836,
+      "b_ij": 1302.2682438140516,
+      "b_ji": -221.1382640154788,
+      "pair": [
+        "methylcyclohexane",
+        "phenol"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3055,
+      "b_ij": -199.0893479015569,
+      "b_ji": 181.03599488361525,
+      "pair": [
+        "monochlorobenzene",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3037,
+      "b_ij": 7.597205941137568,
+      "b_ji": -20.388341975329293,
+      "pair": [
+        "monochlorobenzene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2951,
+      "b_ij": 462.07726055702034,
+      "b_ji": 1914.7522371970313,
+      "pair": [
+        "n_butyl_acetate",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3003,
+      "b_ij": 186.5197794279647,
+      "b_ji": 70.49184772571407,
+      "pair": [
+        "n_butylbenzene",
+        "nitrobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3009,
+      "b_ij": 165.50774716281703,
+      "b_ji": 38.04163546413945,
+      "pair": [
+        "n_n_dimethylacetamide",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2947,
+      "b_ij": 167.4761406900508,
+      "b_ji": 281.6919788521724,
+      "pair": [
+        "n_n_dimethylformamide",
+        "o_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2942,
+      "b_ij": 363.57606263090497,
+      "b_ji": 77.05493752551166,
+      "pair": [
+        "n_n_dimethylformamide",
+        "p_xylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.0711,
+      "b_ij": 1844.8921312736713,
+      "b_ji": -1137.4000886783112,
+      "pair": [
+        "n_n_dimethylformamide",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3007,
+      "b_ij": 165.92214844865327,
+      "b_ji": 72.15881275238206,
+      "pair": [
+        "n_propylbenzene",
+        "nitrobenzene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3067,
+      "b_ij": -228.1936031629449,
+      "b_ji": 327.02662404944937,
+      "pair": [
+        "n_propylbenzene",
+        "styrene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2969,
+      "b_ij": -145.41907241968624,
+      "b_ji": 405.8119825848032,
+      "pair": [
+        "nitrobenzene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3011,
+      "b_ij": 10.95136541972024,
+      "b_ji": 270.4520170299906,
+      "pair": [
+        "nitroethane",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2874,
+      "b_ij": -121.65115837933259,
+      "b_ji": 113.9591962000372,
+      "pair": [
+        "p_xylene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4942,
+      "b_ij": 142.2586524615006,
+      "b_ji": 1200.365483129298,
+      "pair": [
+        "phenol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3009,
+      "b_ij": -48.142257940526676,
+      "b_ji": 360.8456940860474,
+      "pair": [
+        "propionitrile",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2992,
+      "b_ij": -30.365424056242578,
+      "b_ji": 133.1734263598072,
+      "pair": [
+        "pyridine",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.6802,
+      "b_ij": 211.25593817272332,
+      "b_ji": 923.4521776111364,
+      "pair": [
+        "pyridine",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.46,
+      "b_ij": 113.16748090798359,
+      "b_ji": 2604.2905642420824,
+      "pair": [
+        "sulfolane",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.5573,
+      "b_ij": 235.45682229969933,
+      "b_ji": 583.8037005785643,
+      "pair": [
+        "sulfolane",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.4522,
+      "b_ij": 460.8207717038273,
+      "b_ji": 868.1028598337939,
+      "pair": [
+        "tetrahydrofuran",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3015,
+      "b_ij": 256.7159856777482,
+      "b_ji": -99.42088194553776,
+      "pair": [
+        "thiophene",
+        "toluene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.3062,
+      "b_ij": -126.1917585520453,
+      "b_ji": 93.28678679804786,
+      "pair": [
+        "toluene",
+        "trichloroethylene"
+      ],
+      "source": "chemsep_nrtl"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.0381,
+      "b_ij": -2564.672442623398,
+      "b_ji": 14310.123318400025,
+      "pair": [
+        "triethylamine",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    }
+  ],
+  "peng_robinson": [
+    {
+      "kij": 0.1307,
+      "pair": [
+        "acetone",
+        "ethane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0652,
+      "pair": [
+        "acetylene",
+        "ethylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.43,
+      "pair": [
+        "acetylene",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.18,
+      "pair": [
+        "ammonia",
+        "argon"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.2193,
+      "pair": [
+        "ammonia",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.2552,
+      "pair": [
+        "ammonia",
+        "water"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0152,
+      "pair": [
+        "argon",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0004,
+      "pair": [
+        "argon",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0089,
+      "pair": [
+        "argon",
+        "oxygen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0004,
+      "pair": [
+        "benzene",
+        "c_2_2_4_trimethylpentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0774,
+      "pair": [
+        "benzene",
+        "carbon_dioxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0126,
+      "pair": [
+        "benzene",
+        "cyclohexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0322,
+      "pair": [
+        "benzene",
+        "ethane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0311,
+      "pair": [
+        "benzene",
+        "ethylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0807,
+      "pair": [
+        "benzene",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0011,
+      "pair": [
+        "benzene",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0078,
+      "pair": [
+        "benzene",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.003,
+      "pair": [
+        "benzene",
+        "n_octane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0189,
+      "pair": [
+        "benzene",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1641,
+      "pair": [
+        "benzene",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0233,
+      "pair": [
+        "benzene",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0015,
+      "pair": [
+        "benzene",
+        "sulfur_dioxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.073,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "cyclohexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.043,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "cyclohexene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0022,
+      "pair": [
+        "c_1_3_butadiene",
+        "c_1_butene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0141,
+      "pair": [
+        "c_1_3_butadiene",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0593,
+      "pair": [
+        "c_1_butene",
+        "carbon_dioxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0007,
+      "pair": [
+        "c_1_butene",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0004,
+      "pair": [
+        "c_1_butene",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0,
+      "pair": [
+        "c_1_methylnaphthalene",
+        "hydrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1244,
+      "pair": [
+        "c_1_methylnaphthalene",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0452,
+      "pair": [
+        "c_1_pentanol",
+        "c_2_2_dimethylbutane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0467,
+      "pair": [
+        "c_1_pentanol",
+        "c_2_3_dimethylbutane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0467,
+      "pair": [
+        "c_1_pentanol",
+        "c_2_methylpentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0478,
+      "pair": [
+        "c_1_pentanol",
+        "c_3_methylpentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0456,
+      "pair": [
+        "c_1_pentanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0004,
+      "pair": [
+        "c_2_2_4_trimethylpentane",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0693,
+      "pair": [
+        "c_2_pentanone",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1052,
+      "pair": [
+        "carbon_dioxide",
+        "cyclohexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.047,
+      "pair": [
+        "carbon_dioxide",
+        "diethyl_ether"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.13,
+      "pair": [
+        "carbon_dioxide",
+        "ethane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0541,
+      "pair": [
+        "carbon_dioxide",
+        "ethylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.1622,
+      "pair": [
+        "carbon_dioxide",
+        "hydrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0967,
+      "pair": [
+        "carbon_dioxide",
+        "hydrogen_sulfide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.13,
+      "pair": [
+        "carbon_dioxide",
+        "isobutane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1219,
+      "pair": [
+        "carbon_dioxide",
+        "isopentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0978,
+      "pair": [
+        "carbon_dioxide",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0583,
+      "pair": [
+        "carbon_dioxide",
+        "methanol"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0493,
+      "pair": [
+        "carbon_dioxide",
+        "methyl_acetate"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1352,
+      "pair": [
+        "carbon_dioxide",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1144,
+      "pair": [
+        "carbon_dioxide",
+        "n_butylbenzene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1,
+      "pair": [
+        "carbon_dioxide",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.11,
+      "pair": [
+        "carbon_dioxide",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1252,
+      "pair": [
+        "carbon_dioxide",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0122,
+      "pair": [
+        "carbon_dioxide",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0048,
+      "pair": [
+        "carbon_dioxide",
+        "nitrous_oxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1315,
+      "pair": [
+        "carbon_dioxide",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0933,
+      "pair": [
+        "carbon_dioxide",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1056,
+      "pair": [
+        "carbon_dioxide",
+        "toluene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0952,
+      "pair": [
+        "carbon_dioxide",
+        "water"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0226,
+      "pair": [
+        "carbon_monoxide",
+        "ethane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.5463,
+      "pair": [
+        "carbon_monoxide",
+        "helium_4"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0919,
+      "pair": [
+        "carbon_monoxide",
+        "hydrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0544,
+      "pair": [
+        "carbon_monoxide",
+        "hydrogen_sulfide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.03,
+      "pair": [
+        "carbon_monoxide",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.03,
+      "pair": [
+        "carbon_monoxide",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0259,
+      "pair": [
+        "carbon_monoxide",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0289,
+      "pair": [
+        "carbonyl_sulfide",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0659,
+      "pair": [
+        "cyclohexane",
+        "cyclohexanone"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0011,
+      "pair": [
+        "cyclohexane",
+        "cyclohexene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0178,
+      "pair": [
+        "cyclohexane",
+        "ethane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0389,
+      "pair": [
+        "cyclohexane",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0049,
+      "pair": [
+        "cyclohexane",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0037,
+      "pair": [
+        "cyclohexane",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0181,
+      "pair": [
+        "diethyl_ether",
+        "ethane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0078,
+      "pair": [
+        "ethane",
+        "ethylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0781,
+      "pair": [
+        "ethane",
+        "hydrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0952,
+      "pair": [
+        "ethane",
+        "hydrogen_sulfide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0067,
+      "pair": [
+        "ethane",
+        "isobutane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0059,
+      "pair": [
+        "ethane",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.027,
+      "pair": [
+        "ethane",
+        "methanol"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1211,
+      "pair": [
+        "ethane",
+        "methyl_acetate"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0089,
+      "pair": [
+        "ethane",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0033,
+      "pair": [
+        "ethane",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.04,
+      "pair": [
+        "ethane",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0185,
+      "pair": [
+        "ethane",
+        "n_octane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0078,
+      "pair": [
+        "ethane",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0533,
+      "pair": [
+        "ethane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0011,
+      "pair": [
+        "ethane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0089,
+      "pair": [
+        "ethane",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0315,
+      "pair": [
+        "ethanol",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0633,
+      "pair": [
+        "ethylene",
+        "hydrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0244,
+      "pair": [
+        "ethylene",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0922,
+      "pair": [
+        "ethylene",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0144,
+      "pair": [
+        "ethylene",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0856,
+      "pair": [
+        "ethylene",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0044,
+      "pair": [
+        "hydrogen",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.397,
+      "pair": [
+        "hydrogen",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.1167,
+      "pair": [
+        "hydrogen",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.03,
+      "pair": [
+        "hydrogen",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0711,
+      "pair": [
+        "hydrogen",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.1311,
+      "pair": [
+        "hydrogen",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.1037,
+      "pair": [
+        "hydrogen",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.51,
+      "pair": [
+        "hydrogen",
+        "toluene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0474,
+      "pair": [
+        "hydrogen_sulfide",
+        "isobutane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.063,
+      "pair": [
+        "hydrogen_sulfide",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1652,
+      "pair": [
+        "hydrogen_sulfide",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0878,
+      "pair": [
+        "hydrogen_sulfide",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0394,
+      "pair": [
+        "hydrogen_sulfide",
+        "water"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0256,
+      "pair": [
+        "isobutane",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0004,
+      "pair": [
+        "isobutane",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1033,
+      "pair": [
+        "isobutane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0078,
+      "pair": [
+        "isobutane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0144,
+      "pair": [
+        "isobutane",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0056,
+      "pair": [
+        "isopentane",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0922,
+      "pair": [
+        "isopentane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0111,
+      "pair": [
+        "isopentane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0844,
+      "pair": [
+        "isopropanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0185,
+      "pair": [
+        "krypton",
+        "oxygen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1285,
+      "pair": [
+        "m_cresol",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0844,
+      "pair": [
+        "m_xylene",
+        "methane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0185,
+      "pair": [
+        "methane",
+        "n_butane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.03,
+      "pair": [
+        "methane",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.04,
+      "pair": [
+        "methane",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0474,
+      "pair": [
+        "methane",
+        "n_nonane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0496,
+      "pair": [
+        "methane",
+        "n_octane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.023,
+      "pair": [
+        "methane",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0289,
+      "pair": [
+        "methane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0256,
+      "pair": [
+        "methane",
+        "nitrous_oxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0119,
+      "pair": [
+        "methane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.033,
+      "pair": [
+        "methane",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1356,
+      "pair": [
+        "methane",
+        "sulfur_dioxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.097,
+      "pair": [
+        "methane",
+        "toluene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.2141,
+      "pair": [
+        "methanol",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0778,
+      "pair": [
+        "methanol",
+        "water"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0033,
+      "pair": [
+        "n_butane",
+        "n_heptane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0056,
+      "pair": [
+        "n_butane",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0074,
+      "pair": [
+        "n_butane",
+        "n_octane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0174,
+      "pair": [
+        "n_butane",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0711,
+      "pair": [
+        "n_butane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0033,
+      "pair": [
+        "n_butane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0078,
+      "pair": [
+        "n_heptane",
+        "n_hexane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0074,
+      "pair": [
+        "n_heptane",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1441,
+      "pair": [
+        "n_heptane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0056,
+      "pair": [
+        "n_heptane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1496,
+      "pair": [
+        "n_hexane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0007,
+      "pair": [
+        "n_hexane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0,
+      "pair": [
+        "n_octane",
+        "n_pentane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.4,
+      "pair": [
+        "n_octane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0,
+      "pair": [
+        "n_octane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.1,
+      "pair": [
+        "n_pentane",
+        "nitrogen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0267,
+      "pair": [
+        "n_pentane",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0044,
+      "pair": [
+        "nitrogen",
+        "nitrous_oxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": -0.0159,
+      "pair": [
+        "nitrogen",
+        "oxygen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0878,
+      "pair": [
+        "nitrogen",
+        "propane"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.09,
+      "pair": [
+        "nitrogen",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.08,
+      "pair": [
+        "nitrogen",
+        "sulfur_dioxide"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0478,
+      "pair": [
+        "nitrous_oxide",
+        "oxygen"
+      ],
+      "source": "chemsep_pr"
+    },
+    {
+      "kij": 0.0078,
+      "pair": [
+        "propane",
+        "propylene"
+      ],
+      "source": "chemsep_pr"
+    }
+  ],
+  "sources": {
+    "chemsep_nrtl": {
+      "commit": "2bb466e98439c2395a004e7095d07f9b97a5a0f0",
+      "license": "Artistic-2.0",
+      "path": "thermo/Interaction Parameters/ChemSep/nrtl.json",
+      "repo": "CalebBell/thermo",
+      "sha256": "14db0a06d3a4fd988b6e49e4eb8eac4ea9bc007a550149451c3ac36cc8774f7b",
+      "title": "nrtl",
+      "url": "https://github.com/CalebBell/thermo/blob/2bb466e98439c2395a004e7095d07f9b97a5a0f0/thermo/Interaction%20Parameters/ChemSep/nrtl.json"
+    },
+    "chemsep_pr": {
+      "commit": "2bb466e98439c2395a004e7095d07f9b97a5a0f0",
+      "license": "Artistic-2.0",
+      "path": "thermo/Interaction Parameters/ChemSep/pr.json",
+      "repo": "CalebBell/thermo",
+      "sha256": "d13e08a85f4b28add6df21249cf845ac432f814d2bea5063b734601594466629",
+      "title": "pr",
+      "url": "https://github.com/CalebBell/thermo/blob/2bb466e98439c2395a004e7095d07f9b97a5a0f0/thermo/Interaction%20Parameters/ChemSep/pr.json"
+    },
+    "chemsep_uniquac": {
+      "commit": "2bb466e98439c2395a004e7095d07f9b97a5a0f0",
+      "license": "Artistic-2.0",
+      "path": "thermo/Interaction Parameters/ChemSep/uniquac.json",
+      "repo": "CalebBell/thermo",
+      "sha256": "9a2e5da5b03614caf7d0a966b5a30ea4b4c0d3ea94592c52978c804a906ca584",
+      "title": "uniquac",
+      "url": "https://github.com/CalebBell/thermo/blob/2bb466e98439c2395a004e7095d07f9b97a5a0f0/thermo/Interaction%20Parameters/ChemSep/uniquac.json"
+    }
+  },
+  "srk": [],
+  "uniquac": [
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -569.7250270459627,
+      "b_ji": -116.62218364935933,
+      "pair": [
+        "acetaldehyde",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 835.3898663318262,
+      "b_ji": -366.88971293704094,
+      "pair": [
+        "acetic_acid",
+        "c_1_propanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -43.74703789104175,
+      "b_ji": -12.726472324137136,
+      "pair": [
+        "acetic_acid",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -25.688904287531848,
+      "b_ji": -20.493816789550635,
+      "pair": [
+        "acetic_acid",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 204.81402363659222,
+      "b_ji": -126.65371408379717,
+      "pair": [
+        "acetic_acid",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -180.61686333416412,
+      "b_ji": 304.0854997026342,
+      "pair": [
+        "acetone",
+        "benzene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 788.0452616738485,
+      "b_ji": -393.31019778237334,
+      "pair": [
+        "acetone",
+        "chloroform"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -39.017680071313656,
+      "b_ji": 273.54762231226164,
+      "pair": [
+        "acetone",
+        "cyclohexane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 47.581218482628906,
+      "b_ji": 59.31297675489903,
+      "pair": [
+        "acetone",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 203.22641633035695,
+      "b_ji": -42.38940191161544,
+      "pair": [
+        "acetone",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -235.70209150032662,
+      "b_ji": 13.780717246817051,
+      "pair": [
+        "acetone",
+        "phenol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -158.65455130195738,
+      "b_ji": 279.6601293417644,
+      "pair": [
+        "acetone",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 351.6492564674507,
+      "b_ji": -55.54683144424092,
+      "pair": [
+        "acetone",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 45.99089379091275,
+      "b_ji": 197.36687776034398,
+      "pair": [
+        "acetonitrile",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 168.55776075535306,
+      "b_ji": 51.30967265022796,
+      "pair": [
+        "acetonitrile",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 134.01284686363647,
+      "b_ji": 167.3702129782493,
+      "pair": [
+        "acetonitrile",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 598.7821809590151,
+      "b_ji": -210.08016573270345,
+      "pair": [
+        "acrylic_acid",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 198.9732048332254,
+      "b_ji": 270.3059323994159,
+      "pair": [
+        "acrylonitrile",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -224.67916826294285,
+      "b_ji": 635.3569314830057,
+      "pair": [
+        "aniline",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 260.598575988458,
+      "b_ji": -72.85375892814386,
+      "pair": [
+        "aniline",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 244.2317632370374,
+      "b_ji": -46.151370500145504,
+      "pair": [
+        "aniline",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -191.21240222174737,
+      "b_ji": 467.44993422837325,
+      "pair": [
+        "anisole",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 190.52520562680147,
+      "b_ji": 10.329134466549016,
+      "pair": [
+        "benzene",
+        "c_1_propanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -60.246650277352636,
+      "b_ji": -14.819764939585303,
+      "pair": [
+        "benzene",
+        "chloroform"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 385.69583205514346,
+      "b_ji": -53.003660565844854,
+      "pair": [
+        "benzene",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 587.2207624988343,
+      "b_ji": -38.55783806160248,
+      "pair": [
+        "benzene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 194.17379885443427,
+      "b_ji": -151.39002379441584,
+      "pair": [
+        "benzene",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 2.888329156422866,
+      "b_ji": 0.2867848121409466,
+      "pair": [
+        "benzene",
+        "p_xylene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 36.35403843659799,
+      "b_ji": 99.3622065479318,
+      "pair": [
+        "benzene",
+        "phenol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 35.58889313591311,
+      "b_ji": -29.338554276184993,
+      "pair": [
+        "benzene",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 502.6255331614239,
+      "b_ji": -85.50726441992369,
+      "pair": [
+        "bromobenzene",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 137.1249074246529,
+      "b_ji": 54.16353126860616,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "c_1_propanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 337.00008294972145,
+      "b_ji": -19.678450179422587,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 550.587789474818,
+      "b_ji": -40.61318792422484,
+      "pair": [
+        "c_1_2_dichloroethane",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 398.0559605588935,
+      "b_ji": -105.79702568864057,
+      "pair": [
+        "c_1_2_propylene_oxide",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 654.3102423146566,
+      "b_ji": -36.72068418870519,
+      "pair": [
+        "c_1_3_butadiene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 247.02588969678928,
+      "b_ji": -144.24923797016166,
+      "pair": [
+        "c_1_4_butanediol",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 823.144773813434,
+      "b_ji": -186.37686508045104,
+      "pair": [
+        "c_1_4_butanediol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 106.83260116662768,
+      "b_ji": 25.572207677713482,
+      "pair": [
+        "c_1_4_dioxane",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 226.99679614642477,
+      "b_ji": -9.610889226386229,
+      "pair": [
+        "c_1_4_dioxane",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 655.2108543137593,
+      "b_ji": -223.4360147273875,
+      "pair": [
+        "c_1_4_dioxane",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 61.143639095814194,
+      "b_ji": 20.324936314108452,
+      "pair": [
+        "c_1_butanol",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 44.8088814286775,
+      "b_ji": 275.88774410889096,
+      "pair": [
+        "c_1_butanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 403.90150962587524,
+      "b_ji": -4.8937093193687975,
+      "pair": [
+        "c_1_hexanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 488.4708734792639,
+      "b_ji": -64.76546104426485,
+      "pair": [
+        "c_1_hexene",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 669.2464522542934,
+      "b_ji": -10.86159105494406,
+      "pair": [
+        "c_1_hexene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 702.6463907414403,
+      "b_ji": -16.23220152620964,
+      "pair": [
+        "c_1_octene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 23.654287069689634,
+      "b_ji": -23.476398964597823,
+      "pair": [
+        "c_1_propanol",
+        "c_2_methyl_1_propanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -127.00063363019122,
+      "b_ji": 481.71897571049755,
+      "pair": [
+        "c_1_propanol",
+        "carbon_tetrachloride"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -197.2374496963281,
+      "b_ji": 629.8505523816021,
+      "pair": [
+        "c_1_propanol",
+        "cyclohexane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -37.614402080199,
+      "b_ji": 215.19136653445042,
+      "pair": [
+        "c_1_propanol",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -52.19287325347164,
+      "b_ji": 52.13319141679869,
+      "pair": [
+        "c_1_propanol",
+        "isopropanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 57.76406703078983,
+      "b_ji": -85.3006424794691,
+      "pair": [
+        "c_1_propanol",
+        "methacrylic_acid"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 57.143848955752595,
+      "b_ji": -13.227678979501908,
+      "pair": [
+        "c_1_propanol",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -4.1618771518015425,
+      "b_ji": 74.30418858954737,
+      "pair": [
+        "c_1_propanol",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -13.80582790153864,
+      "b_ji": 128.89746933976147,
+      "pair": [
+        "c_1_propanol",
+        "methyl_methacrylate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 0.6559466619156413,
+      "b_ji": 156.72993787413802,
+      "pair": [
+        "c_1_propanol",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -45.89452725024774,
+      "b_ji": 374.02596978549366,
+      "pair": [
+        "c_1_propanol",
+        "n_heptane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -64.03347791083755,
+      "b_ji": 373.94414628934675,
+      "pair": [
+        "c_1_propanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -24.532958697131832,
+      "b_ji": 264.69010304947636,
+      "pair": [
+        "c_1_propanol",
+        "n_octane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -46.242956455242286,
+      "b_ji": 140.26031737202365,
+      "pair": [
+        "c_1_propanol",
+        "n_propyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -41.92140774546158,
+      "b_ji": -2.2232238989975475,
+      "pair": [
+        "c_1_propanol",
+        "propionic_acid"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 213.08524182089803,
+      "b_ji": -213.32517689447025,
+      "pair": [
+        "c_1_propanol",
+        "pyridine"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -123.12222004160954,
+      "b_ji": 192.14210030988636,
+      "pair": [
+        "c_1_propanol",
+        "tetrahydrofuran"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -0.8788225933022445,
+      "b_ji": 171.34147057076152,
+      "pair": [
+        "c_1_propanol",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -45.55319344067553,
+      "b_ji": 270.82278918227246,
+      "pair": [
+        "c_1_propanol",
+        "trichloroethylene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -186.75468230620191,
+      "b_ji": 353.2218678315877,
+      "pair": [
+        "c_1_propanol",
+        "triethylamine"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 95.91097602133722,
+      "b_ji": 146.2124483362004,
+      "pair": [
+        "c_1_propanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 563.8500899582247,
+      "b_ji": -83.50334359362489,
+      "pair": [
+        "c_2_2_4_trimethylpentane",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 793.735466870839,
+      "b_ji": -30.03863329118848,
+      "pair": [
+        "c_2_2_4_trimethylpentane",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 238.80338316332617,
+      "b_ji": -156.9556318349122,
+      "pair": [
+        "c_2_butanol",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -140.76665686663011,
+      "b_ji": 237.4224984414522,
+      "pair": [
+        "c_2_butanol",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 111.1678877696729,
+      "b_ji": -59.09266724313326,
+      "pair": [
+        "c_2_methyl_1_propanol",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 176.21273629893628,
+      "b_ji": 155.76798341390176,
+      "pair": [
+        "c_2_methyl_1_propanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 514.1886625680186,
+      "b_ji": -90.04368787050836,
+      "pair": [
+        "c_2_methyl_2_butanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 494.72559034893345,
+      "b_ji": -62.331337838777976,
+      "pair": [
+        "c_2_methyl_2_butene",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 754.6665590510152,
+      "b_ji": -33.40351134583467,
+      "pair": [
+        "c_2_methyl_2_butene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 203.14429090248998,
+      "b_ji": -146.93154904957015,
+      "pair": [
+        "c_2_methyl_2_propanol",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 115.99703402289381,
+      "b_ji": 136.52587489197595,
+      "pair": [
+        "c_2_methyl_2_propanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 635.5687869066088,
+      "b_ji": -41.205125061479436,
+      "pair": [
+        "c_2_methylpropanal",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 306.5642081587891,
+      "b_ji": -42.189523112909725,
+      "pair": [
+        "c_3_pentanone",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 517.9805727187918,
+      "b_ji": -86.09291131300955,
+      "pair": [
+        "carbon_tetrachloride",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 494.0437278810426,
+      "b_ji": -168.80519379997438,
+      "pair": [
+        "chloroform",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 651.884774485146,
+      "b_ji": -136.60447778310848,
+      "pair": [
+        "chloroform",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -279.22987664062293,
+      "b_ji": 433.18174075812766,
+      "pair": [
+        "chloroform",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 833.0622747015809,
+      "b_ji": -156.28172023565065,
+      "pair": [
+        "cumene",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 465.56346484119314,
+      "b_ji": -43.12138504504274,
+      "pair": [
+        "cyclohexane",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 698.955426429087,
+      "b_ji": 24.318687819768055,
+      "pair": [
+        "cyclohexane",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 50.452589140772865,
+      "b_ji": 73.48580266221832,
+      "pair": [
+        "cyclohexane",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -170.9597785546027,
+      "b_ji": 319.11586201698873,
+      "pair": [
+        "cyclohexanol",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 515.1530828039689,
+      "b_ji": -144.34817093044754,
+      "pair": [
+        "cyclohexanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 47.82306579042841,
+      "b_ji": 159.32343070588394,
+      "pair": [
+        "cyclohexanone",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 769.9221624285638,
+      "b_ji": -19.386884781713402,
+      "pair": [
+        "cyclohexene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 323.4182883844965,
+      "b_ji": -86.4576951528428,
+      "pair": [
+        "diethyl_ether",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 456.1003711917955,
+      "b_ji": -79.18441162541839,
+      "pair": [
+        "diethyl_ether",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 603.3203153560137,
+      "b_ji": 51.46476491045228,
+      "pair": [
+        "diethyl_ether",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -308.7026898883454,
+      "b_ji": 506.3130252589961,
+      "pair": [
+        "diethylamine",
+        "ethanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 362.91634182248805,
+      "b_ji": -157.16693371702831,
+      "pair": [
+        "diethylamine",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 453.1952848249071,
+      "b_ji": -174.25621875269306,
+      "pair": [
+        "diethylene_glycol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 712.193924628559,
+      "b_ji": 40.90223722426653,
+      "pair": [
+        "diisopropyl_ether",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 42.481239476478954,
+      "b_ji": -184.5611483596808,
+      "pair": [
+        "dimethyl_sulfoxide",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -263.49938498931164,
+      "b_ji": -147.0921264027096,
+      "pair": [
+        "dimethyl_sulfoxide",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -49.598323660705354,
+      "b_ji": 219.42465053805546,
+      "pair": [
+        "ethanol",
+        "ethyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -64.22807290444152,
+      "b_ji": 423.46925150792805,
+      "pair": [
+        "ethanol",
+        "ethylbenzene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 411.6803778186058,
+      "b_ji": -100.72276120065241,
+      "pair": [
+        "ethanol",
+        "ethylene_glycol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -28.567722594771585,
+      "b_ji": 427.23992579438766,
+      "pair": [
+        "ethanol",
+        "isopentane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -59.5690148535432,
+      "b_ji": 459.39957909732004,
+      "pair": [
+        "ethanol",
+        "isoprene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 220.1678051451264,
+      "b_ji": -163.3588991108706,
+      "pair": [
+        "ethanol",
+        "isopropanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -399.23007237445285,
+      "b_ji": 330.55821873554373,
+      "pair": [
+        "ethanol",
+        "m_cresol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 130.1792701354895,
+      "b_ji": -101.71963909651348,
+      "pair": [
+        "ethanol",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -39.901383894090834,
+      "b_ji": 134.36811985428662,
+      "pair": [
+        "ethanol",
+        "methyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -85.50112514161499,
+      "b_ji": 241.6858246512071,
+      "pair": [
+        "ethanol",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -131.13619240039077,
+      "b_ji": 328.3013797717084,
+      "pair": [
+        "ethanol",
+        "methyl_isopropyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -53.04140203085726,
+      "b_ji": 273.9571926905763,
+      "pair": [
+        "ethanol",
+        "methyl_methacrylate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -103.4638986435269,
+      "b_ji": 519.6868895129794,
+      "pair": [
+        "ethanol",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -19.369523707807694,
+      "b_ji": 193.57421278027047,
+      "pair": [
+        "ethanol",
+        "n_butyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -58.26310984216055,
+      "b_ji": 523.4937956058509,
+      "pair": [
+        "ethanol",
+        "n_heptane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -68.2106026145041,
+      "b_ji": 531.8515675499185,
+      "pair": [
+        "ethanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -76.90819870954343,
+      "b_ji": 582.0679957636205,
+      "pair": [
+        "ethanol",
+        "n_octane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -56.72335871356103,
+      "b_ji": 472.0620922187495,
+      "pair": [
+        "ethanol",
+        "n_pentane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -81.23291770238517,
+      "b_ji": 317.61516072418874,
+      "pair": [
+        "ethanol",
+        "n_pentyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -6.551213818807032,
+      "b_ji": 203.89111901215549,
+      "pair": [
+        "ethanol",
+        "n_propyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -50.68391916032225,
+      "b_ji": 399.76977532413025,
+      "pair": [
+        "ethanol",
+        "p_xylene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 190.6300765775826,
+      "b_ji": -190.6694283451022,
+      "pair": [
+        "ethanol",
+        "pyridine"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 89.45607842124186,
+      "b_ji": 154.1613040873469,
+      "pair": [
+        "ethanol",
+        "sulfolane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -130.93525684066472,
+      "b_ji": 281.37716471201554,
+      "pair": [
+        "ethanol",
+        "tetrahydrofuran"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -39.230240002263535,
+      "b_ji": 333.3701591667815,
+      "pair": [
+        "ethanol",
+        "thiophene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -74.02882686081684,
+      "b_ji": 441.8838658289685,
+      "pair": [
+        "ethanol",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -153.6867177453042,
+      "b_ji": 339.3380912243101,
+      "pair": [
+        "ethanol",
+        "triethylamine"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -34.02347781110515,
+      "b_ji": 243.53475386118825,
+      "pair": [
+        "ethanol",
+        "vinyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 87.46005814161899,
+      "b_ji": 55.288075960115854,
+      "pair": [
+        "ethanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 387.63237178590674,
+      "b_ji": -69.93891010230561,
+      "pair": [
+        "ethyl_acetate",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 725.4221068275945,
+      "b_ji": -103.52916621702168,
+      "pair": [
+        "ethyl_acetate",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 75.14803742527144,
+      "b_ji": -207.35915707116894,
+      "pair": [
+        "ethylamine",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 633.7690725670037,
+      "b_ji": -28.731319265112035,
+      "pair": [
+        "ethylbenzene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 5305.042274421477,
+      "b_ji": -173.19216104910993,
+      "pair": [
+        "ethylene_oxide",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -364.77176256445136,
+      "b_ji": -88.0742879042076,
+      "pair": [
+        "ethylenediamine",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -18.227114722858794,
+      "b_ji": 270.5979506947052,
+      "pair": [
+        "furfural",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 706.2749055096866,
+      "b_ji": -35.37648417082328,
+      "pair": [
+        "isobutene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 762.0522115002699,
+      "b_ji": -72.61900701576668,
+      "pair": [
+        "isoprene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 164.77571370743635,
+      "b_ji": 32.427869314287264,
+      "pair": [
+        "isopropanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 607.9661387331811,
+      "b_ji": -21.003225923311437,
+      "pair": [
+        "m_xylene",
+        "methanol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -35.719528926809396,
+      "b_ji": 307.5834793238908,
+      "pair": [
+        "methanol",
+        "methyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -68.44580742446144,
+      "b_ji": 293.91211168170304,
+      "pair": [
+        "methanol",
+        "methyl_ethyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -1.0118235160059683,
+      "b_ji": 313.63841803876136,
+      "pair": [
+        "methanol",
+        "methyl_formate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -50.40594069001752,
+      "b_ji": 299.02874725441177,
+      "pair": [
+        "methanol",
+        "methyl_isopropyl_ketone"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -49.647739818894934,
+      "b_ji": 424.3445515644958,
+      "pair": [
+        "methanol",
+        "methyl_methacrylate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -102.51135438856709,
+      "b_ji": 515.7924735432324,
+      "pair": [
+        "methanol",
+        "methyl_tert_butyl_ether"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -2.361810558523107,
+      "b_ji": 330.75437370970155,
+      "pair": [
+        "methanol",
+        "methylal"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 0.504376938425813,
+      "b_ji": 781.3639152836786,
+      "pair": [
+        "methanol",
+        "methylcyclohexane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -59.41598579340623,
+      "b_ji": 705.907202996559,
+      "pair": [
+        "methanol",
+        "monochlorobenzene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 3.377307577123617,
+      "b_ji": 648.8956001342099,
+      "pair": [
+        "methanol",
+        "n_butane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -87.69189138070188,
+      "b_ji": 449.3457057155949,
+      "pair": [
+        "methanol",
+        "n_butyl_acetate"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -14.083957337703408,
+      "b_ji": 794.3872368106266,
+      "pair": [
+        "methanol",
+        "n_heptane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 19.2860899091536,
+      "b_ji": 700.2258041414046,
+      "pair": [
+        "methanol",
+        "n_hexane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -78.69543320471765,
+      "b_ji": 52.30494024358182,
+      "pair": [
+        "methanol",
+        "n_n_dimethylformamide"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -16.50112204491138,
+      "b_ji": 785.9763248838216,
+      "pair": [
+        "methanol",
+        "n_octane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -252.73838751911393,
+      "b_ji": 275.96000643390136,
+      "pair": [
+        "methanol",
+        "o_cresol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -23.98817323016607,
+      "b_ji": 619.5682173316685,
+      "pair": [
+        "methanol",
+        "p_xylene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -190.19121882241834,
+      "b_ji": 209.53210933876997,
+      "pair": [
+        "methanol",
+        "propanal"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 3.6139214017747365,
+      "b_ji": 0.16581083628784335,
+      "pair": [
+        "methanol",
+        "propionic_acid"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 214.09792081011096,
+      "b_ji": -197.9371261357048,
+      "pair": [
+        "methanol",
+        "pyridine"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -14.436462620919292,
+      "b_ji": 339.72577155291754,
+      "pair": [
+        "methanol",
+        "sulfolane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -77.11929930384616,
+      "b_ji": 316.8931413375247,
+      "pair": [
+        "methanol",
+        "tetrahydrofuran"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -133.54344368278882,
+      "b_ji": 553.5284534627248,
+      "pair": [
+        "methanol",
+        "thiophene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -32.84695054178504,
+      "b_ji": 604.5237648703761,
+      "pair": [
+        "methanol",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -160.42673953308,
+      "b_ji": 455.44930575935473,
+      "pair": [
+        "methanol",
+        "triethylamine"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -94.45848315984638,
+      "b_ji": 3855.310477867039,
+      "pair": [
+        "methanol",
+        "vinyl_chloride"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -169.6503006845322,
+      "b_ji": 276.4163762288314,
+      "pair": [
+        "methanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 418.0719200794337,
+      "b_ji": 23.904085246118424,
+      "pair": [
+        "methyl_acetate",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -92.83645563751982,
+      "b_ji": 281.7525664840056,
+      "pair": [
+        "methyl_ethyl_ketone",
+        "n_heptane"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 184.36398694645598,
+      "b_ji": -125.94497969281751,
+      "pair": [
+        "methyl_ethyl_ketone",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 390.0721310501688,
+      "b_ji": 15.338433312762481,
+      "pair": [
+        "methyl_ethyl_ketone",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 553.0088792943874,
+      "b_ji": -22.213016003795822,
+      "pair": [
+        "methylal",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 767.6790613579931,
+      "b_ji": -259.6906673061195,
+      "pair": [
+        "methylcyclohexane",
+        "phenol"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 380.64345761686246,
+      "b_ji": 198.38906759874004,
+      "pair": [
+        "n_butyl_acetate",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -233.00991731806155,
+      "b_ji": 228.20205725110768,
+      "pair": [
+        "n_n_dimethylacetamide",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -280.2286164487579,
+      "b_ji": 321.84623056184637,
+      "pair": [
+        "n_n_dimethylformamide",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -60.23839747700326,
+      "b_ji": 61.08642303485538,
+      "pair": [
+        "p_xylene",
+        "toluene"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -192.51840787703674,
+      "b_ji": 358.43285706682747,
+      "pair": [
+        "phenol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 370.3540774934599,
+      "b_ji": 104.84226726773336,
+      "pair": [
+        "propanal",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -73.80127098776869,
+      "b_ji": 244.8006025977044,
+      "pair": [
+        "propionic_acid",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 184.71608965404508,
+      "b_ji": 256.9228592279696,
+      "pair": [
+        "propionitrile",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": -49.06415612589642,
+      "b_ji": -28.45218338988027,
+      "pair": [
+        "pyridine",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 501.91111238971564,
+      "b_ji": -200.21172874907256,
+      "pair": [
+        "sulfolane",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 420.32045592096625,
+      "b_ji": 5.29200758013307,
+      "pair": [
+        "tetrahydrofuran",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    },
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 121.98730902770977,
+      "b_ji": 1237.2990795026265,
+      "pair": [
+        "triethylamine",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    }
+  ],
+  "version": "2026.12.0"
+}
