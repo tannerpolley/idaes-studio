@@ -14,7 +14,9 @@ import {
   type AdvisorReport,
   type RecoveryReport,
   type RemediationResult,
+  type UnitInitResult,
 } from "../../api/recovery";
+import { StageLadder } from "../../panels/recovery/StageLadder";
 import { RecoveryWizard } from "../../panels/recovery/RecoveryWizard";
 import { plain, termination } from "../../panels/recovery/labels";
 import { setStudio, useStudioStore } from "../../state/studioStore";
@@ -43,6 +45,30 @@ async function advise() {
   click("Check Convergence");
   await screen.findByText(advisor.summary);
 }
+it.each([
+  ["hook", "Custom initialization"],
+  ["default_initializer", "Default initializer"],
+  ["legacy_initialize", "Legacy initializer"],
+  ["block_triangularization", "Block triangularization"],
+  ["domain_reset_initialize", "Reset invalid guesses and initialized"],
+  ["feed_seeded", "Seeded from upstream feed"],
+  ["transfer_propagated", "Propagated across property boundary"],
+  ["none", "No initialization method"],
+] satisfies [UnitInitResult["method"], string][])(
+  "shows a readable initialization method for %s",
+  (method, label) => {
+    const report = structuredClone(converged) as RecoveryReport;
+    const stage = report.stages.find((row) => row.id === "unit_initialize")!;
+    stage.units[0].method = method;
+    stage.summary = method;
+    const { container } = render(<StageLadder report={report} />);
+    const row = screen.getByText("Initialize equipment").closest("li")!;
+    expect(row.querySelector("details")!.textContent).toContain(`· ${label}`);
+    container.querySelectorAll("details").forEach((d) => d.remove());
+    expect(row.querySelector("p")!.textContent).toBe(label);
+    expect(container.textContent).not.toMatch(/\w+_\w+/);
+  },
+);
 it("loads the latest report and focuses the selected equipment from grouped issues", async () => {
   vi.mocked(recoveryApi.jobs).mockResolvedValue([
     { ...failed, status: "failed", failed_stage: "solve", ...failed.evidence },

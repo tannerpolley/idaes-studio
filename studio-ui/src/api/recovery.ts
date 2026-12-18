@@ -47,6 +47,9 @@ export interface UnitInitResult {
     | "default_initializer"
     | "legacy_initialize"
     | "block_triangularization"
+    | "domain_reset_initialize"
+    | "feed_seeded"
+    | "transfer_propagated"
     | "none";
   status: "ok" | "failed";
   message: string | null;

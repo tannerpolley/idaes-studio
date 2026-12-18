@@ -1,5 +1,6 @@
 import type {
   StageId,
+  UnitInitResult,
   StageStatus,
   Severity,
   IssueKind,
@@ -15,6 +16,16 @@ export const stages: Record<StageId, string> = {
   solve: "Solve flowsheet",
   homotopy: "Continuation from an easier case",
   verify: "Verify residuals and balances",
+};
+export const initMethods: Record<UnitInitResult["method"], string> = {
+  hook: "Custom initialization",
+  default_initializer: "Default initializer",
+  legacy_initialize: "Legacy initializer",
+  block_triangularization: "Block triangularization",
+  domain_reset_initialize: "Reset invalid guesses and initialized",
+  feed_seeded: "Seeded from upstream feed",
+  transfer_propagated: "Propagated across property boundary",
+  none: "No initialization method",
 };
 export const statuses: Record<StageStatus, string> = {
   pending: "○ Pending",
@@ -66,7 +77,12 @@ const terms: Record<string, string> = {
 export function termination(value: string) {
   return Object.hasOwn(terms, value) ? terms[value] : stopped;
 }
-const names: Record<string, string> = { ...kinds, ...stages, ...terms };
+const names: Record<string, string> = {
+  ...kinds,
+  ...stages,
+  ...terms,
+  ...initMethods,
+};
 export function plain(value: string) {
   if (Object.hasOwn(names, value)) return names[value];
   return value

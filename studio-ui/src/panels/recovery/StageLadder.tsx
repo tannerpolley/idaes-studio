@@ -6,7 +6,7 @@ import {
   type parseRecoveryStage,
 } from "../../api/recovery";
 import { formatUnitName } from "../../utils/engineeringFormat";
-import { plain, stages, statuses, termination } from "./labels";
+import { initMethods, plain, stages, statuses, termination } from "./labels";
 
 function Metrics({
   stage,
@@ -58,7 +58,8 @@ function Metrics({
       {stage.units.map((unit) => (
         <div key={unit.unit_id}>
           {formatUnitName(unit.unit_id)} · {statuses[unit.status]}{" "}
-          {unit.message}
+          · {initMethods[unit.method]}
+          {unit.message && ` · ${unit.message}`}
         </div>
       ))}
       {scaling?.units_scaled.map((id) => (
