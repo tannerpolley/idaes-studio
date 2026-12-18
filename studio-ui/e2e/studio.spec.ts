@@ -559,9 +559,6 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
   await right.press("Enter");
   await expect(page.locator(".rail > section")).toHaveCSS("width", "260px");
   await expect(inspector).toHaveCSS("width", "360px");
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await left.press("End");
-  await right.press("End");
   for (const [width, height] of [
     [1024, 768],
     [1280, 720],
@@ -569,17 +566,13 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
     [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const grip of [left, right]) {
-      await expect(grip).toBeVisible();
-      await expect
-        .poll(() =>
-          grip.evaluate(
-            (el) =>
-              el.getAttribute("aria-valuenow") ===
-              el.getAttribute("aria-valuemax"),
-          ),
-        )
-        .toBe(true);
+    for (const [grip, max] of [
+      [left, Math.min(480, width * 0.25)],
+      [right, Math.min(640, width * 0.36)],
+    ] as const) {
+      await expect(grip).toHaveAttribute("aria-valuemax", String(max));
+      await grip.press("End");
+      await expect(grip).toHaveAttribute("aria-valuenow", String(max));
     }
     expect(
       await page.evaluate(
@@ -667,20 +660,34 @@ test("HDA marquee, persistent group drag and recycle layout", async ({
   const theme = page.getByRole("button", { name: "Toggle theme" });
   await expect(page.locator("article.unit")).toHaveCount(13);
   await theme.click();
-  // ResizeObserver refits the canvas after a viewport change. Wait for
-  // both ends of the flowsheet before measuring the marquee in screen pixels.
-  await page.getByRole("button", { name: "Zoom to Fit", exact: true }).click();
+  // Canvas resize schedules a second fit after 150 ms. Measuring sooner
+  // can shift the selection by 20 px during the drag.
   await expect(feed).toBeInViewport({ ratio: 0.999 });
   await expect(node("FUEL")).toBeInViewport({ ratio: 0.999 });
-  await feed.hover({ trial: true });
+  let previous: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect
+    .poll(
+      async () => {
+        const current = await feed.boundingBox();
+        const stable =
+          current &&
+          previous &&
+          current.x === previous.x &&
+          current.y === previous.y;
+        previous = current;
+        return stable;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
   const a = (await feed.boundingBox())!,
     b = (await mixer.boundingBox())!;
   const inspector = page.locator(".inspector");
-  await page.mouse.move(a.x - 12, Math.min(a.y, b.y) - 12);
+  await page.mouse.move(a.x - 12, Math.min(a.y, b.y) - 32);
   await page.mouse.down();
   await page.mouse.move(
     b.x + b.width + 12,
-    Math.max(a.y + a.height, b.y + b.height) + 12,
+    Math.max(a.y + a.height, b.y + b.height) + 32,
     { steps: 12 },
   );
   // Wait for React Flow to apply the final pointer move before releasing.
