@@ -19,6 +19,9 @@ import pyomo.environ as pyo
 from pyomo.environ import units as u
 from pyomo.network import Arc
 from pyomo.util.check_units import assert_units_consistent
+from idaes.core import ControlVolume0DBlock, UnitModelBlockData
+from idaes.models.control.controller import PIDController
+from idaes.models.unit_models import Feed, Product
 from idaes.core.util.model_statistics import degrees_of_freedom
 
 from ..recovery.verify import bound_violations, residuals
@@ -94,15 +97,53 @@ def quadrature(time):
     return weights
 
 
+def supported_balance(unit, t0):
+    cv = unit.component("control_volume")
+    forbidden = (
+        "work",
+        "mass_transfer_term",
+        "enthalpy_transfer",
+        "reactions",
+        "rate_reaction_extent",
+        "equilibrium_reaction_extent",
+        "inherent_reaction_extent",
+        "phase_equilibrium_generation",
+    )
+    return (
+        isinstance(cv, ControlVolume0DBlock)
+        and all(unit.component(k) is not None for k in ("inlet", "outlet"))
+        and all(
+            cv.component(k) is not None
+            for k in (
+                "properties_in",
+                "properties_out",
+                "material_balances",
+                "enthalpy_balances",
+            )
+        )
+        and not any(cv.component(k) is not None for k in forbidden)
+        and len(cv.properties_out[t0].phase_list) == 1
+    )
+
+
 def conservation(fs, plan):
     """Recompute signed SI fluxes independently of the model constraints."""
     times = list(fs.time)
     weights = quadrature(fs.time)
     seconds = u.convert_value(1, from_units=fs.time_units, to_units=u.s)
-    vessels = {v["unit"]: fs.component(v["unit"]) for v in plan["holdups"]}
+    vessels = {v["unit"] for v in plan["holdups"]}
+    equipment = {}
+    for unit in fs.component_data_objects(pyo.Block, descend_into=False):
+        if not isinstance(unit, UnitModelBlockData) or isinstance(
+            unit, (Feed, Product, PIDController)
+        ):
+            continue
+        if not supported_balance(unit, times[0]):
+            raise ValueError(f"Unsupported balance terms or phase at {unit.name}")
+        equipment[unit.local_name] = unit
     internal = set()
     for arc in fs.component_data_objects(Arc):
-        if all(port.parent_block().local_name in vessels for port in arc.ports):
+        if all(port.parent_block().local_name in equipment for port in arc.ports):
             internal.update(id(port) for port in arc.ports)
     external = defaultdict(list)
     maxima = {"material": 0.0, "energy": 0.0}
@@ -118,10 +159,10 @@ def conservation(fs, plan):
                 f"{location}: signed SI terms {terms}, imbalance {error}, scale {scale}",
             )
 
-    for vessel in plan["holdups"]:
-        name, phase = vessel["unit"], vessel["phase"]
-        unit = vessels[name]
+    for name, unit in equipment.items():
         cv = unit.control_volume
+        dynamic = name in vessels
+        phase = next(iter(cv.properties_out[times[0]].phase_list))
         for component in [None, *cv.properties_out[times[0]].component_list]:
             kind = "energy" if component is None else "material"
             label = f"{name}.{component or 'energy'}"
@@ -129,12 +170,14 @@ def conservation(fs, plan):
             flux = []
             for t in times:
                 src, dst = cv.properties_in[t], cv.properties_out[t]
+                rate = 0.0
                 if component is None:
                     incoming = si(src.get_enthalpy_flow_terms(phase), u.W)
                     outgoing = si(dst.get_enthalpy_flow_terms(phase), u.W)
                     duty = si(cv.heat[t], u.W) if hasattr(cv, "heat") else 0.0
-                    rate = si(cv.energy_accumulation[t, phase], u.W)
-                    inventory.append(si(cv.energy_holdup[t, phase], u.J))
+                    if dynamic:
+                        rate = si(cv.energy_accumulation[t, phase], u.W)
+                        inventory.append(si(cv.energy_holdup[t, phase], u.J))
                 else:
                     incoming = si(
                         src.get_material_flow_terms(phase, component), u.mol / u.s
@@ -143,10 +186,13 @@ def conservation(fs, plan):
                         dst.get_material_flow_terms(phase, component), u.mol / u.s
                     )
                     duty = 0.0
-                    rate = si(
-                        cv.material_accumulation[t, phase, component], u.mol / u.s
-                    )
-                    inventory.append(si(cv.material_holdup[t, phase, component], u.mol))
+                    if dynamic:
+                        rate = si(
+                            cv.material_accumulation[t, phase, component], u.mol / u.s
+                        )
+                        inventory.append(
+                            si(cv.material_holdup[t, phase, component], u.mol)
+                        )
                 check(kind, f"{label} at {t}", [incoming, -outgoing, duty, -rate])
                 flux.append(fsum((incoming, -outgoing, duty)))
                 boundary = external[kind, component, t]
@@ -155,6 +201,8 @@ def conservation(fs, plan):
                 if id(unit.outlet) not in internal:
                     boundary.append(-outgoing)
                 boundary.extend((duty, -rate))
+            if not dynamic:
+                continue
             for i in range(0, len(times) - 1, len(weights)):
                 end = i + len(weights)
                 delta = (inventory[end] - inventory[i]) / (

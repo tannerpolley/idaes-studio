@@ -23,7 +23,6 @@ from pyomo.util.check_units import assert_units_consistent, check_units_equivale
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
 from pyomo.contrib.solver.common.util import NoSolutionError
 import idaes.logger as idaeslog
-from idaes.core import ControlVolume0DBlock
 from idaes.core.scaling import set_scaling_factor
 from idaes.core.util.dyn_utils import (
     copy_values_at_time,
@@ -40,7 +39,7 @@ from idaes.models.control.controller import (
 )
 from idaes.models.unit_models import Feed
 
-from .verify import outside, residuals, verify_dynamic
+from .verify import outside, residuals, verify_dynamic, supported_balance
 
 
 def convert(q, target, units, key="value"):
@@ -163,26 +162,10 @@ def geometry(fs, plan, units, initial):
             "energy_holdup",
             "material_accumulation",
             "energy_accumulation",
-            "properties_in",
-            "properties_out",
-            "material_balances",
-            "enthalpy_balances",
-        )
-        forbidden = (
-            "work",
-            "mass_transfer_term",
-            "enthalpy_transfer",
-            "reactions",
-            "rate_reaction_extent",
-            "equilibrium_reaction_extent",
-            "inherent_reaction_extent",
-            "phase_equilibrium_generation",
         )
         if (
-            not isinstance(cv, ControlVolume0DBlock)
+            not supported_balance(unit, t0)
             or not all(cv.component(k) is not None for k in required)
-            or any(cv.component(k) is not None for k in forbidden)
-            or any(unit.component(k) is None for k in ("inlet", "outlet"))
             or list(cv.properties_out[t0].phase_list) != [phase]
         ):
             raise ValueError(
@@ -457,11 +440,19 @@ def trace_sources(fs, plan, targets):
     return sources
 
 
-def metrics(times, series, plan):
+def reporting_resolution(var):
+    units = u.get_units(var)
+    for base, resolution in ((u.K, 0.001), (u.W, 0.1), (u.J, 0.01), (u.mol, 0.001)):
+        if check_units_equivalent(units, base):
+            return u.convert_value(resolution, from_units=base, to_units=units)
+    return 0.001
+
+
+def metrics(times, series, plan, sources):
     start = min((e["start"] for e in plan["disturbances"]), default=times[0])
     results = []
     ncp = plan["discretization"].get("ncp", 1)
-    for trace in series:
+    for trace, (_, var) in zip(series, sources):
         if trace["kind"] != "cv":
             continue
         deviations = [
@@ -475,7 +466,7 @@ def metrics(times, series, plan):
             default=deviations[0][0] - 1,
         )
         settling = None
-        if peak <= 1e-8:
+        if peak < 0.5 * reporting_resolution(var[times[0]]):
             settling = 0.0
         elif last + 1 + ncp < len(times):
             settling = max(0, times[last + 1] - start)
@@ -540,9 +531,26 @@ def simulate(m, steady, plan, prepared, solver, progress, deadline):
                         pass
                 _, raw, relative, worst = residuals(model)
                 reason = f"{solved.termination_condition} at solve {self.count}, {worst}, raw {raw}, relative {relative}"
-                if solved.termination_condition == TerminationCondition.maxTimeLimit:
-                    raise TimeoutError(reason)
-                raise ValueError(reason)
+                timeout = (
+                    solved.termination_condition == TerminationCondition.maxTimeLimit
+                )
+                error = TimeoutError(reason) if timeout else ValueError(reason)
+                if model is fs:
+                    start = 1 + (self.count - 1) * ncp
+                    nodes = times[start : start + ncp] if self.count else times[:1]
+                    values = {
+                        v.name: v.value
+                        for v in fs.component_data_objects(pyo.Var)
+                        if get_implicit_index_of_set(v, fs.time) in nodes
+                        and v.value is not None
+                        and isfinite(v.value)
+                    }
+                    error.iterate_details = dict(
+                        failed_iterate=dict(
+                            element=self.count, time=nodes, values=values
+                        )
+                    )
+                raise error
             solved.solution_loader.load_solution()
             if model is fs:
                 if self.count == 0:
@@ -573,7 +581,7 @@ def simulate(m, steady, plan, prepared, solver, progress, deadline):
     progress("verify", result)
     check_initial(fs, steady.fs)
     result["checks"], errors = verify_dynamic(m, plan, dofs)
-    result["metrics"] = metrics(times, result["series"], plan)
+    result["metrics"] = metrics(times, result["series"], plan, sources)
     progress("verify", result)
     if errors:
         raise ValueError(", ".join(errors))

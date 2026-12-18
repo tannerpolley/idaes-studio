@@ -39,6 +39,30 @@ def dynamics_for(service):
     return service._dynamics
 
 
+async def live_specification(supervisor):
+    variables, active = {}, []
+    for target in ("variables", "equations"):
+        offset = 0
+        while True:
+            page = await supervisor.request(
+                "inspect_model",
+                dict(target=target, detail_level="full", limit=500, offset=offset),
+            )
+            projection = page["projection"]
+            rows = projection[target]
+            for row in rows:
+                if target == "variables":
+                    variables[row["name"]] = [row["fixed"], row["lb"], row["ub"]]
+                elif row["active"]:
+                    active.append(row["name"])
+            offset += len(rows)
+            if offset >= page["total"]:
+                break
+            if not rows:
+                raise ValueError("Incomplete live model inspection")
+    return dict(dof=projection["dof"], variables=variables, active=active)
+
+
 class DynamicsFacade:
     def __init__(self, service):
         self.service = service
@@ -119,9 +143,10 @@ class DynamicsFacade:
             mode="json"
         )
         struct_hash = s._status["struct_hash"]
-        values = checkpoint = None
+        values = checkpoint = live = None
         if trial.snapshot is None:
             values = await s.supervisor.request("export_values")
+            live = await live_specification(s.supervisor)
         else:
             checkpoint = await asyncio.to_thread(
                 self._checkpoint, trial.snapshot, document, struct_hash
@@ -135,6 +160,7 @@ class DynamicsFacade:
             struct_hash=struct_hash,
             snapshot=trial.snapshot,
             values=values,
+            live=live,
             checkpoint=checkpoint,
             run_id=uuid4().hex,
         )

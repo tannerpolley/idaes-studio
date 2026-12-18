@@ -12,6 +12,7 @@
 #################################################################################
 """Regression values and physical invariants for the heated liquid tank."""
 
+from contextlib import contextmanager
 from copy import deepcopy
 import gzip
 import json
@@ -30,7 +31,11 @@ from idaes_studio.dynamics.engine import Request, build
 from idaes_studio.dynamics.verify import conservation
 from idaes_studio.kernel.ipopt import ManagedIpopt
 from idaes_studio.kernel.session import KernelSession
-from idaes_studio.workspace import generate_python, save_flowsheet_atomic
+from idaes_studio.workspace import (
+    FlowsheetDocument,
+    generate_python,
+    save_flowsheet_atomic,
+)
 
 pytestmark = [pytest.mark.solver, pytest.mark.integration]
 
@@ -46,7 +51,13 @@ def call(session, method, **params):
 @pytest.fixture(scope="module")
 def operating_point(tmp_path_factory):
     root = tmp_path_factory.mktemp("tank")
-    save_flowsheet_atomic(root, benchmark_document())
+    with saved_case(root, benchmark_document()) as case:
+        yield case
+
+
+@contextmanager
+def saved_case(root, doc):
+    save_flowsheet_atomic(root, doc)
     session = KernelSession(root)
     assert call(session, "solve", pipeline="direct")["status"] == "converged"
     call(session, "snapshot_manage", action="save", name="operating")
@@ -68,7 +79,7 @@ def operating_point(tmp_path_factory):
         values=None,
         run_id="test",
     )
-    yield request, before[1]
+    yield request
     assert before == (
         snapshot.read_bytes(),
         call(session, "export_values"),
@@ -90,7 +101,7 @@ def worker(payload):
 
 
 def prepare_case(operating_point, **overrides):
-    data = deepcopy(operating_point[0])
+    data = deepcopy(operating_point)
     data["document"]["dynamic"].update(overrides)
     request = Request.model_validate(dict(data, action="run"))
     return build(request, lambda _: None)
@@ -121,10 +132,8 @@ def traces(result):
 
 @pytest.fixture(scope="module")
 def backward(operating_point):
-    data, values = operating_point
-    responses = worker(
-        dict(data, action="seed", values=values, snapshot=None, checkpoint=None)
-    )
+    data = operating_point
+    responses = worker(dict(data, action="seed"))
     seed = Seed.model_validate(responses[0]["seed"])
     assert seed.dof == 0 and seed.units_ok
     assert [v.value for v in seed.values] == pytest.approx(
@@ -309,9 +318,63 @@ print(json.dumps(scope["trajectory"], allow_nan=False))
 
 
 def test_failed_worker_preserves_snapshot(operating_point):
-    req = deepcopy(operating_point[0])
+    req = deepcopy(operating_point)
     req["checkpoint"]["specs"].reverse()
     result = worker(dict(req, action="run"))[-1]["run"]
     assert result["status"] == "failed" and result["stage"] == "seed"
     assert "specifications" in result["error"]["message"]
     assert result["checks"] is None and not result["time"]
+
+
+def test_small_step(operating_point):
+    step = deepcopy(operating_point["document"]["dynamic"]["disturbances"][0])
+    step["change"]["value"] = 0.001
+    _, result = run_case(operating_point, disturbances=[step])
+    metric = result["metrics"][0]
+    assert 0 < metric["peak_deviation"] < 0.0005
+    assert metric["settling_time"] == 0
+
+
+def test_algebraic_heater_boundary(tmp_path):
+    doc = benchmark_document().model_dump()
+    doc["units"]["heater"] = deepcopy(doc["units"]["tank"])
+    doc["arcs"]["link"] = dict(source="tank.outlet", destination="heater.inlet")
+    doc["specs"].append(dict(target="heater.heat_duty[0]", value=1000))
+    doc["dynamic"]["discretization"]["nfe"] = 10
+    with saved_case(tmp_path, FlowsheetDocument.model_validate(doc)) as case:
+        m, _ = run_case(case)
+        heater = m.fs.heater
+        assert not heater.config.dynamic
+        heater.heat_duty[40].set_value(2000)
+        naoh = heater.outlet.conc_mol_comp[40, "NaOH"]
+        naoh.set_value(naoh.value + 100)
+        checks, failures = conservation(m.fs, doc["dynamic"])
+        assert not checks["energy_ok"] and not checks["material_ok"], failures
+        assert checks["max_energy_w"] == pytest.approx(1000)
+        assert checks["max_material_mol_s"] == pytest.approx(0.1)
+
+        # Balance the heater locally while leaving the internal arc inconsistent.
+        heater.heat_duty[40].set_value(1000)
+        heater.inlet.conc_mol_comp[40, "NaOH"].set_value(naoh.value)
+        checks, failures = conservation(m.fs, doc["dynamic"])
+        assert checks["energy_ok"] and not checks["material_ok"]
+        assert any("external NaOH" in error for error in failures)
+
+
+def test_failed_iterate(tmp_path):
+    doc = benchmark_document().model_dump()
+    doc["specs"].append(
+        dict(op="set_bounds", target="tank.outlet.temperature[0]", lb=None, ub=308.16)
+    )
+    with saved_case(tmp_path, FlowsheetDocument.model_validate(doc)) as case:
+        result = worker(dict(case, action="run"))[-1]["run"]
+        assert result["status"] == "failed" and result["stage"] == "initialize", result[
+            "error"
+        ]
+        assert result["time"][-1] == 20
+        assert all(len(t["values"]) == len(result["time"]) for t in result["series"])
+        iterate = result["error"]["details"]["failed_iterate"]
+        assert iterate["time"] == [22] and iterate["element"] == 11
+        json.dumps(iterate, allow_nan=False)
+        for key in ("properties_out", "properties_in", "energy_holdup", "heat["):
+            assert any(key in name for name in iterate["values"])

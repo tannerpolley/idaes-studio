@@ -14,7 +14,30 @@
 
 from contextlib import asynccontextmanager
 
+from math import isfinite
+
 from fastapi import APIRouter
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+
+
+class DynamicsRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate(request):
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                detail = jsonable_encoder(
+                    exc.errors(),
+                    custom_encoder={float: lambda x: x if isfinite(x) else str(x)},
+                )
+                return JSONResponse(status_code=422, content={"detail": detail})
+
+        return validate
 
 
 def create_dynamics_router(service):
@@ -29,7 +52,9 @@ def create_dynamics_router(service):
         finally:
             await facade.close()
 
-    router = APIRouter(prefix="/api/dynamics", lifespan=lifespan)
+    router = APIRouter(
+        prefix="/api/dynamics", lifespan=lifespan, route_class=DynamicsRoute
+    )
     router.get("/config")(facade.config)
     router.post("/seed")(facade.seed)
     router.post("/run")(facade.run)
