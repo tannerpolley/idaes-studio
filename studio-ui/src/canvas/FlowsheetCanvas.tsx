@@ -3,7 +3,11 @@ import { EnergyEdge, type EnergyFlowEdge } from "./EnergyEdge";
 import { StreamPopover } from "./StreamPopover";
 import type { EnergyStreamInfo } from "../api/contracts";
 import "./pfd.css";
-import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
+import {
+  formatStreamName,
+  formatUnitName,
+  nextStreamName,
+} from "../utils/engineeringFormat";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Background,
@@ -527,7 +531,7 @@ function Canvas() {
         reconnectRadius={24}
         onConnect={(c) => {
           if (!locked && c.sourceHandle && c.targetHandle)
-            void patch(addStream(c, nextName("S", graph.arcs))).catch(
+            void patch(addStream(c, nextStreamName(graph.arcs))).catch(
               showError,
             );
         }}
