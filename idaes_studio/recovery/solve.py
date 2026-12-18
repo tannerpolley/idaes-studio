@@ -28,29 +28,42 @@ def solve_stage(
     )
     settings.update(options)
     change = None
-    restoration = iterations = 0
 
     def primary(ipopt_options):
-        nonlocal restoration, iterations
-        status = rt.primary(
+        return rt.primary(
             m,
             options=ipopt_options,
             require_duals=require_duals,
             load_failed_iterate=True,
         )
-        restoration += rt.restoration_rows
-        iterations += rt.iterations or 0
-        return status
 
     status = "converged" if polish_only else primary(settings)
+    restoration = 0 if polish_only else rt.restoration_rows
+    iterations = 0 if polish_only else rt.iterations or 0
     if status == "converged":
-        before = [(v, v.value) for v in free_variables(m) if v.value is not None]
+        before = [(v, v.value) for v in free_variables(m)]
+        # The runtime also publishes the last solve's telemetry in the job record.
+        previous = rt.last_row, rt.termination, rt.iterations, rt.iterate_recovered
         polished = {**settings, "tol": tol / 100}
         status = primary(polished)
-        if status == "converged":
-            change = max(
-                (abs(v.value - x) / max(abs(x), 1) for v, x in before), default=0
-            )
+        if not polish_only and status in ("failed", "infeasible"):
+            for v, x in before:
+                v.set_value(x, skip_validation=True)
+            rt.last_row, rt.termination, rt.iterations, rt.iterate_recovered = previous
+            rt.restoration_rows = restoration
+            status = "converged"
+        else:
+            restoration += rt.restoration_rows
+            iterations += rt.iterations or 0
+            if status == "converged":
+                change = max(
+                    (
+                        abs(v.value - x) / max(abs(x), 1)
+                        for v, x in before
+                        if x is not None
+                    ),
+                    default=0,
+                )
     scaled_res, raw, relative, worst = residuals(m)
     row = rt.last_row
     return (

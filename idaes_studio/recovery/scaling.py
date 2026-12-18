@@ -45,6 +45,10 @@ def _vapor_only(unit):
     )
     count = 0
     for pp in packages:
+        # Non-modular packages such as BTX implement VLE without per-component forms.
+        configs = [pp.get_component(j).config for j in pp.component_list]
+        if not any(getattr(c, "phase_equilibrium_form", None) for c in configs):
+            continue
         missing = set()
         for j, pair in (getattr(pp, "phase_equilibrium_list", None) or {}).values():
             forms = getattr(pp.get_component(j).config, "phase_equilibrium_form", None)
@@ -52,13 +56,11 @@ def _vapor_only(unit):
                 missing.add(j)
         # IDAES can omit vapor-only components (or the whole single-phase
         # package) from the equilibrium list while retaining VLE forms on peers.
-        configs = [pp.get_component(j).config for j in pp.component_list]
-        if any(getattr(c, "phase_equilibrium_form", None) for c in configs):
-            for j, config in zip(pp.component_list, configs):
-                if getattr(config, "valid_phase_types", None) == [
-                    PhaseType.vaporPhase
-                ] and not getattr(config, "phase_equilibrium_form", None):
-                    missing.add(j)
+        for j, config in zip(pp.component_list, configs):
+            if getattr(config, "valid_phase_types", None) == [
+                PhaseType.vaporPhase
+            ] and not getattr(config, "phase_equilibrium_form", None):
+                missing.add(j)
         count += len(missing)
     return count
 

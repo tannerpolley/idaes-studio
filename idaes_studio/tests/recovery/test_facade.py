@@ -29,6 +29,34 @@ from idaes_studio.server.supervisor import StudioError
 from idaes_studio.workspace import init_project
 
 
+@pytest.mark.integration
+def test_advice_includes_published_failed_job(studio_project_dir):
+    init_project(studio_project_dir)
+    (studio_project_dir / "hooks.py").write_text("""import pyomo.environ as pyo
+def post_build(m):
+    m.fs.x = pyo.Var(initialize=1, bounds=(0, 2))
+def custom_constraints(m):
+    m.fs.balance = pyo.Constraint(expr=m.fs.x == 3)
+""")
+
+    async def exercise():
+        service = StudioService(studio_project_dir, enable_watcher=False)
+        await service.start()
+        try:
+            job = await service.solve_flowsheet(
+                pipeline="guided", options={"studio_recovery": {"stages": ["solve"]}}
+            )
+            assert job.status in ("failed", "infeasible")
+            advice = await RecoveryFacade(service).advise()
+            assert advice.latest_recovery_job == job.job_id
+            failure = next(i for i in advice.issues if i.kind == "solver_failure")
+            assert any(a.kind == "rescale_flowsheet" for a in failure.actions)
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())
+
+
 @pytest.mark.component
 def test_patch_and_undo(studio_project_dir):
     init_project(studio_project_dir)

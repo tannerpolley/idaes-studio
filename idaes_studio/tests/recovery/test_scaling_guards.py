@@ -16,6 +16,7 @@ import pyomo.environ as pyo
 import pytest
 from idaes.core import FlowsheetBlock
 from idaes.core.scaling import get_scaling_factor, set_scaling_factor
+from idaes.models.flowsheets.demo_flowsheet import build_flowsheet, set_dof
 from idaes.models.properties.modular_properties.base.generic_property import (
     GenericParameterBlock,
 )
@@ -45,6 +46,18 @@ def test_vapor_only_precheck(monkeypatch):
         for h in result.hazards
         if h.code == "vapor_only_phase_equilibrium"
     ] == [("feed", 2)]
+
+
+def test_non_modular_btx_vle_runs_unit_scalers():
+    m = build_flowsheet()
+    set_dof(m)
+    result = scaling.apply_guarded_scaling(m, None)
+    assert not any(h.code == "vapor_only_phase_equilibrium" for h in result.hazards)
+    assert not any(
+        item.reason_code == "vapor_only_phase_equilibrium"
+        for item in result.units_skipped
+    )
+    assert {"M01", "H02", "F03"} <= set(result.units_scaled)
 
 
 def test_inequality_first():
