@@ -23,6 +23,7 @@ from uuid import uuid4
 
 from pyomo.common.fileutils import Executable
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
+from pyomo.contrib.solver.common.util import NoSolutionError
 from pyomo.environ import Objective, value
 
 from idaes_studio.adapters.snapshots import SnapshotStore
@@ -83,7 +84,14 @@ class SolverRuntime:
         if self.on_progress:
             self.on_progress(JobProgress(job_id=self.job_id, stage=name))
 
+    def log_offset(self) -> int:
+        try:
+            return (self.job_dir / "ipopt.log").stat().st_size
+        except FileNotFoundError:
+            return 0
+
     def _iterations(self, rows):
+        self.restoration_rows += sum(r.restoration for r in rows)
         self.last_row = rows[-1]
         if self.on_iterations:
             self.on_iterations(rows)
@@ -139,7 +147,10 @@ class SolverRuntime:
                 os.environ["IDAES_STUDIO_JOB_DIR"] = old_dir
             Executable("ipopt").rehash()
 
-    def primary(self, m, *, options=None, require_duals=False):
+    def primary(
+        self, m, *, options=None, require_duals=False, load_failed_iterate: bool = False
+    ):
+        self.restoration_rows = 0
         self.stage("primary")
         solver = ManagedIpopt(
             on_iterations=self._iterations,
@@ -168,6 +179,13 @@ class SolverRuntime:
             return "cancelled"
         if condition == TerminationCondition.maxTimeLimit:
             return "timeout"
+        if load_failed_iterate and result.solution_loader is not None:
+            try:
+                result.solution_loader.load_vars()
+            except NoSolutionError:
+                pass
+            else:
+                self.iterate_recovered = True
         if condition in (
             TerminationCondition.provenInfeasible,
             TerminationCondition.locallyInfeasible,
@@ -206,6 +224,8 @@ class SolverRuntime:
         start = time.monotonic()
         self.deadline = start + timeout_s
         self.stages, self.pareto = [], []
+        self.restoration_rows = 0
+        self.iterate_recovered = False
         self.iterations = self.last_row = self.termination = None
         self.metadata = dict(
             rev=rev, state_seq=state_seq, struct_hash=struct_hash, actor=actor
@@ -260,7 +280,7 @@ class SolverRuntime:
                 ),
                 iterations=row.iter if row else self.iterations,
                 max_residual=row.inf_pr if row else None,
-                iterate_recovered=False,
+                iterate_recovered=self.iterate_recovered,
                 pareto=self.pareto,
                 error=error,
             )
