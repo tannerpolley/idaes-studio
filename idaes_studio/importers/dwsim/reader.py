@@ -1,4 +1,5 @@
 """Bounded, data-only DWSIM XML decoding. No archive extraction or XInclude."""
+
 from io import BytesIO
 from math import isfinite
 from xml.etree import ElementTree as ET
