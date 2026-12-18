@@ -92,8 +92,8 @@ def get_worker_spec(config: dict[str, str | None]) -> dict:
             digest.update(str(path.stat().st_mtime_ns).encode())
         key = digest.hexdigest()[:16]
         dll = _build(dotnet, str(home), cache.resolve() / "idaes-studio/dwsim" / key)
-    except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
-        return unavailable(str(exc))
+    except OSError as exc:
+        raise RuntimeError(f"DWSIM bridge build failed: {exc}") from exc
     # Some xvfb-run versions merge stderr into stdout. Save the protocol pipe
     # across the launcher and restore it only for the worker. Pass paths as argv.
     command = [

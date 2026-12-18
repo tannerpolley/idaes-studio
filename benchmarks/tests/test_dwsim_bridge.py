@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from benchmarks import runner
 from benchmarks.adapters import dwsim
 from benchmarks.cases import CASES
 from benchmarks.contracts import Reply, Request
@@ -28,6 +29,32 @@ def test_missing_installation_and_tools(tmp_path, monkeypatch):
         (tmp_path / f"{name}.dll").touch()
     spec = dwsim.get_worker_spec({})
     assert not spec["available"] and "xvfb-run" in spec["reason"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("error", [RuntimeError, subprocess.SubprocessError, OSError])
+def test_bridge_build_failure_records_each_cell(tmp_path, monkeypatch, error):
+    for name in dwsim._ASSEMBLIES:
+        (tmp_path / f"{name}.dll").touch()
+    monkeypatch.setenv("DWSIM_HOME", str(tmp_path))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/tools/{name}")
+
+    def fail(*args):
+        raise error("bridge compile error")
+
+    monkeypatch.setattr(dwsim, "_build", fail)
+    run = runner.run(tmp_path, cases=["flash", "loop"], engines=["dwsim"])
+    assert [cell.case for cell in run.cells] == ["flash", "loop"]
+    for cell in run.cells:
+        assert cell.status == "failed" and "bridge compile error" in cell.reason
+
+
+@pytest.mark.unit
+def test_column_export_uses_native_name_only_for_live_duties():
+    source = dwsim._PROJECT.with_name("Program.cs").read_text()
+    assert "Live ? obj.Name : obj.GraphicObject.Tag" in source
+    for end, label in (("C", "condenser"), ("R", "reboiler")):
+        assert f'Duty(Live ? $"{{Key(d)}}:{end}" : "{label}",' in source
 
 
 @pytest.mark.unit
@@ -57,8 +84,8 @@ def test_build_guard_and_launch_paths(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(argv, 0, "")
 
     monkeypatch.setattr(subprocess, "run", build)
-    failed = dwsim.get_worker_spec(config)
-    assert not failed["available"] and "SDK error" in failed["reason"]
+    with pytest.raises(RuntimeError, match="SDK error"):
+        dwsim.get_worker_spec(config)
     spec = dwsim.get_worker_spec(config)
     assert spec["available"] and spec["cwd"] == spec["env"]["DWSIM_HOME"] == str(home)
     command = spec["command"]

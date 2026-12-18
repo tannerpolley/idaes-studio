@@ -388,7 +388,8 @@ def test_flash_admission_and_phase_ports(tmp_path):
     )
 
 
-def test_tray_positions_and_ratio_specs(tmp_path):
+@pytest.fixture
+def column_xml():
     root = base()
     _, feed = add(root, "feed", "MaterialStream")
     col, g = add(
@@ -417,6 +418,11 @@ def test_tray_positions_and_ratio_specs(tmp_path):
             ET.fromstring(f"""<MaterialStream><StreamID>{name}</StreamID>
             <StreamBehavior>{role}</StreamBehavior><AssociatedStage>s{pos}</AssociatedStage></MaterialStream>""")
         )
+    return root, col
+
+
+def test_tray_positions_and_ratio_specs(tmp_path, column_xml):
+    root, col = column_xml
     r = import_dwsim(write(tmp_path, root), tmp_path / "ok")
     assert r.status == "imported"
     doc = load_flowsheet(tmp_path / "ok")
@@ -434,3 +440,75 @@ def test_tray_positions_and_ratio_specs(tmp_path):
     } == {"reflux_ratio": 1.4, "boilup_ratio": 1.3}
     col.find("Stages")[1].find("Efficiency").text = "0.5"
     assert import_dwsim(write(tmp_path, root), tmp_path / "bad").status == "rejected"
+
+
+def test_column_live_reference_ids(tmp_path, column_xml, monkeypatch):
+    root, _ = column_xml
+    source = write(tmp_path, root)
+    report = import_dwsim(source, tmp_path / "saved")
+    assert {d.source_id for d in report.duties} == {"col:C", "col:R"}
+    # Isolate the real reference join from the numerical solve and export.
+    monkeypatch.setattr(
+        "idaes_studio.importers.dwsim.validate.validate",
+        lambda project, report, reference: _live(reference, report),
+    )
+    path = tmp_path / "live.json"
+    for name, ids in (
+        ("native", ["col:C", "col:R"]),
+        ("generic", ["condenser", "reboiler"]),
+    ):
+        live = LiveReference(
+            source_sha256=report.source_sha256,
+            engine_version="11",
+            streams=report.streams,
+            duties=[Duty(source_id=k, kind="heat", value_W=0) for k in ids],
+        )
+        path.write_text(live.model_dump_json())
+        project = tmp_path / name
+        result = CliRunner().invoke(
+            main,
+            [
+                "import-dwsim",
+                str(source),
+                "--project",
+                str(project),
+                "--reference",
+                str(path),
+            ],
+        )
+        saved = json.loads((project / "import-report.json").read_text())
+        if name == "native":
+            assert result.exit_code == 0 and saved["status"] == "validated"
+        else:
+            assert (
+                result.exit_code == 1
+                and "object IDs mismatch" in saved["diagnostics"][-1]
+            )
+
+
+def test_project_paths(tmp_path, raw, monkeypatch):
+    source = write(tmp_path, raw)
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    monkeypatch.chdir(parent)
+    alias = tmp_path / "alias"
+    alias.symlink_to(parent, target_is_directory=True)
+
+    def run(project):
+        return CliRunner().invoke(
+            main, ["import-dwsim", str(source), "--project", str(project)]
+        )
+
+    assert run("../out1").exit_code == 0
+    assert (tmp_path / "out1/flowsheet.yaml").is_file()
+    assert run(alias / "out2").exit_code == 0
+    assert (parent / "out2/flowsheet.yaml").is_file()
+    target = tmp_path / "empty"
+    link = tmp_path / "link"
+    link.symlink_to(target, target_is_directory=True)
+    assert run(link).exit_code == 1 and not target.exists()
+    target.mkdir()
+    assert run(link).exit_code == 1 and not any(target.iterdir())
+    for path in (parent / "out2", source):
+        result = run(path)
+        assert result.exit_code == 1 and "empty, non-symlink" in result.output

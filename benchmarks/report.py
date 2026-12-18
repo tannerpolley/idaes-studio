@@ -14,8 +14,12 @@ def summary(run):
         "0.001 per mole fraction. Flows and duties use 0.1% of the absolute "
         "reference, scaled to inlet flow or total duty at zero.",
         "",
-        "Cold time includes startup, capability probe, build and first solve. "
-        "Forced times exclude one warmup and show the median and range of three solves.",
+        "Cold time covers worker startup, probe, build, initialization and first solve. "
+        "First solve and forced median/range use each engine's solve timer. "
+        "Studio times only the final IPOPT primary solve after an untimed rebuild "
+        "and, for `column` and `mixer-flash`, untimed initialization. "
+        "DWSIM, NeqSim and BioSTEAM time the full flowsheet calculation from reset inputs. "
+        "Forced times cover three re-solves after one discarded warmup.",
         "",
         "| Case | Engine | Status / reason | Checks | Cold | Solve | Forced median [range] | Closure mol/s, kg/s, W | Optimization |",
         "|---|---|---|---|---|---|---|---|---|",

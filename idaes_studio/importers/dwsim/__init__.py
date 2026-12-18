@@ -16,8 +16,8 @@ def import_dwsim(
     report = ImportReport(source_sha256=sha256(b"").hexdigest(), status="rejected")
     safe = False
     try:
-        if project.absolute() != project.resolve() or (
-            project.exists() and any(project.iterdir())
+        if project.is_symlink() or (
+            project.exists() and (not project.is_dir() or any(project.iterdir()))
         ):
             raise ValueError("Expected empty, non-symlink project directory")
         project.mkdir(parents=True, exist_ok=True)

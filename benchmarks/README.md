@@ -119,7 +119,7 @@ Source: `results/latest/benchmark-run.json` and `summary.md`. Engine versions: S
 
 ### Matrix
 
-Times are in seconds. Cold time covers worker startup, probe, build and first solve. First solve is the time the engine reports for its first solve. Forced median is the median of three forced re-solves after one discarded warmup. Closure is the signed residual of the engine's own reported streams in mol/s, kg/s and W.
+Times are in seconds. Cold time covers worker startup, probe, build, initialization and first solve. First solve and forced median/range use each engine's solve timer. Studio times only the final IPOPT primary solve after an untimed rebuild and, for `column` and `mixer-flash`, untimed initialization. DWSIM, NeqSim and BioSTEAM time the full flowsheet calculation from reset inputs. Forced times cover three re-solves after one discarded warmup. Closure is the signed residual of the engine's own reported streams in mol/s, kg/s and W.
 
 | Case | Engine | Status | Cold | First solve | Forced median | Closure (mol/s, kg/s, W) |
 |---|---|---|---|---|---|---|
@@ -243,7 +243,7 @@ The live tests check five samples bundled with DWSIM v11. All 8 tests in `idaes_
 | Tutorial | Result |
 |---|---|
 | 01 Mixer Basics | Validated, 3 streams. Studio and the live DWSIM reference both give Outlet 150 kg/s at 316.01 ± 0.1 K |
-| 02 Heater and Cooler | Validated, 3 streams. Hot-Water 353.15 K and Cooled-Water 298.15 K in Studio and live DWSIM. Studio duties ±230,062 W |
+| 02 Heater and Cooler | Validated, 3 streams. Hot-Water 353.15 K and Cooled-Water 298.15 K in Studio and live DWSIM. Studio duties ±230,135 W. Saved and live DWSIM duties ±230,062 W |
 | 07 Recycle Loops | Validated, 6 streams, 5 arcs, split fraction 0.7. Studio closes at 1 kg/s product with 3/7 kg/s recycle. See below for the DWSIM references |
 | 03 Simple Flash Drum | Rejected: NRTL package. Its parameters (A12 = −57.9601, A21 = 1241.7396, α12 = 0.2937) are retained in the report |
 | 10 Benzene Toluene Separation | Rejected: the 30-stage column's bottoms spec is a 50 mol/s product flow, not a supported stream ratio. The spec is retained in the report |
@@ -262,7 +262,7 @@ Tutorial 07 shows why saved and live references are kept apart. The saved file r
 Limitations:
 
 - OpenModelica was not installed, so its four cells are `unavailable`. The suite has no OpenModelica results.
-- Seven cells are `unsupported`. The suite does not approximate them with shortcut or mismatched models.
+- Five cells are `unsupported`. The suite does not approximate them with shortcut or mismatched models.
 - Property-package differences remain in the results. The suite does not tune parameters to make engines agree, and the screening counts are reported as measured.
 - One machine and one run produced the retained timings. They do not support speed comparisons across engines.
 - The importer covers the mappings listed above. Files outside them are rejected, not partially converted.

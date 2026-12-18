@@ -332,8 +332,8 @@ sealed class Model(IFlowsheet sheet)
                 case Compressor k: yield return Duty(Key(k), "work", 1000 * k.DeltaQ); break;
                 case DistillationColumn d:
                     // DWSIM reports condenser removal positive and reboiler input negative.
-                    yield return Duty("condenser", "heat", -1000 * d.CondenserDuty);
-                    yield return Duty("reboiler", "heat", -1000 * d.ReboilerDuty);
+                    yield return Duty(Live ? $"{Key(d)}:C" : "condenser", "heat", -1000 * d.CondenserDuty);
+                    yield return Duty(Live ? $"{Key(d)}:R" : "reboiler", "heat", -1000 * d.ReboilerDuty);
                     break;
             }
         }
