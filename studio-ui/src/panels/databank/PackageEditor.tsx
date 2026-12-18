@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { componentLabel } from "../../utils/engineeringFormat";
+import { useCallback, useEffect, useState } from "react";
 import {
+  getCompound,
   getInfo,
   validatePackage,
   type DatabankInfo,
@@ -37,6 +39,15 @@ export function PackageEditor({
     existing?.spec ?? { method: "ideal", components: [] },
   );
   const [info, setInfo] = useState<DatabankInfo | null>();
+  const [names, setNames] = useState(new Map<string, string>());
+  const remember = useCallback((items: DatabankInfo["helmholtz_fluids"]) => {
+    setNames((prev) => {
+      const next = new Map(prev);
+      for (const item of items) next.set(item.id, item.name);
+      return next;
+    });
+  }, []);
+  const nameOf = (id: string) => names.get(id) ?? componentLabel(id);
   const [checked, setChecked] = useState<{
     draft: PackageSpec;
     result: ValidationResult;
@@ -49,13 +60,23 @@ export function PackageEditor({
     const c = new AbortController();
     getInfo(c.signal)
       .then((data) => {
-        if (!c.signal.aborted) setInfo(data);
+        if (c.signal.aborted) return;
+        setInfo(data);
+        remember(data.helmholtz_fluids);
+        for (const id of existing?.spec.components ?? []) {
+          if (data.helmholtz_fluids.some((fluid) => fluid.id === id)) continue;
+          getCompound(id, c.signal)
+            .then((item) => {
+              if (!c.signal.aborted) remember([item]);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {
         if (!c.signal.aborted) setInfo(null);
       });
     return () => c.abort();
-  }, []);
+  }, [existing, remember]);
   useEffect(() => {
     if (!draft.components.length) return;
     const c = new AbortController();
@@ -114,6 +135,9 @@ export function PackageEditor({
         <>
           <CompoundPicker
             info={info}
+            helmholtzOnly={draft.method === "helmholtz"}
+            nameOf={nameOf}
+            onResults={remember}
             selected={draft.components}
             onChange={(components) => {
               setDraft({
@@ -192,6 +216,7 @@ export function PackageEditor({
             />
           )}
           <InteractionTable
+            nameOf={nameOf}
             rows={previous?.bips ?? []}
             sources={info.sources}
             overrides={draft.bips ?? []}

@@ -50,7 +50,9 @@ export function CompoundDetails({
             <td>{p.value ?? "—"}</td>
             <td>{p.units}</td>
             <td>{p.t_range?.join(" – ") ?? "—"}</td>
-            <td>{sourceLabel(p.source, sources)}</td>
+            <td>
+              {p.source === "derived" ? "—" : sourceLabel(p.source, sources)}
+            </td>
           </tr>
         ))}
       </tbody>
