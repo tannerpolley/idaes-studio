@@ -5,7 +5,11 @@ export function describe(
   text: string,
   fallback = "Check the column specifications and solve again.",
 ) {
-  const clean = message(text);
+  const clean = message(
+    text
+      .replace(/distillation:TrayColumn\b/g, "Studio tray distillation column")
+      .replace(/distillation:\w+/g, "distillation column"),
+  );
   return /\b(MCP|JSON|API|schema|endpoint|patch|op|a0\d)\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b/.test(
     clean,
   )
@@ -51,6 +55,15 @@ export function Products({
 }
 export function Summary({ column: c, summary: s, status }: Profile) {
   const b = s?.balances;
+  const errors = Object.values(b?.relative_component ?? {}).filter(
+    (v): v is number => v !== null && Number.isFinite(v),
+  );
+  const unavailable =
+    !errors.length ||
+    Object.entries(b?.component_residual_mol_s ?? {}).some(
+      ([name, residual]) =>
+        residual !== 0 && !Number.isFinite(b?.relative_component[name]),
+    );
   const badge =
     status === "failed" || b?.passed === false
       ? "Failed"
@@ -114,6 +127,14 @@ export function Summary({ column: c, summary: s, status }: Profile) {
               <dd>{error.toExponential(3)}</dd>
             </div>
           ))}
+          <div>
+            <dt>Max component relative error</dt>
+            <dd>
+              {unavailable
+                ? "Unavailable"
+                : Math.max(...errors).toExponential(3)}
+            </dd>
+          </div>
         </dl>
       )}
     </>

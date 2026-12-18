@@ -22,7 +22,22 @@ export function Shortcut({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  const { components } = column;
+  const [keys, setKeys] = useState(() => components.slice(0, 2));
+  useEffect(() => {
+    request.current?.abort();
+    setBusy(false);
+    setEstimate(undefined);
+    setError("");
+    setKeys(([light, heavy]) => {
+      if (!components.includes(light))
+        light = components.find((c) => c !== heavy) ?? components[0];
+      if (!components.includes(heavy))
+        heavy = components.find((c) => c !== light) ?? components[1];
+      return [light, heavy];
+    });
+    return () => request.current?.abort();
+  }, [components, rev, state_seq]);
   if (!column.fug_available)
     return (
       <p>
@@ -113,7 +128,12 @@ export function Shortcut({
               {key} key
               <select
                 name={key.toLowerCase() + "_key"}
-                defaultValue={column.components[i]}
+                value={keys[i] ?? ""}
+                onChange={(e) =>
+                  setKeys(
+                    keys.map((k, index) => (index === i ? e.target.value : k)),
+                  )
+                }
               >
                 {column.components.map((c) => (
                   <option key={c} value={c}>

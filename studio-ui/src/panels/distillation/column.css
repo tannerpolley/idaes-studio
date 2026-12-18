@@ -102,12 +102,12 @@
 .column-inspector th {
   position: sticky;
   background: var(--surface);
-  top: 0;
 }
 .column-inspector tr th:first-child {
   left: 0;
 }
 .column-inspector thead th {
+  top: 0;
   z-index: 1;
 }
 .column-inspector thead th:first-child {

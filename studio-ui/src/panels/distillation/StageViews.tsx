@@ -119,6 +119,18 @@ export function StagePlot({ profile, view }: { profile: Profile; view: View }) {
     [fallback, fail] = useState(false);
   const theme = useStudioStore((s) => s.theme),
     root = useRef<HTMLDivElement>(null);
+  const [previous, setPrevious] = useState(components);
+  if (previous !== components) {
+    setPrevious(components);
+    const retained = components.filter((c) => selected.includes(c));
+    setSelected(
+      retained.length
+        ? components.filter(
+            (c) => selected.includes(c) || !previous.includes(c),
+          )
+        : components,
+    );
+  }
   const feed = feed_tray_location + 1;
   const columns = fields(view, components, selected);
   useEffect(() => {
@@ -161,7 +173,7 @@ export function StagePlot({ profile, view }: { profile: Profile; view: View }) {
           {
             width: el.clientWidth,
             height: el.clientHeight,
-            padding: [12, 18, 0, 0],
+            padding: [22, 18, 0, 0],
             scales: { x: { time: false }, y: { distr: log ? 3 : 1 } },
             axes: [
               {
@@ -190,8 +202,17 @@ export function StagePlot({ profile, view }: { profile: Profile; view: View }) {
                   const { ctx, bbox } = u,
                     x = u.valToPos(feed, "x", true);
                   ctx.save();
-                  ctx.strokeStyle = color("uc");
-                  ctx.setLineDash([4, 4]);
+                  const scale = window.devicePixelRatio || 1;
+                  ctx.strokeStyle = ctx.fillStyle = color("muted");
+                  ctx.lineWidth = 1.5 * scale;
+                  ctx.setLineDash([2 * scale, 3 * scale]);
+                  ctx.font = 11 * scale + "px monospace";
+                  ctx.textAlign = "center";
+                  const labelX = Math.max(
+                    bbox.left,
+                    Math.min(x, ctx.canvas.width - 35 * scale),
+                  );
+                  ctx.fillText(`Feed (S${feed})`, labelX, bbox.top - 6 * scale);
                   ctx.beginPath();
                   ctx.moveTo(x, bbox.top);
                   ctx.lineTo(x, bbox.top + bbox.height);
@@ -298,7 +319,7 @@ export function StagePlot({ profile, view }: { profile: Profile; view: View }) {
               </span>
             ))}
             <span>
-              <i style={{ borderTop: "2px dashed var(--uc)" }} />
+              <i style={{ borderTop: "2px dotted var(--muted)" }} />
               Feed
             </span>
           </div>

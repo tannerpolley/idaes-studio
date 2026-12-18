@@ -45,6 +45,7 @@ export function ColumnInspector({ unitId }: { unitId: string }) {
   const solve = useRef<AbortController | null>(null);
   const key = JSON.stringify([unitId, rev, stateSeq, reload]);
   useEffect(() => {
+    if (solving) return;
     const controller = new AbortController();
     getDistillationProfile(unitId, controller.signal)
       .then((profile) => {
@@ -61,10 +62,14 @@ export function ColumnInspector({ unitId }: { unitId: string }) {
       })
       .catch((e) => {
         if (!controller.signal.aborted)
-          setResult({ key, error: describe(e.message) });
+          setResult((previous) => ({
+            key,
+            profile: previous?.profile,
+            error: describe(e.message),
+          }));
       });
     return () => controller.abort();
-  }, [unitId, rev, stateSeq, key]);
+  }, [unitId, rev, stateSeq, key, solving]);
   // A warm start publishes intermediate state changes before the final solve.
   useEffect(
     () => () => {
@@ -92,14 +97,21 @@ export function ColumnInspector({ unitId }: { unitId: string }) {
           ". " +
           (out.message ? describe(out.message) : ""),
       );
-      refresh((n) => n + 1);
+      if (out.profile?.column.unit_id === unitId)
+        setResult({ key, profile: out.profile });
     } catch (e) {
       if (!controller.signal.aborted) setNotice(describe((e as Error).message));
     } finally {
-      if (!controller.signal.aborted) setSolving(false);
+      if (!controller.signal.aborted) {
+        setSolving(false);
+        refresh((n) => n + 1);
+      }
     }
   }
-  const profile = result?.key === key ? result.profile : undefined;
+  const profile =
+    result?.profile?.column.unit_id === unitId ? result.profile : undefined;
+  const error = result?.key === key && result.error;
+  const refreshing = result?.key !== key;
   return (
     <div className="slot column-inspector">
       <div className="column-controls" role="group" aria-label="Column views">
@@ -114,18 +126,18 @@ export function ColumnInspector({ unitId }: { unitId: string }) {
       ) : (
         notice && <p role="status">{notice}</p>
       )}
-      {!profile ? (
-        result?.key === key && result.error ? (
-          <p role="alert">
-            {result.error}{" "}
-            <button onClick={() => refresh((n) => n + 1)}>
-              Refresh profile
-            </button>
-          </p>
-        ) : (
-          <p role="status">Loading stage profile…</p>
-        )
-      ) : (
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <button onClick={() => refresh((n) => n + 1)}>Refresh profile</button>
+        </p>
+      )}
+      {!solving && !error && (!profile || refreshing) && (
+        <p role="status">
+          {profile ? "Refreshing stage profile…" : "Loading stage profile…"}
+        </p>
+      )}
+      {profile && (
         <>
           {notices[profile.status] && (
             <p role="status">{notices[profile.status]}</p>
@@ -136,7 +148,12 @@ export function ColumnInspector({ unitId }: { unitId: string }) {
           {view === "Summary" ? (
             <Summary {...profile} />
           ) : view === "Shortcut & Warm Start" ? (
-            <Shortcut key={key} profile={profile} locked={locked} warm={warm} />
+            <Shortcut
+              key={unitId}
+              profile={profile}
+              locked={locked || refreshing || !!error}
+              warm={warm}
+            />
           ) : !profile.stages.length ? (
             <p>No stage values available.</p>
           ) : view === "Stage Table" ? (
