@@ -18,7 +18,7 @@ def get_worker_spec(config: dict[str, str | None]) -> dict:
     return dict(
         available=available,
         command=[python, "-m", "benchmarks.adapters.studio"] if available else None,
-        cwd=None,
+        cwd=str(Path(__file__).resolve().parents[2]),
         env=None,
         reason=None if available else f"Missing {python}",
     )
@@ -121,14 +121,16 @@ def solve(model, doc, root):
     from idaes_studio.kernel.solver_runtime import SolverRuntime
 
     # Initialization may itself launch many IPOPT jobs. Time only the primary solve.
-    start = None
+    class TimedRuntime(SolverRuntime):
+        elapsed_ns = None
 
-    def progress(event):
-        nonlocal start
-        if event.stage == "primary" and start is None:
+        def primary(self, *args, **kwargs):
             start = perf_counter_ns()
+            status = super().primary(*args, **kwargs)
+            self.elapsed_ns = perf_counter_ns() - start
+            return status
 
-    runtime = SolverRuntime(root, on_progress=progress)
+    runtime = TimedRuntime(root)
     run = run_solve_pipeline(
         model,
         runtime,
@@ -136,10 +138,9 @@ def solve(model, doc, root):
         initialize=doc.initialization or False,
         options=doc.solver.get("options", {}),
     )
-    end = perf_counter_ns()
-    if run.status != "converged" or start is None:
+    if run.status != "converged" or runtime.elapsed_ns is None:
         raise RuntimeError(str(run))
-    return end - start, run
+    return runtime.elapsed_ns, run
 
 
 def results(case, fs, elapsed, run):

@@ -31,7 +31,7 @@ for i,line in enumerate(sys.stdin):
         assert request['force']==(i>2)
         feed=case['feeds'][0]
         product=dict(feed,source_id='vapor',role='product',temperature_K=380 if mode=='studio' else 385)
-        reply.update(status='solved',elapsed_ns=[100,999,20,30,10][i-2],recalculated=mode!='cached',
+        reply.update(status='solved',elapsed_ns=[100,999,20,30,10][i-2],recalculated=not (mode=='cached' and i==5),
                      streams=[feed,product],stages=[dict(position=1,temperature_K=product['temperature_K'])])
     print(json.dumps(reply),flush=True)
     if op=='close':
@@ -70,6 +70,7 @@ def test_matrix(monkeypatch, tmp_path):
         for engine in ENGINES:
             assert summary.count(f"| {case} | {engine} |") == 1
     assert "missing executable" in summary and "missing model" in summary
+    assert "0.1 kPa" in summary and "0.001 molar vapor fraction" in summary
     assert "Stage 1" in summary
     cell = next(c for c in saved.cells if c.case == "flash" and c.engine == "dwsim")
     assert cell.timing.solve_ns == 100
@@ -124,6 +125,9 @@ def test_studio(tmp_path, case):
             assert streams[key].flow_mol_s == pytest.approx(flow, abs=0.001)
         assert cell.checks["reflux_ratio_actual"] == pytest.approx(1.4)
         assert cell.checks["boilup_ratio_actual"] == pytest.approx(1.3)
+        cell.solve.stages.append(cell.solve.stages[0])
+        runner.evaluate(cell)
+        assert cell.checks["profile_positions"] is False
     elif case == "loop":
         assert streams["product"].flow_mol_s == pytest.approx(10)
         assert streams["recycle"].flow_mol_s == pytest.approx(10 / 3)

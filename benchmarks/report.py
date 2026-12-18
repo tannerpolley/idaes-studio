@@ -10,6 +10,13 @@ def summary(run):
         "",
         "Studio is the reference. Screening targets only. No speed ranking across different work. Times in seconds, signed residuals in SI.",
         "",
+        "Screening targets are 0.1 K, 0.1 kPa, 0.001 molar vapor fraction and "
+        "0.001 per mole fraction. Flows and duties use 0.1% of the absolute "
+        "reference, scaled to inlet flow or total duty at zero.",
+        "",
+        "Cold time includes startup, capability probe, build and first solve. "
+        "Forced times exclude one warmup and show the median and range of three solves.",
+        "",
         "| Case | Engine | Status / reason | Checks | Cold | Solve | Forced median [range] | Closure mol/s, kg/s, W | Optimization |",
         "|---|---|---|---|---|---|---|---|---|",
     ]

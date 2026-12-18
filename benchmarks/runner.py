@@ -30,7 +30,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def config():
     return dict(
         studio_python=sys.executable,
-        benchmark_python=str(ROOT / ".venv-benchmarks/bin/python"),
+        benchmark_python=os.getenv(
+            "BENCHMARK_PYTHON", str(ROOT / ".venv-benchmarks/bin/python")
+        ),
         DWSIM_HOME=os.getenv("DWSIM_HOME"),
     )
 
@@ -175,7 +177,9 @@ def evaluate(cell):
             )
     if cell.case == "column":
         stages = {s.position: s for s in result.stages}
-        checks["profile_positions"] = set(stages) == set(range(1, 13))
+        checks["profile_positions"] = len(result.stages) == 12 and set(stages) == set(
+            range(1, 13)
+        )
         for key, pos, attr, product in [
             ("reflux_ratio", 1, "liquid_mol_s", "distillate"),
             ("boilup_ratio", 12, "vapor_mol_s", "bottoms"),
@@ -249,7 +253,7 @@ def run_cell(case, engine, out, spec, timeout=180):
                 if i == 2:
                     cold = perf_counter_ns() - start
                     evaluate(cell)
-                if i > 2 and reply.recalculated is not True:
+                if request.force and reply.recalculated is not True:
                     raise ValueError(
                         "Forced solve did not confirm recalculation (possible cached no-op)"
                     )
