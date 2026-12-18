@@ -28,7 +28,7 @@ from idaes_studio.databank import materialize_config, store
 PAIR = ["ethanol", "water"]
 
 
-def state(method, components=PAIR):
+def state(method, components=PAIR, bips=()):
     # Bubble tests use Psat and activities only, never the liquid density fit.
     m = pyo.ConcreteModel()
     m.params = GenericParameterBlock(
@@ -36,6 +36,7 @@ def state(method, components=PAIR):
             dict(
                 method=method,
                 components=components,
+                bips=list(bips),
                 bounds={"temperature": [290, 320, 375]},
             )
         )
@@ -44,10 +45,10 @@ def state(method, components=PAIR):
     return m
 
 
-def reference(method, x, T):
+def reference(method, x, T, a_ij=0, a_ji=0):
     pair = store.get_bip(method, *PAIR)
     b = np.array([[0, pair["b_ij"]], [pair["b_ji"], 0]])
-    tau = b / T
+    tau = np.array([[0, a_ij], [a_ji, 0]]) + b / T
     if method == "nrtl":
         g = np.exp(-pair["alpha"] * tau)
         avg = (x @ (tau * g)) / (x @ g)
@@ -181,3 +182,28 @@ def test_bubble_dew_compositions(method):
         assert pyo.value(excess) == pytest.approx(
             reference(method, np.array([x, 1 - x]), T)[0], abs=1e-10
         )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("method", ["nrtl", "uniquac"])
+def test_nonzero_activity_offsets(method):
+    offsets = dict(a_ij=0.45, a_ji=-0.23)
+    m = state(method, bips=[dict(pair=PAIR, **offsets)])
+    s = m.props[0]
+    eos = m.params.Liq.config.equation_of_state
+    T, dt = 320, 0.001
+    x = np.array([0.35, 0.65])
+    s.temperature.set_value(T)
+    for k, fraction in zip(PAIR, x):
+        s.mole_frac_phase_comp["Liq", k].set_value(fraction)
+    logs = np.log([pyo.value(eos.act_coeff_phase_comp(s, "Liq", k)) for k in PAIR])
+    h = pyo.value(s.enth_mol_phase["Liq"] - Ideal.enth_mol_phase(s, "Liq"))
+    log_error = max(abs(logs - reference(method, x, T, **offsets)))
+    derivative = (
+        reference(method, x, T + dt, **offsets)
+        - reference(method, x, T - dt, **offsets)
+    ) / (2 * dt)
+    h_error = abs(h / (-R * T**2 * (x @ derivative)) - 1)
+    print("OFFSETS", method, log_error, h_error)
+    assert log_error < 1e-10
+    assert h_error < 1e-6

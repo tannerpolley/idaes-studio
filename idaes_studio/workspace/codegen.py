@@ -165,7 +165,8 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
         targets = doc.initialization.get("targets") or list(doc.units)
         body.append(f"{indent}for name in {targets!r}:")
         options = doc.initialization.get("options", {}) if strategy == "legacy" else {}
-        body.append(f"{indent}    fs.find_component(name).initialize(**{options!r})")
+        arguments = f"**{options!r}" if options else ""
+        body.append(f"{indent}    fs.find_component(name).initialize({arguments})")
     body.extend(['if hasattr(hooks, "custom_scaling"):', "    hooks.custom_scaling(m)"])
     if doc.mode == "optimize":
         body.extend(_optimization(doc.optimization))

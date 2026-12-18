@@ -46,6 +46,12 @@ def _applicability(method, data, phases):
                 "METHOD_NOT_APPLICABLE",
                 "Critical properties and acentric factors are required.",
             )
+        if phases == "VL" and not all("psat" in d for d in data.values()):
+            return (
+                "METHOD_NOT_APPLICABLE",
+                "Two-phase cubic packages require vapor-pressure data for every selected component. "
+                "Use vapor-only or select compounds with vapor-pressure fits.",
+            )
     elif phases != "V":
         if method.id == "uniquac" and any(
             store.liquid_data(d) and not {"r", "q"} <= d.get("uniquac", {}).keys()
@@ -127,6 +133,13 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
         if method.id in ("coolprop", "reaktoro", "epc_saft"):
             continue
         code, reason = _applicability(method, data, spec.phases)
+        if method.id == spec.method == "srk" and not code:
+            issue(
+                "warning",
+                "SRK_HESSIAN_WARNING",
+                "Soave–Redlich–Kwong can encounter solver instability under exact second derivatives on some builds. "
+                "Use limited-memory Hessian approximation or Peng–Robinson if initialization fails.",
+            )
         methods.append(
             Applicability(id=method.id, applicable=reason is None, reason=reason)
         )
@@ -188,7 +201,7 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
                     "The upper temperature exceeds the critical temperature.",
                     [key],
                 )
-            if any(low < a or high > b for a, b in correlations(spec, d)):
+            if any(low < a or high > b for _, (a, b) in correlations(spec, d)):
                 issue(
                     "warning",
                     "RANGE_OUTSIDE_VALIDITY",

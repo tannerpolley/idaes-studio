@@ -36,8 +36,9 @@ by Caleb Bell and contributors.
 **water_105** uses the water density coefficients and 273.16–333.15 K range
 from *Perry’s Chemical Engineers’ Handbook*, 7th edition, page 2-98, as
 transcribed in [IDAES/idaes-pse CO2_H2O_Ideal_VLE.py at cb3d4bfabd9047f49e742540fd2312ad81759e62](https://github.com/IDAES/idaes-pse/blob/cb3d4bfabd9047f49e742540fd2312ad81759e62/idaes/models/properties/modular_properties/examples/CO2_H2O_Ideal_VLE.py)
-under BSD-3-Clause. The ChEDL Perry 105 table omits water. The density range
-does not constrain the independent vapor-pressure and activity calculation.
+under BSD-3-Clause. The ChEDL Perry 105 table omits water. Water’s Perry 105
+liquid-density fit covers 273.16–333.15 K. Packages using this fit with
+temperature bounds above 333.15 K emit a validity warning.
 
 ## Binary interactions
 

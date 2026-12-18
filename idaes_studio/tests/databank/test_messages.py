@@ -61,6 +61,7 @@ def test_messages(monkeypatch):
             ["water"],
             dict(bounds={"temperature": [300, 300, 300]}),
         ),
+        ("SRK_HESSIAN_WARNING", "srk", ["benzene", "toluene"], {}),
         ("MISSING_BIP", "srk", ["benzene", "toluene"], {}),
         (
             "INVALID_BIP",
@@ -78,6 +79,7 @@ def test_messages(monkeypatch):
             in {
                 "SUPERCRITICAL_LIQUID",
                 "RANGE_OUTSIDE_VALIDITY",
+                "SRK_HESSIAN_WARNING",
                 "MISSING_BIP",
                 "VERSION_MISMATCH",
             }

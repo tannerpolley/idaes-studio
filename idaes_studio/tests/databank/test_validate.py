@@ -80,7 +80,17 @@ def test_defaults():
         dict(method="ideal", components=["water", "nitrogen", "ethanol"])
     )
     assert result.ok and result.gas_only == ["nitrogen"]
-    assert result.bounds.temperature == (276.5, 300, 333.15)
+    assert result.bounds.temperature == (
+        276.5,
+        300,
+        store.compound_data("water")["tb"]["value"] + 50,
+    )
+    assert any(
+        i.code == "RANGE_OUTSIDE_VALIDITY"
+        and i.severity == "warning"
+        and "water" in i.components
+        for i in result.issues
+    )
     assert result.issues[0].severity == "info"
     assert not validate_package(
         dict(method="ideal", phases="L", components=["nitrogen"])
@@ -112,3 +122,22 @@ def test_zero_flow_start():
         {"method": "ideal", "components": ["water"], "bounds": {"flow": [0, 0, 10]}}
     )
     assert not result.ok and result.issues[0].code == "RANGE_EMPTY"
+
+
+def test_cubic_phase_requirements():
+    spec = dict(
+        method="peng_robinson", components=["hydrogen", "methane", "benzene", "toluene"]
+    )
+    result = validate_package(dict(spec, phases="VL"))
+    assert not result.ok and result.issues[0].code == "METHOD_NOT_APPLICABLE"
+    for phases in ("V", "L"):
+        assert validate_package(dict(spec, phases=phases)).ok
+
+
+def test_aromatic_temperature_bounds():
+    result = validate_package(dict(method="ideal", components=["benzene", "toluene"]))
+    assert result.ok
+    assert (
+        result.bounds.temperature[2]
+        >= store.compound_data("toluene")["tb"]["value"] + 50
+    )

@@ -156,9 +156,21 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
             assert len(tools) == 14
             serialized = json.dumps(
                 [t.model_dump(mode="json", by_alias=True) for t in tools],
-                separators=(",", ":"),
             )
-            assert len(serialized) <= 12000
+            # The original 11 tools occupied 11,933 bytes with default JSON spacing.
+            print("MCP_BYTES", len(serialized.encode()))
+            assert len(serialized.encode()) <= 14500
+            tool = next(t for t in tools if t.name == "databank_validate_package")
+            spec = tool.input_schema["properties"]["spec"]
+            assert set(spec["required"]) == {"method", "components"}
+            assert {
+                "method",
+                "components",
+                "phases",
+                "state",
+                "bounds",
+                "bips",
+            } <= spec["properties"].keys()
             for tool in tools:
                 if tool.name in TOOL_MODELS:
                     assert tool.input_schema == tool_input_schema(tool.name)

@@ -53,20 +53,27 @@ def type_id(method):
 
 
 def correlations(spec, d):
-    yield d["cp_ig"]["t_range"]
+    yield "cp_ig", d["cp_ig"]["t_range"]
     if spec.method not in CUBIC and spec.phases != "V" and store.liquid_data(d):
         for name in ("psat", "cp_liq", "dens_liq"):
-            yield d[name]["t_range"]
+            yield name, d[name]["t_range"]
 
 
 def default_bounds(spec):
-    ranges = [
-        r
-        for key in spec.components
-        for r in correlations(spec, store.compound_data(key))
-    ]
-    lo = max(a for a, b in ranges)
-    hi = min(b for a, b in ranges)
+    data = [store.compound_data(key) for key in spec.components]
+    ranges = [r for d in data for r in correlations(spec, d)]
+    lo = max(a for _, (a, _) in ranges)
+    hi = min(b for name, (_, b) in ranges if name != "dens_liq")
+    if spec.method not in CUBIC and spec.phases != "V":
+        # IDAES shares these bounds with bubble, dew and equilibrium temperatures.
+        liquids = [d for d in data if store.liquid_data(d)]
+        boiling = [d["tb"]["value"] for d in liquids if "tb" in d]
+        if boiling:
+            ceiling = min(
+                min(d["cp_ig"]["t_range"][1] for d in data),
+                min(d["tc"]["value"] for d in liquids) - 1.0,
+            )
+            hi = max(hi, min(max(boiling) + 50.0, ceiling))
     return Bounds(
         temperature=(lo, max(lo, min(300, hi)), hi),
         pressure=(5e4, 1e5, 1e7 if spec.method in CUBIC else 1e6),
@@ -97,10 +104,26 @@ def _state_bounds(spec, bounds):
             for key in spec.components
             for T in bounds.temperature
         ]
+        if spec.phases != "V":
+            for key in spec.components:
+                d = store.compound_data(key)
+                if store.liquid_data(d):
+                    # Perry heat capacities are per kmol.
+                    values.extend(
+                        d["hf_liq"]["value"]
+                        + sum(
+                            c * (T**k - 298.15**k) / k
+                            for k, c in enumerate(d["cp_liq"]["c"], 1)
+                        )
+                        / 1000.0
+                        for T in bounds.temperature
+                    )
+        lo, hi = min(values), max(values)
+        pad = max(0.05 * (hi - lo), 5000.0)
         result["enth_mol"] = (
-            min(values),
+            lo - pad,
             sum(values) / len(values),
-            max(values),
+            hi + pad,
             Units("J/mol"),
         )
     return result

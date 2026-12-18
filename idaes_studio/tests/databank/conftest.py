@@ -52,7 +52,7 @@ def databank_dir(monkeypatch, mini_data):
 METHODS = ("ideal", "peng_robinson", "srk", "nrtl", "uniquac", "iapws95", "helmholtz")
 
 
-def case(method):
+def case(method, atmospheric=False):
     pure = method in ("iapws95", "helmholtz")
     activity = method in ("nrtl", "uniquac")
     components = {"iapws95": ["water"], "helmholtz": ["carbon_dioxide"]}.get(
@@ -63,7 +63,9 @@ def case(method):
         spec["bips"] = [dict(pair=components, kij=0.005)]
     pressure = 21000 if activity else 101325
     temperature = 320 if activity else 368
-    if not pure:
+    if atmospheric:
+        pressure, temperature = 101325, 300
+    elif not pure:
         spec["bounds"] = {
             "pressure": [10000, pressure, 1000000],
             "temperature": [290, temperature, 330 if activity else 377],
@@ -125,9 +127,17 @@ def case(method):
 
 @pytest.fixture(params=METHODS)
 def solved(request, tmp_path):
-    method = request.param
+    return solve_case(request.param, tmp_path)
+
+
+@pytest.fixture(params=["nrtl", "uniquac"])
+def atmospheric_flash(request, tmp_path):
+    return solve_case(request.param, tmp_path, atmospheric=True)
+
+
+def solve_case(method, tmp_path, atmospheric=False):
     init_project(tmp_path)
-    save_flowsheet_atomic(tmp_path, case(method))
+    save_flowsheet_atomic(tmp_path, case(method, atmospheric))
     doc = load_flowsheet(tmp_path)
     model = build_model(doc, tmp_path)
     assert degrees_of_freedom(model) == 0

@@ -173,6 +173,7 @@ def liquids(c, node, tables, reject):
     if cas == "7732-18-5":
         # Perry's water row is absent from the ChEDL 105 table. Transcribed
         # from the pinned IDAES H2O parameter_data, including its stated range.
+        # Preserve the 333.15 K limit for validity warnings above the fit.
         c["dens_liq"] = dict(
             form="perrys_105",
             c=[5.459, 0.30542, 647.13, 0.081],

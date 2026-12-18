@@ -12,16 +12,47 @@
 #################################################################################
 """Compact read-only tools. Changes use the existing revision-locked editor."""
 
-from typing import Annotated
+from typing import Annotated, get_args
 
 from pydantic import Field, WithJsonSchema
 
 from ..databank import store, validate_package
-from ..databank.contracts import PackageSpec
+from ..databank.contracts import MethodId, PackageSpec, Phase
 
 DATABANK_TOOLS = frozenset(
     {"databank_search", "databank_compound", "databank_validate_package"}
 )
+
+
+_SPEC_SCHEMA = {
+    "type": "object",
+    "required": ["method", "components"],
+    "additionalProperties": False,
+    "properties": {
+        "method": {"enum": list(get_args(MethodId))},
+        "components": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "uniqueItems": True,
+        },
+        "phases": {"enum": list(get_args(Phase)), "default": "VL"},
+        "state": {"enum": ["FTPx", "FcTP", "FpcTP", "FPhx", "PH", "TPx", None]},
+        "bounds": {
+            "type": ["object", "null"],
+            "description": "temperature (K), pressure (Pa), flow (mol/s), each [minimum, nominal, maximum]",
+        },
+        "bips": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["pair"],
+                "description": "pair [i,j] with kij (cubic) or a_ij, a_ji, b_ij, b_ji and optional alpha (NRTL only)",
+            },
+        },
+        "version": {"type": ["string", "null"]},
+    },
+}
 
 
 def register_databank_tools(mcp):
@@ -42,7 +73,7 @@ def register_databank_tools(mcp):
 
     @mcp.tool
     def databank_validate_package(
-        spec: Annotated[PackageSpec, WithJsonSchema({"type": "object"})],
+        spec: Annotated[PackageSpec, WithJsonSchema(_SPEC_SCHEMA)],
         name: str = "thermo",
     ):
         """Check method and components."""

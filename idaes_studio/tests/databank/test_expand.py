@@ -12,10 +12,13 @@
 #################################################################################
 import pyomo.environ as pyo
 import pytest
+from idaes.core import FlowsheetBlock
+from idaes.core.solvers import get_solver
 from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes.models.properties.modular_properties.base.generic_property import (
     GenericParameterBlock,
 )
+from idaes.models.unit_models import Heater
 from pyomo.environ import value
 from pyomo.util.check_units import assert_units_consistent
 
@@ -34,7 +37,16 @@ from idaes_studio.workspace.resolver import split_ref
 @pytest.mark.integration
 @pytest.mark.solver
 def test_balance(solved):
-    method, m = solved
+    check_balance(*solved)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_atmospheric_flash(atmospheric_flash):
+    check_balance(*atmospheric_flash)
+
+
+def check_balance(method, m):
     unit = m.fs.process
     incoming = unit.control_volume.properties_in[0]
     outgoing = unit.control_volume.properties_out[0]
@@ -161,3 +173,43 @@ def test_cubic_without_vapor_pressure():
     s.mole_frac_comp.fix(0.5)
     m.states.initialize()
     assert value(s.compress_fact_phase["Vap"]) == pytest.approx(1, abs=0.01)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+@pytest.mark.parametrize(
+    "method,components",
+    [
+        ("ideal", ["benzene", "toluene"]),
+        ("nrtl", ["ethanol", "water"]),
+    ],
+)
+def test_liquid_heater(method, components):
+    spec = dict(method=method, components=components, phases="L", state="FPhx")
+    m = pyo.ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.props = GenericParameterBlock(**resolve_config({"$databank": spec}))
+    unit = m.fs.heater = Heater(property_package=m.fs.props)
+    feed = unit.control_volume.properties_in[0]
+    outlet = unit.control_volume.properties_out[0]
+    feed.flow_mol.fix(10)
+    feed.pressure.fix(101325)
+    feed.mole_frac_comp.fix(0.5)
+    feed.temperature.set_value(300)
+    for k in components:
+        feed.mole_frac_phase_comp["Liq", k].set_value(0.5)
+    feed.enth_mol.fix(value(feed.enth_mol_phase["Liq"]))
+    unit.heat_duty.fix(10000)
+    assert degrees_of_freedom(m) == 0
+    unit.initialize()
+    pyo.assert_optimal_termination(get_solver().solve(m))
+    print(
+        "HEATER",
+        method,
+        value(feed.enth_mol),
+        value(feed.temperature),
+        value(outlet.temperature),
+    )
+    assert value(feed.temperature) == pytest.approx(300, abs=1e-6)
+    assert value(outlet.temperature) > 300
+    assert value(outlet.enth_mol - feed.enth_mol) == pytest.approx(1000)
