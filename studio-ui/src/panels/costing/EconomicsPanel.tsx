@@ -53,6 +53,7 @@ export function EconomicsPanel({ active }: { active: boolean }) {
       result: Study | Tornado | MonteCarlo;
     }>();
   const operation = useRef<AbortController | null>(null);
+  const keepDraft = useRef(false);
   const [conflict, setConflict] = useState(false);
   function invalidate() {
     setEvaluation(undefined);
@@ -68,6 +69,8 @@ export function EconomicsPanel({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
+    const confirmed = keepDraft.current;
+    keepDraft.current = false;
     operation.current = controller;
     setPending("Loading packages…");
     setError("");
@@ -79,6 +82,7 @@ export function EconomicsPanel({ active }: { active: boolean }) {
           setError("Project data is out of date. Reload to continue.");
           return;
         }
+        if (confirmed) setConflict(false);
         if (
           data?.rev !== next.rev ||
           JSON.stringify(data.costing) !== JSON.stringify(next.costing)
@@ -88,7 +92,7 @@ export function EconomicsPanel({ active }: { active: boolean }) {
             setDirty(false);
             setConflict(false);
             setDraft(next.costing ?? undefined);
-          } else if (dirty) setConflict(true);
+          } else if (dirty) setConflict(!confirmed);
           else setDraft(next.costing ?? undefined);
         }
         setData(next);
@@ -207,7 +211,7 @@ export function EconomicsPanel({ active }: { active: boolean }) {
           <button
             disabled={!!pending}
             onClick={() => {
-              setConflict(false);
+              keepDraft.current = true;
               setError("");
               setReload((x) => x + 1);
             }}

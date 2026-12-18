@@ -11,7 +11,7 @@ import type {
   Tornado,
   MonteCarlo,
 } from "../../api/costing";
-import { Num, PickOne, friendly, names } from "./common";
+import { Num, PickOne, friendly, names, targetLabel, title } from "./common";
 import { StudyResults } from "./Results";
 const tabs = {
   sensitivity: "Sensitivity",
@@ -61,14 +61,14 @@ export function options(d: CostingSpec, data: Packages) {
   Object.entries(d.utilities).forEach(([id, u]) =>
     add(
       "utilities." + id + ".rate",
-      friendly(id) + " · USD/" + friendly(u.unit),
+      friendly(id) + " · USD " + d.basis.target_year + "/" + friendly(u.unit),
       u.rate,
     ),
   );
   add("finance.fixed_om_fraction", "Fixed O&M · fraction", f.fixed_om_fraction);
   add(
     "product.sale_price",
-    "Sale price · USD/" + friendly(d.product.unit),
+    "Sale price · USD " + d.basis.target_year + "/" + friendly(d.product.unit),
     d.product.sale_price,
   );
   add("finance.discount_rate", "WACC · fraction", f.discount_rate);
@@ -101,13 +101,11 @@ export function options(d: CostingSpec, data: Packages) {
     );
   if (d.basis.base_year !== d.basis.target_year)
     add("basis.cepci_target", "Target CEPCI", d.basis.cepci_target);
-  data.targets.forEach((t, i) => {
+  data.targets.forEach((t) => {
     if (t.can_sweep && t.fixed && t.value !== null)
       add(
         t.target,
-        friendly(t.label, "Process input " + (i + 1)) +
-          " · " +
-          friendly(t.units),
+        targetLabel(t),
         { value: t.value },
         -Infinity,
         Infinity,
@@ -275,6 +273,7 @@ export function Studies({
             {mc && (
               <PickOne
                 label="Distribution"
+                display={title}
                 items={["triangular", "uniform", "normal"] as const}
                 value={a.kind}
                 set={(kind) =>
@@ -296,7 +295,7 @@ export function Studies({
                     typeof v === "number" && (
                       <Num
                         key={k}
-                        label={k}
+                        label={title(k)}
                         value={v}
                         set={(n) => replace({ distribution: { ...a, [k]: n } })}
                       />
@@ -355,6 +354,7 @@ export function Studies({
           <>
             <Num
               label="Samples"
+              step="1"
               value={samples}
               set={(v) => {
                 setSamples(v);
@@ -363,6 +363,7 @@ export function Studies({
             />
             <Num
               label="Seed"
+              step="1"
               value={seed}
               set={(v) => {
                 setSeed(v);
@@ -371,6 +372,7 @@ export function Studies({
             />
             <Num
               label="Bins"
+              step="1"
               value={bins}
               set={(v) => {
                 setBins(v);

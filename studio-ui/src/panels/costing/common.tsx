@@ -1,4 +1,10 @@
-import type { P, Kpi } from "../../api/costing";
+import {
+  formatUnitName,
+  qualified,
+  unitName,
+  message,
+} from "../../utils/engineeringFormat";
+import type { P, Kpi, Target } from "../../api/costing";
 export const names: Record<Kpi, string> = {
   total_capex: "Total CAPEX",
   annual_opex: "Annual OPEX",
@@ -86,5 +92,27 @@ export function PickOne<T extends string>({
         ))}
       </select>
     </label>
+  );
+}
+
+export function targetLabel(t: Target) {
+  const unit = t.unit_id && formatUnitName(t.unit_id);
+  const name =
+    unit &&
+    t.label.toLowerCase().includes(unit.toLowerCase()) &&
+    !t.target.includes("[")
+      ? t.label
+      : qualified(t.target);
+  return name + " · " + unitName(t.units);
+}
+export function title(value: string) {
+  if (value === "tic") return "TIC";
+  return friendly(value)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/^./, (c) => c.toUpperCase());
+}
+export function report(text: string) {
+  return message(
+    text.replace(/\bfs\.\w+(?:\.\w+(?:\[[^\]]*\])?)+/g, qualified),
   );
 }

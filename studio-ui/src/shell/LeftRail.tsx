@@ -28,6 +28,7 @@ export function LeftRail({ panels }: { panels: Panels }) {
           );
         })}
         <button title="Economics &amp; TEA" aria-label="Economics &amp; TEA"
+          aria-pressed={useStudioStore.getState().activeCenterTab === "economics"}
           onClick={() => setStudio({ activeCenterTab: "economics" })}><ChartNoAxesCombined /></button>
       </nav>
       {leftRailOpen && (

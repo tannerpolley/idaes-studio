@@ -13,8 +13,8 @@ import { LeftRail } from "../../shell/LeftRail";
 import { initialState, setStudio } from "../../state/studioStore";
 import { costing, type Tornado } from "../../api/costing";
 import { EconomicsPanel } from "../../panels/costing/EconomicsPanel";
-import { StudyResults } from "../../panels/costing/Results";
-import { data, draft, evaluation, study, monte } from "./fixtures";
+import { Results, StudyResults } from "../../panels/costing/Results";
+import { amount, data, draft, evaluation, study, monte } from "./fixtures";
 const banned =
   /\b(MCP|JSON|API|schema|endpoint|patch|op|a0\d|Traceback)\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b|BENZ\.inlet/;
 const response = (body: unknown, status = 200) =>
@@ -83,10 +83,13 @@ it("keeps the canvas and draft through both focusable navigation controls", asyn
     </>,
   );
   const tab = screen.getByRole("tab", { name: "Economics & TEA" });
+  const rail = screen.getByRole("button", { name: "Economics & TEA" });
+  expect(rail.getAttribute("aria-pressed")).toBe("false");
   tab.focus();
   expect(document.activeElement).toBe(tab);
   fireEvent.click(tab);
   await screen.findByText("Saved");
+  expect(rail.getAttribute("aria-pressed")).toBe("true");
   expect(tab.getAttribute("aria-selected")).toBe("true");
   fireEvent.change(screen.getByLabelText("ISBL"), {
     target: { value: "Heaters only" },
@@ -118,10 +121,10 @@ it("shows empty, loading, unavailable and safe failure states", async () => {
 it("keeps provenance honest, retains a conflicted draft and locks saves in preview", async () => {
   await mount();
   expect(screen.getAllByText("Library default").length).toBeGreaterThan(0);
-  fireEvent.change(screen.getAllByLabelText("Source")[0], {
+  fireEvent.change(screen.getByLabelText("Scope source"), {
     target: { value: "Plant survey" },
   });
-  click("Confirm source");
+  click("Confirm Scope source");
   expect(screen.getByText("User-supplied")).toBeTruthy();
   expect(screen.getAllByText("Illustrative").length).toBeGreaterThan(1);
   act(() => setStudio({ staleWhileRunning: true }));
@@ -137,6 +140,27 @@ it("keeps provenance honest, retains a conflicted draft and locks saves in previ
   await screen.findByText(/draft is preserved/);
   expect(fetchMock.mock.calls[1][0]).toBe("/api/costing/save");
   expect(screen.getByDisplayValue("Plant survey")).toBeTruthy();
+  fetchMock.mockImplementation(async (path) =>
+    response(
+      String(path).endsWith("model")
+        ? { rev: 8, state_seq: 4 }
+        : { ...data, rev: 8, state_seq: 4 },
+    ),
+  );
+  click("Keep draft & reload");
+  await waitFor(() =>
+    expect((screen.getByText("Save") as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
+  expect(screen.queryByText("Keep draft & reload")).toBeNull();
+  expect(screen.getByDisplayValue("Plant survey")).toBeTruthy();
+  fetchMock.mockResolvedValueOnce(response({ ...evaluation, rev: 8 }));
+  click("Evaluate");
+  await screen.findByText(/No sign change/);
+  expect(
+    JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body)).expected_rev,
+  ).toBe(8);
 });
 it("evaluates without saving, reports null tiers and clears charts on edit", async () => {
   await mount();
@@ -149,7 +173,7 @@ it("evaluates without saving, reports null tiers and clears charts on edit", asy
   ).toContain("USD 2018/year");
   expect(
     screen.getByRole("table", { name: /CAPEX/ }).querySelectorAll(".tea-bar"),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
     "/api/costing/packages",
     "/api/costing/evaluate",
@@ -187,6 +211,7 @@ it("sorts tornado spans with missing swings last", () => {
     ],
   };
   render(<StudyResults study={t} labels={["Missing", "Small", "Large"]} />);
+  expect(screen.getByText("Swing (USD 2018/mol)")).toBeTruthy();
   expect(
     within(screen.getByRole("table", { name: /Tornado/ }))
       .getAllByRole("rowheader")
@@ -211,7 +236,15 @@ it("retains seed, quantiles, exact counts and failed draws on a narrow workspace
   expect(
     screen.getByText(/4 successful · 1 failed · 0 undefined · 0 not run/),
   ).toBeTruthy();
-  expect(screen.getByText(/P50 3/)).toBeTruthy();
+  expect(screen.getByText(/P50 3 USD 2018\/mol/).textContent).toMatch(
+    /Mean 3 USD 2018\/mol · Std .* USD 2018\/mol/,
+  );
+  expect(screen.getByText("From (USD 2018/mol)")).toBeTruthy();
+  expect(screen.getByText("To (USD 2018/mol)")).toBeTruthy();
+  expect(chart.textContent).toContain("5 USD 2018/mol");
+  expect(screen.getByText("MPSP · USD 2018/mol")).toBeTruthy();
+  for (const label of ["Samples", "Seed", "Bins"])
+    expect(screen.getByLabelText(label).getAttribute("step")).toBe("1");
   expect(screen.getByRole("alert").textContent).toContain(
     "Partial distribution",
   );
@@ -275,4 +308,154 @@ it("sends bounded tornado factors without adding process sweeps", async () => {
       (f: { driver: { kind: string } }) => f.driver.kind === "assumption",
     ),
   ).toBe(true);
+});
+
+it("omits cleared sources and identifies equipment and component flows", async () => {
+  await mount();
+  expect(screen.getByLabelText("Reactor Preheater")).toBeTruthy();
+  expect(screen.getByLabelText("Product flow").textContent).toMatch(
+    /Benzene Product · .*Benzene.*mol\/s/,
+  );
+  expect(screen.getByLabelText("Driver").textContent).toContain("Toluene Feed");
+  const field = screen.getByLabelText("WACC source");
+  fireEvent.change(field, { target: { value: "Survey" } });
+  fireEvent.click(screen.getByLabelText("Confirm WACC source"));
+  fireEvent.change(field, { target: { value: "" } });
+  fetchMock.mockResolvedValueOnce(response(evaluation));
+  click("Evaluate");
+  await screen.findByText(/No sign change/);
+  expect(
+    JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).costing.finance
+      .discount_rate,
+  ).toEqual({ value: 0.08, provenance: "illustrative" });
+});
+it("compares target-year installations once per item", () => {
+  const row = evaluation.equipment[0];
+  render(
+    <Results
+      result={{
+        ...evaluation,
+        costing: { ...draft, basis: { ...draft.basis, target_year: 2022 } },
+        equipment: [
+          { ...row, native: amount(80), installed: amount(100, "USD_2022") },
+          {
+            ...row,
+            unit_id: null,
+            label: "Plant additions",
+            basis: "plant_addition",
+            native: amount(160),
+            installed: amount(200, "USD_2022"),
+          },
+        ],
+      }}
+    />,
+  );
+  const table = screen.getByRole("table", { name: /CAPEX/ });
+  expect(table.querySelectorAll("tbody tr")).toHaveLength(2);
+  expect(
+    Array.from(
+      table.querySelectorAll<HTMLElement>(".tea-bar"),
+      (b) => b.style.width,
+    ),
+  ).toEqual(["50%", "100%"]);
+  expect(table.textContent).toContain("80 USD 2018");
+  expect(table.textContent).toContain("Reactor Preheater");
+});
+it("keeps verification collapsed on success and retains failure evidence", () => {
+  const result = {
+    ...evaluation,
+    warnings: ["Unmapped units: H101, T_FEED"],
+    diagnostics: [
+      {
+        ...study.points[2].diagnostic!,
+        stage: "costing",
+        message:
+          "First bound violation: fs.H101.properties[0].temperature = 700, bounds (0, 600)",
+      },
+    ],
+  };
+  const { rerender } = render(<Results result={result} />);
+  expect(screen.getByText(/First bound/).closest("details")?.open).toBe(false);
+  expect(screen.getByText(/Unmapped units/).textContent).toContain(
+    "Reactor Preheater, Toluene Feed",
+  );
+  rerender(<Results result={{ ...result, status: "failed" }} />);
+  const failure = screen.getByText(/Costing · First bound/);
+  expect(failure.closest("details")).toBeNull();
+  expect(failure.textContent).toMatch(/Reactor Preheater.*700, bounds/);
+  expect(failure.textContent).not.toMatch(banned);
+});
+it("centers constant responses with a single tick and separates failed points", () => {
+  render(
+    <StudyResults
+      labels={["WACC"]}
+      study={{
+        ...study,
+        points: study.points.map((p) =>
+          p.status === "ok" ? { ...p, result: amount(7) } : p,
+        ),
+      }}
+    />,
+  );
+  const chart = screen.getByRole("img");
+  expect(chart.querySelectorAll('circle[cy="85"]')).toHaveLength(4);
+  expect(within(chart).getByText("7").getAttribute("text-anchor")).toBe("end");
+  expect(
+    Number(within(chart).getByText("×").getAttribute("y")),
+  ).toBeGreaterThan(150);
+});
+it("switches installation choices and registered base index with the package", async () => {
+  const next = structuredClone(data);
+  next.packages[1].available = true;
+  next.packages[1].base_year = 2022;
+  next.indices.push({ year: 2022, cepci: 816 });
+  fetchMock.mockResolvedValueOnce(response(next));
+  render(<EconomicsPanel active />);
+  await screen.findByText("Saved");
+  const installation = screen.getByLabelText(
+    "Installation",
+  ) as HTMLSelectElement;
+  expect(Array.from(installation.options, (o) => o.text)).toEqual([
+    "Lang",
+    "TIC",
+    "Bare module",
+  ]);
+  fireEvent.change(screen.getByLabelText("Costing package"), {
+    target: { value: "watertap" },
+  });
+  expect(Array.from(installation.options, (o) => o.text)).toEqual(["Package"]);
+  fetchMock.mockResolvedValueOnce(response(evaluation));
+  click("Evaluate");
+  await screen.findByText(/No sign change/);
+  const { costing } = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+  expect(costing.basis).toMatchObject({
+    base_year: 2022,
+    cepci_base: { value: 816, provenance: "library_default" },
+    target_year: 2018,
+  });
+  expect(costing.finance.installation).toEqual({
+    kind: "package",
+    factor: { value: 1, provenance: "library_default" },
+  });
+});
+it("keeps all three constant percentiles inside the plot", () => {
+  render(
+    <StudyResults
+      labels={["WACC"]}
+      study={{
+        ...monte,
+        stats: { p10: 3, p50: 3, p90: 3, mean: 3, std: 0 },
+        histogram: [{ left: 3, right: 3, count: 4 }],
+      }}
+    />,
+  );
+  const chart = screen.getByRole("img");
+  expect(chart.querySelectorAll('line[x1="255"]')).toHaveLength(3);
+  expect(
+    new Set(
+      ["P10", "P50", "P90"].map((k) =>
+        within(chart).getByText(k).getAttribute("y"),
+      ),
+    ).size,
+  ).toBe(3);
 });

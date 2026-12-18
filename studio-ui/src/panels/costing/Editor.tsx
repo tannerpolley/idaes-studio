@@ -9,7 +9,8 @@ import {
   type Kwarg,
   type PackageId,
 } from "../../api/costing";
-import { Badge, Num, PickOne, friendly } from "./common";
+import { formatUnitName } from "../../utils/engineeringFormat";
+import { Badge, Num, PickOne, friendly, targetLabel, title } from "./common";
 const example = (value: number): A => ({ value, provenance: "illustrative" });
 const packages = {
   idaes_sslw: "IDAES SSLW",
@@ -17,6 +18,36 @@ const packages = {
   watertap: "WaterTAP",
   custom: "Project costing",
 };
+const packageFactor = (): A => ({ value: 1, provenance: "library_default" });
+function StringList({
+  label,
+  value,
+  set,
+}: {
+  label: string;
+  value: string[] | null;
+  set: (v: string[]) => void;
+}) {
+  const [text, setText] = useState<string>();
+  return (
+    <label>
+      {label}
+      <input
+        value={text ?? value?.join(", ") ?? ""}
+        onChange={(e) => {
+          setText(e.target.value);
+          set(
+            e.target.value
+              .split(",")
+              .map((v) => v.trim())
+              .filter(Boolean),
+          );
+        }}
+        onBlur={() => setText(undefined)}
+      />
+    </label>
+  );
+}
 function index(data: Packages, year: number): A {
   const found = data.indices.find((i) => i.year === year);
   return found
@@ -52,7 +83,7 @@ export function preset(data: Packages): CostingSpec {
       operating_hours: example(8000),
       installation: {
         kind: native ? "package" : "lang",
-        factor: example(native ? 1 : 3),
+        factor: native ? packageFactor() : example(3),
       },
       working_capital_fraction: example(0.1),
       fixed_om_fraction: example(0.03),
@@ -72,22 +103,32 @@ function changed(tag: Tag) {
   tag.provenance = "illustrative";
   delete tag.source;
 }
-function Source({ tag, save }: { tag: Tag; save: () => void }) {
+function Source({
+  label,
+  tag,
+  save,
+}: {
+  label: string;
+  tag: Tag;
+  save: () => void;
+}) {
   return (
     <div className="tea-source">
       <Badge tag={tag.provenance} />
       <input
-        aria-label="Source"
+        aria-label={label + " source"}
         placeholder="Source or reference"
         value={tag.source ?? ""}
         onChange={(e) => {
           tag.provenance = "illustrative";
-          tag.source = e.target.value;
+          if (e.target.value.trim()) tag.source = e.target.value;
+          else delete tag.source;
           save();
         }}
       />
       {tag.provenance === "illustrative" && tag.source?.trim() && (
         <button
+          aria-label={"Confirm " + label + " source"}
           onClick={() => {
             tag.provenance = "user_supplied";
             save();
@@ -122,7 +163,9 @@ export function Editor({
     if (p.sale_price) changed(p.sale_price);
     Object.values(d.utilities).forEach((u) => changed(u.rate));
   }
-  const source = (tag: Tag) => <Source tag={tag} save={save} />;
+  const source = (tag: Tag, label: string) => (
+    <Source label={label} tag={tag} save={save} />
+  );
   const amount = (label: string, a: A, integer = false) => (
     <div key={label}>
       <Num
@@ -131,7 +174,7 @@ export function Editor({
         step={integer ? "1" : "any"}
         set={(v) => edit(a, () => (a.value = v))}
       />
-      {source(a)}
+      {source(a, label.startsWith("CEPCI") ? label : label.split(" · ")[0])}
     </div>
   );
   function target(label: string, value: string, set: (v: string) => void) {
@@ -142,11 +185,7 @@ export function Editor({
         items={data.targets.map((x) => x.target)}
         display={(v) => {
           const t = data.targets.find((x) => x.target === v)!;
-          return (
-            friendly(t.label, "Flow " + (data.targets.indexOf(t) + 1)) +
-            " · " +
-            friendly(t.units)
-          );
+          return targetLabel(t);
         }}
         set={set}
       />
@@ -175,21 +214,18 @@ export function Editor({
           <PickOne
             label={label}
             items={a.choices}
+            display={title}
             value={String(value ?? "")}
             set={set}
           />
         );
       case "strings":
         return (
-          <label>
-            {label}
-            <input
-              value={(value as string[] | null)?.join(",") ?? ""}
-              onChange={(e) =>
-                set(e.target.value.split(",").map((v) => v.trim()))
-              }
-            />
-          </label>
+          <StringList
+            label={label}
+            value={value as string[] | null}
+            set={set}
+          />
         );
       case "quantity": {
         const q = value as { value: number; unit: string } | null;
@@ -237,8 +273,13 @@ export function Editor({
         }
         set={(v) => {
           d.package = v;
+          const year = data.packages.find((x) => x.id === v)?.base_year;
+          if (year && data.indices.some((i) => i.year === year)) {
+            b.base_year = year;
+            b.cepci_base = index(data, year);
+          }
           if (v === "watertap" || v === "prommis")
-            f.installation = { kind: "package", factor: example(1) };
+            f.installation = { kind: "package", factor: packageFactor() };
           else if (f.installation.kind === "package")
             f.installation = { kind: "lang", factor: example(3) };
           save();
@@ -264,7 +305,7 @@ export function Editor({
             />
           </label>
         ))}
-        {source(d.scope)}
+        {source(d.scope, "Scope")}
         {(["base", "target"] as const).map((k) => {
           const year = `${k}_year` as const,
             idx = `cepci_${k}` as const,
@@ -299,7 +340,7 @@ export function Editor({
             ...Object.keys(d.units),
             ...(pkg?.methods.flatMap((m) => m.unit_ids) ?? []),
           ]),
-        ).map((key, i) => {
+        ).map((key) => {
           const unit = d.units[key],
             methods =
               pkg?.methods.filter((m) => m.unit_ids.includes(key)) ?? [],
@@ -307,7 +348,7 @@ export function Editor({
           return (
             <div key={key}>
               <PickOne
-                label={friendly(key, "Equipment " + (i + 1))}
+                label={formatUnitName(key)}
                 items={["", ...methods.map((m) => m.id)]}
                 value={unit?.method ?? ""}
                 display={(v) =>
@@ -351,7 +392,7 @@ export function Editor({
                       )}
                     </div>
                   ))}
-                  {source(unit)}
+                  {source(unit, formatUnitName(key))}
                 </>
               )}
             </div>
@@ -388,7 +429,7 @@ export function Editor({
         ) : (
           friendly(p.unit)
         )}
-        {source(p)}
+        {source(p, "Product")}
         <label>
           <input
             type="checkbox"
@@ -413,6 +454,7 @@ export function Editor({
             <legend>{friendly(key)}</legend>
             <PickOne
               label="Category"
+              display={title}
               items={
                 [
                   "electricity",
@@ -461,7 +503,11 @@ export function Editor({
               set={(v) => edit(u.rate, () => (u.unit = v))}
             />
             {amount(
-              "Rate · USD " + b.target_year + "/" + friendly(u.unit),
+              friendly(key) +
+                " rate · USD " +
+                b.target_year +
+                "/" +
+                friendly(u.unit),
               u.rate,
             )}
             <button
@@ -523,19 +569,26 @@ export function Editor({
         {amount("Tax · fraction", f.tax_rate)}
         <PickOne
           label="Installation"
-          items={["lang", "tic", "bare_module", "package"] as const}
+          display={title}
+          items={
+            d.package === "watertap" || d.package === "prommis"
+              ? (["package"] as const)
+              : (["lang", "tic", "bare_module"] as const)
+          }
           value={f.installation.kind}
           set={(v) =>
             edit(f.installation.factor, () => {
               f.installation.kind = v;
-              if (v === "package") f.installation.factor.value = 1;
+              if (v === "package") f.installation.factor = packageFactor();
             })
           }
         />
         {f.installation.kind !== "package" ? (
           amount("Installation factor · ×", f.installation.factor)
         ) : (
-          <>Package factor · 1×{source(f.installation.factor)}</>
+          <>
+            Package factor · 1× <Badge tag={f.installation.factor.provenance} />
+          </>
         )}
         {amount("Working capital · fraction", f.working_capital_fraction)}
         {amount("Fixed O&M · fraction/year", f.fixed_om_fraction)}

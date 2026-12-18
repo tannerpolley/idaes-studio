@@ -7,7 +7,8 @@ import type {
   Study,
   Tornado,
 } from "../../api/costing";
-import { Badge, friendly, names } from "./common";
+import { formatUnitName } from "../../utils/engineeringFormat";
+import { Badge, friendly, names, report, title as category } from "./common";
 const format = (x: number) =>
   x.toLocaleString("en-US", { maximumSignificantDigits: 6 });
 function money(a: Amount) {
@@ -30,7 +31,8 @@ function Value({ a }: { a: Amount }) {
 function Evidence({ d }: { d: Diagnostic }) {
   return (
     <p>
-      {friendly(d.message, "Calculation failed. Check the selected inputs.")}{" "}
+      {d.stage === "solve" ? "Process" : category(d.stage)} ·{" "}
+      {report(d.message)}{" "}
       {d.max_scaled_residual !== null &&
         " · Maximum scaled residual " + format(d.max_scaled_residual)}{" "}
       {d.bound_violations !== null &&
@@ -43,15 +45,10 @@ function Breakdown({
   rows,
 }: {
   title: string;
-  rows: [string, string, Amount][];
+  rows: [string, React.ReactNode, Amount, string?][];
 }) {
-  const maxima = new Map<string, number>();
-  rows.forEach(([, , a]) =>
-    maxima.set(
-      a.units,
-      Math.max(maxima.get(a.units) ?? 0, Math.abs(a.value ?? 0)),
-    ),
-  );
+  const maximum =
+    Math.max(...rows.map(([, , a]) => Math.abs(a.value ?? 0))) || 1;
   return (
     <table>
       <caption>{title}</caption>
@@ -63,20 +60,18 @@ function Breakdown({
         </tr>
       </thead>
       <tbody>
-        {rows.map(([name, basis, a], i) => (
+        {rows.map(([name, basis, a, tier], i) => (
           <tr key={i}>
             <th scope="row">{name}</th>
             <td>{basis}</td>
             <td>
-              <Value a={a} />
+              {tier} <Value a={a} />
               {a.value !== null && (
                 <div
                   className="tea-bar"
                   aria-hidden="true"
                   style={{
-                    width:
-                      (100 * Math.abs(a.value)) / (maxima.get(a.units) || 1) +
-                      "%",
+                    width: (100 * Math.abs(a.value)) / maximum + "%",
                   }}
                 />
               )}
@@ -88,6 +83,7 @@ function Breakdown({
   );
 }
 export function Results({ result: r }: { result: Evaluation }) {
+  const diagnostics = r.diagnostics.map((d, i) => <Evidence key={i} d={d} />);
   return (
     <>
       <h3>
@@ -102,12 +98,18 @@ export function Results({ result: r }: { result: Evaluation }) {
       </p>
       {r.warnings.map((w, i) => (
         <p key={i} className="tea-warn">
-          {friendly(w, "Check equipment coverage and method limits.")}
+          {report(w)}
         </p>
       ))}
-      {r.diagnostics.map((d, i) => (
-        <Evidence key={i} d={d} />
-      ))}
+      {r.diagnostics.length > 0 &&
+        (r.status === "ok" ? (
+          <details>
+            <summary>Verification details</summary>
+            {diagnostics}
+          </details>
+        ) : (
+          diagnostics
+        ))}
       <div className="tea-cards">
         {[
           ...Object.entries(names).map(
@@ -131,20 +133,32 @@ export function Results({ result: r }: { result: Evaluation }) {
       <div className="tea-pair">
         <Breakdown
           title="CAPEX by equipment"
-          rows={r.equipment.flatMap((e) => {
-            const name = friendly(e.label, "Equipment");
+          rows={r.equipment.map((e) => {
+            const usePurchase =
+              e.installed.value === null && e.purchased.value !== null;
             return [
-              [name, "Native · " + friendly(e.basis), e.native],
-              [name, "Purchased", e.purchased],
-              [name, "Installed", e.installed],
+              e.unit_id
+                ? formatUnitName(e.unit_id)
+                : friendly(e.label, "Plant additions"),
+              <>
+                <div>
+                  Native · {category(e.basis)} · <Value a={e.native} />
+                </div>
+                <div>
+                  {usePurchase ? "Installed" : "Purchased"} ·{" "}
+                  <Value a={usePurchase ? e.installed : e.purchased} />
+                </div>
+              </>,
+              usePurchase ? e.purchased : e.installed,
+              usePurchase ? "Purchased" : "Installed",
             ];
           })}
         />
         <Breakdown
           title="Annual OPEX by category"
           rows={r.expenses.map((e) => [
-            friendly(e.label, "Expense"),
-            friendly(e.kind),
+            category(e.label),
+            category(e.kind),
             e.annual_cost,
           ])}
         />
@@ -155,6 +169,7 @@ export function Results({ result: r }: { result: Evaluation }) {
 function Histogram({ study: s }: { study: MonteCarlo }) {
   const { stats, histogram: h } = s;
   if (!stats || !h.length) return <p>No successful samples.</p>;
+  const units = friendly(s.base.kpis[s.metric].units, "fraction");
   const peak = Math.max(...h.map((b) => b.count), 1),
     start = h[0].left,
     end = h[h.length - 1].right;
@@ -163,47 +178,75 @@ function Histogram({ study: s }: { study: MonteCarlo }) {
       <p>
         Seed {s.seed} ·{" "}
         {Object.entries(stats)
-          .map(([key, v]) => key.toUpperCase() + " " + format(v))
+          .map(
+            ([key, v]) =>
+              (key.startsWith("p") ? key.toUpperCase() : category(key)) +
+              " " +
+              format(v) +
+              " " +
+              units,
+          )
           .join(" · ")}
       </p>
       <svg
         role="img"
         aria-label="Histogram with percentile markers"
-        viewBox="0 0 480 180"
+        fontSize="11"
+        viewBox="0 0 480 190"
       >
+        <text x="4" y="16">
+          Count
+        </text>
+        <path d="M42 56V156H468" stroke="currentColor" fill="none" />
+        <text x="36" y="60" textAnchor="end">
+          {peak}
+        </text>
+        <text x="36" y="156" textAnchor="end">
+          0
+        </text>
         {h.map((b, i) => (
           <rect
             key={i}
-            x={20 + (i * 440) / h.length}
-            width={(440 / h.length) * 0.94}
+            x={43 + (i * 426) / h.length}
+            width={Math.max(0.5, 426 / h.length - 1.5)}
             height={(100 * b.count) / peak}
-            y={152 - (100 * b.count) / peak}
+            y={156 - (100 * b.count) / peak}
             fill="var(--ok)"
           />
         ))}
         {(["p10", "p50", "p90"] as const).map((k, i) => {
-          const x = 20 + (440 * (stats[k] - start)) / (end - start || 1);
+          const x =
+            end === start
+              ? 255
+              : 42 + (426 * (stats[k] - start)) / (end - start);
           return (
             <g key={k}>
               <line
                 x1={x}
                 x2={x}
-                y1={16 + i * 16}
-                y2={152}
+                y1={20 + i * 16}
+                y2={156}
                 stroke="currentColor"
                 strokeDasharray="4 2"
               />
-              <text x={x} y={13 + i * 16} textAnchor="middle">
+              <text
+                x={Math.max(54, Math.min(464, x))}
+                y={16 + i * 16}
+                stroke="var(--surface)"
+                strokeWidth="3"
+                paintOrder="stroke"
+                textAnchor="middle"
+              >
                 {k.toUpperCase()}
               </text>
             </g>
           );
         })}
-        <text x="20" y="170">
-          {format(start)}
+        <text x="42" y="176">
+          {format(start)} {units}
         </text>
-        <text x="460" y="170" textAnchor="end">
-          {format(end)}
+        <text x="468" y="176" textAnchor="end">
+          {format(end)} {units}
         </text>
       </svg>
       <details>
@@ -211,8 +254,8 @@ function Histogram({ study: s }: { study: MonteCarlo }) {
         <table>
           <thead>
             <tr>
-              <th>From</th>
-              <th>To</th>
+              <th>From ({units})</th>
+              <th>To ({units})</th>
               <th>Count</th>
             </tr>
           </thead>
@@ -244,23 +287,38 @@ function Curve({ study: s }: { study: Study }) {
     p.status === "ok" && p.result.value !== null
       ? {
           x: 86 + (380 * (p.values[0] - xmin)) / (xmax - xmin || 1),
-          y: 150 - (130 * (p.result.value - ymin)) / (ymax - ymin || 1),
+          y:
+            ymax === ymin
+              ? 85
+              : 150 - (130 * (p.result.value - ymin)) / (ymax - ymin || 1),
         }
       : null,
   );
   return (
-    <svg viewBox="0 0 480 185" role="img" aria-label="Sensitivity curve">
+    <svg
+      fontSize="11"
+      viewBox="0 0 480 204"
+      role="img"
+      aria-label="Sensitivity curve"
+    >
       <path d="M86 16V150H470" fill="none" stroke="var(--border)" />
-      <text x="0" y="23">
+      <text x="80" textAnchor="end" y={ymax === ymin ? 89 : 24}>
         {format(ymax)}
       </text>
-      <text x="0" y="150">
-        {format(ymin)}
-      </text>
-      <text x="86" y="174">
+      {ymin !== ymax && (
+        <text x="80" textAnchor="end" y="150">
+          {format(ymin)}
+        </text>
+      )}
+      {pts.includes(null) && (
+        <text x="80" textAnchor="end" y="169">
+          Missing
+        </text>
+      )}
+      <text x="86" y="193">
         {format(xmin)}
       </text>
-      <text x="466" textAnchor="end" y="174">
+      <text x="466" textAnchor="end" y="193">
         {format(xmax)}
       </text>
       {pts.map((p, i) => {
@@ -283,7 +341,9 @@ function Curve({ study: s }: { study: Study }) {
           <text
             key={i}
             x={86 + (380 * (xs[i] - xmin)) / (xmax - xmin || 1)}
-            y="150"
+            y="170"
+            textAnchor="middle"
+            fontSize="15"
           >
             ×
           </text>
@@ -316,7 +376,7 @@ function Divergence({
         <tr>
           <th>Driver</th>
           <th>Low / High</th>
-          <th>Swing</th>
+          <th>Swing ({friendly(base.units, "fraction")})</th>
         </tr>
       </thead>
       <tbody>
@@ -367,7 +427,10 @@ export function StudyResults({
   return (
     <>
       <h3>
-        {names[s.metric]} · {friendly(s.base.kpis[s.metric].units, "fraction")}
+        {s.metric === "levelized_cost"
+          ? s.base.costing.product.metric
+          : names[s.metric]}{" "}
+        · {friendly(s.base.kpis[s.metric].units, "fraction")}
       </h3>
       <p>
         {c.requested} requested · {c.ok} successful · {c.failed} failed ·{" "}
