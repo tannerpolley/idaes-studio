@@ -1,0 +1,237 @@
+import { useEffect, useState } from "react";
+import {
+  getInfo,
+  validatePackage,
+  type DatabankInfo,
+  type PackageSpec,
+  type ValidationResult,
+} from "../../api/databank";
+import { patch, useStudioStore } from "../../state/studioStore";
+import { CompoundPicker } from "./CompoundPicker";
+import { InteractionTable } from "./InteractionTable";
+import { MethodSelector } from "./MethodSelector";
+import { RangeFields } from "./RangeFields";
+import { ValidationList } from "./ValidationList";
+import { phases, states } from "./labels";
+import { packageOps } from "./packageOps";
+import "./databank.css";
+
+const conflict =
+  "The flowsheet changed while you were editing. Reload the package and apply again.";
+export type ExistingPackage = {
+  name: string;
+  type_id: string;
+  spec: PackageSpec;
+};
+export function PackageEditor({
+  existing,
+  onClose,
+}: {
+  existing?: ExistingPackage;
+  onClose: () => void;
+}) {
+  const rev = useStudioStore((s) => s.rev);
+  const [openedAt] = useState(rev);
+  const [name, setName] = useState(existing?.name ?? "");
+  const [draft, setDraft] = useState<PackageSpec>(
+    existing?.spec ?? { method: "ideal", components: [] },
+  );
+  const [info, setInfo] = useState<DatabankInfo | null>();
+  const [checked, setChecked] = useState<{
+    draft: PackageSpec;
+    result: ValidationResult;
+  }>();
+  const [failed, setFailed] = useState<PackageSpec>();
+  const [applying, setApplying] = useState(false),
+    [error, setError] = useState("");
+
+  useEffect(() => {
+    const c = new AbortController();
+    getInfo(c.signal)
+      .then((data) => {
+        if (!c.signal.aborted) setInfo(data);
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setInfo(null);
+      });
+    return () => c.abort();
+  }, []);
+  useEffect(() => {
+    if (!draft.components.length) return;
+    const c = new AbortController();
+    const timer = setTimeout(() => {
+      validatePackage(draft, c.signal)
+        .then((result) => {
+          if (!c.signal.aborted) setChecked({ draft, result });
+        })
+        .catch(() => {
+          if (!c.signal.aborted) setFailed(draft);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      c.abort();
+    };
+  }, [draft]);
+  const result = checked?.draft === draft ? checked.result : undefined;
+  const previous =
+    checked?.draft.method === draft.method &&
+    checked.draft.components === draft.components
+      ? checked.result
+      : undefined;
+  const method = info?.methods.find((m) => m.id === draft.method);
+  const stale = rev !== openedAt && !applying;
+  async function apply() {
+    if (!result?.ok || applying || stale) return;
+    setApplying(true);
+    setError("");
+    try {
+      await patch(...packageOps(existing, name.trim(), result));
+      onClose();
+    } catch (e) {
+      setError(
+        e instanceof Error && /409|REV_CONFLICT/.test(e.message)
+          ? conflict
+          : "Could not apply this package. Check the name and selections.",
+      );
+      setApplying(false);
+    }
+  }
+  return (
+    <fieldset className="db-editor" disabled={applying}>
+      <legend>
+        {existing ? "Edit property package" : "New property package"}
+      </legend>
+      <label>
+        Package name
+        <input
+          value={name}
+          readOnly={!!existing}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      {info ? (
+        <>
+          <CompoundPicker
+            info={info}
+            selected={draft.components}
+            onChange={(components) => {
+              setDraft({
+                ...draft,
+                components,
+                bips: draft.bips?.filter((r) =>
+                  r.pair.every((id) => components.includes(id)),
+                ),
+              });
+            }}
+          />
+          <h3>Property method</h3>
+          <MethodSelector
+            options={info.methods}
+            checks={previous?.methods}
+            value={draft.method}
+            onChange={(id) => {
+              const option = info.methods.find((m) => m.id === id)!;
+
+              setDraft({
+                ...draft,
+                method: id,
+                bips: [],
+                state: option.states[0] as PackageSpec["state"],
+                phases: option.phases[0],
+              });
+            }}
+          />
+          <div className="db-row">
+            {method?.phases.length ? (
+              <label>
+                Phases
+                <select
+                  value={draft.phases ?? method.phases[0]}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      phases: e.target.value as PackageSpec["phases"],
+                    })
+                  }
+                >
+                  {method.phases.map((p) => (
+                    <option key={p} value={p}>
+                      {phases[p]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {method?.states.length ? (
+              <label>
+                State basis
+                <select
+                  value={draft.state ?? method.states[0]}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      state: e.target.value as PackageSpec["state"],
+                    })
+                  }
+                >
+                  {method.states.map((s) => (
+                    <option key={s} value={s}>
+                      {states[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
+          {previous?.bounds && (
+            <RangeFields
+              bounds={previous.bounds}
+              overrides={draft.bounds}
+              onChange={(bounds) => setDraft({ ...draft, bounds })}
+            />
+          )}
+          <InteractionTable
+            rows={previous?.bips ?? []}
+            sources={info.sources}
+            overrides={draft.bips ?? []}
+            onChange={(bips) => setDraft({ ...draft, bips })}
+          />
+          {!draft.components.length ? (
+            <p>Select at least one compound.</p>
+          ) : result ? (
+            <ValidationList issues={result.issues} />
+          ) : (
+            <p role="status">
+              {failed === draft
+                ? "Could not validate this selection."
+                : "Checking selection…"}
+            </p>
+          )}
+        </>
+      ) : (
+        <p>
+          {info === null ? "Could not load the databank." : "Loading databank…"}
+        </p>
+      )}
+      {(stale || error) && <p role="alert">{stale ? conflict : error}</p>}
+      <div className="db-actions">
+        <button onClick={onClose}>Cancel</button>
+        <button
+          className="db-primary"
+          disabled={
+            !info ||
+            !name.trim() ||
+            !result?.ok ||
+            applying ||
+            stale ||
+            error === conflict
+          }
+          onClick={apply}
+        >
+          {applying ? "Applying…" : "Apply"}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
