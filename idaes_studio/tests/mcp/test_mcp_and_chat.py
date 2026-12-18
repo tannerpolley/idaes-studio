@@ -71,6 +71,7 @@ TOOLS = {
     "export_python",
     "exec_kernel_python",
 }
+EXPECTED_TOOLS = TOOLS | DATABANK_TOOLS | {"distillation"}
 RESOURCES = {
     "idaes://workspace/manifest",
     "idaes://flowsheet/topology",
@@ -159,10 +160,10 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
             app.state.server_info["mcp_url"], project
         ) as client:
             tools = await client.list_tools()
-            assert {t.name for t in tools} == TOOLS | DATABANK_TOOLS
+            assert {t.name for t in tools} == EXPECTED_TOOLS
             assert TOOLS - RECOVERY_TOOLS == TOOL_MODELS.keys()
             tools = [t for t in tools if t.name not in RECOVERY_TOOLS]
-            assert len(tools) == 14
+            assert len(tools) == 15
             serialized = json.dumps(
                 [t.model_dump(mode="json", by_alias=True) for t in tools],
             )
@@ -268,7 +269,7 @@ def test_stdio_boot_and_proxy(project):
             assert info
             async with _client(info["mcp_url"], project) as direct:
                 tools = await proxy.list_tools()
-                assert {t.name for t in tools} == TOOLS | DATABANK_TOOLS
+                assert {t.name for t in tools} == EXPECTED_TOOLS
                 assert {t.name: t.input_schema for t in tools} == {
                     t.name: t.input_schema for t in await direct.list_tools()
                 }
@@ -377,7 +378,7 @@ def test_chat_through_mcp(project, monkeypatch, backend):
         body = json.loads(request.content)
         requests.append(body)
         assert {tool.get("function", tool)["name"] for tool in body["tools"]} == (
-            TOOLS | DATABANK_TOOLS
+            EXPECTED_TOOLS
         )
         assert get_token(project) not in request.headers.values()
         if backend == "openai":

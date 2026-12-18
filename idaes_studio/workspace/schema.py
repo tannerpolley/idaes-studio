@@ -22,6 +22,7 @@ import yaml
 from pydantic import Field, field_validator, model_validator
 
 from ..contracts.kernel_msgs import Contract, JsonObject
+from ..distillation.contracts import validate_columns
 from ..contracts.ops import (
     AddInequalityOp,
     Mode,
@@ -108,6 +109,7 @@ class FlowsheetDocument(Contract):
                 or keyword.iskeyword(name)
             ):
                 raise ValueError(f"Invalid component name {name!r}")
+        validate_columns(self)
         return self
 
 
