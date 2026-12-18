@@ -108,10 +108,12 @@ it("renders symbolic, truncated and plain equations with shadow prices", async (
   const { container } = render(<Panel />);
   await screen.findByText(/Shadow Price 5.*mol/);
   expect(container.querySelectorAll(".katex")).toHaveLength(1);
+  expect(screen.getByText(/Equation too long to display/)).toBeTruthy();
   expect(screen.queryByText("\\unknowncommand")).toBeNull();
   fireEvent.click(screen.getByLabelText("Show technical paths"));
   expect(container.querySelectorAll(".katex")).toHaveLength(1);
-  expect(screen.getByText(/Expression truncated/)).toBeTruthy();
+
+  expect(screen.getByText("Too large")).toBeTruthy();
   expect(screen.getByText("\\unknowncommand")).toBeTruthy();
   expect(screen.getByText(/1.000e-2/)).toBeTruthy();
 });
@@ -323,4 +325,229 @@ it("converts displayed pressure and bounds only when edited", async () => {
   expect(screen.queryByText("fs.gas.PR_kappa")).toBeNull();
   fireEvent.click(screen.getByLabelText("Show technical paths"));
   expect(screen.getByText("fs.gas.PR_kappa")).toBeTruthy();
+});
+
+const temperature = "fs.H.temperature";
+const balance = "fs.R.energy_balance";
+const inspected = {
+  ...model,
+  variables: [
+    {
+      name: temperature,
+      value: 300,
+      units: "K",
+      fixed: true,
+      unit: "H",
+      scaling_factor: 1.1092531669091303,
+      equations: [balance],
+    },
+  ],
+  equations: [
+    {
+      name: balance,
+      active: true,
+      variables: [
+        temperature,
+        ...Array.from({ length: 12 }, (_, i) => "fs.H.flow_mol[" + i + "]"),
+      ],
+    },
+  ],
+};
+it("follows references in both directions across equipment and clears focus", async () => {
+  setStudio({ selectedUnitId: "R" });
+  const inspect = vi
+    .spyOn(api, "inspect")
+    .mockResolvedValue({ total: 1, projection: inspected });
+  const { rerender, container } = render(<panels.Equations />);
+  fireEvent.click(await screen.findByText("+1 more"));
+  expect(container.querySelectorAll(".inspection-links button")).toHaveLength(
+    13,
+  );
+  expect(container.textContent).not.toContain("fs.");
+  fireEvent.click(screen.getByRole("button", { name: /Temperature/ }));
+  expect(useStudioStore.getState()).toMatchObject({
+    activeResultSection: "Variables",
+    variableFocus: temperature,
+  });
+  rerender(<panels.Variables />);
+  await screen.findByText("Used in 1 equation");
+  expect(container.querySelector("details")?.open).toBe(true);
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      target: "variables",
+      filters: { names: [temperature] },
+    }),
+  );
+  expect(container.textContent).not.toContain("fs.");
+  fireEvent.click(screen.getByRole("button", { name: /Energy Balance/i }));
+  expect(useStudioStore.getState()).toMatchObject({
+    activeResultSection: "Equations",
+    equationFocus: balance,
+    variableFocus: null,
+  });
+  rerender(<panels.Equations />);
+  await screen.findByText("+1 more");
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      target: "equations",
+      filters: { names: [balance] },
+    }),
+  );
+  fireEvent.click(screen.getByText("Show All"));
+  expect(useStudioStore.getState().equationFocus).toBeNull();
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({ filters: { unit: "R" } }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Temperature/ }));
+  rerender(<panels.Variables />);
+  fireEvent.click(screen.getByText("Show All"));
+  expect(useStudioStore.getState().variableFocus).toBeNull();
+  await screen.findByText("Used in 1 equation");
+});
+it("combines status or residual order with search and resets pagination", async () => {
+  const inspect = vi
+    .spyOn(api, "inspect")
+    .mockResolvedValue({ total: 21, projection: inspected });
+  const { rerender } = render(<panels.Variables />);
+  await screen.findByText("Used in 1 equation");
+  fireEvent.click(screen.getByText("Next"));
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({ offset: 15 }),
+  );
+  for (const [name, filters] of [
+    ["Specified", { fixed: true }],
+    ["Calculated", { fixed: false }],
+    ["At a Limit", { at_bound: true }],
+    ["All", {}],
+  ] as const) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(inspect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters, offset: 0 }),
+    );
+  }
+  rerender(<panels.Equations />);
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "balance" },
+  });
+  fireEvent.click(screen.getByLabelText("Largest Residuals First"));
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      filters: { query: "balance", sort: "residual" },
+    }),
+  );
+  await screen.findByText("+1 more");
+});
+it("keeps the filtered page and expanded variable after specifying a value", async () => {
+  const inspect = vi
+    .spyOn(api, "inspect")
+    .mockResolvedValue({ total: 21, projection: inspected });
+  vi.spyOn(api, "patch").mockResolvedValue({
+    ...model,
+    ok: true,
+    rev: 5,
+    dry_run: false,
+  });
+  vi.spyOn(api, "model").mockResolvedValue({ ...model, rev: 5 });
+  render(<panels.Variables />);
+  fireEvent.change(screen.getByLabelText("Search variables"), {
+    target: { value: "temp" },
+  });
+  fireEvent.click(screen.getByText("Specified"));
+  await screen.findByText("Used in 1 equation");
+  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByLabelText("Show technical paths"));
+  const row = (await screen.findByText(temperature)).closest("details")!;
+  fireEvent.click(row.querySelector("summary")!);
+  expect(screen.getByText("1.1093")).toBeTruthy();
+  expect(screen.getByDisplayValue("1.1092531669091303")).toBeTruthy();
+  inspect.mockResolvedValue({
+    total: 21,
+    projection: {
+      ...inspected,
+      rev: 5,
+      variables: [{ ...inspected.variables[0], value: 310 }],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("Value"), {
+    target: { value: "310" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Specify Value" }));
+  await screen.findAllByText(/310 K/);
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      filters: { query: "temp", fixed: true },
+      offset: 15,
+    }),
+  );
+  expect(screen.getByDisplayValue("temp")).toBeTruthy();
+  expect(
+    screen
+      .getByText("Specified", { selector: "button" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByText(temperature).closest("details")?.open).toBe(true);
+});
+
+it.each([
+  [
+    "Specify Value",
+    {
+      op: "set_spec",
+      target: temperature,
+      value: 310,
+      fixed: true,
+    },
+  ],
+  ["Release to Calculated", { op: "unfix_spec", target: temperature }],
+  ["Apply Limits", { op: "set_bounds", target: temperature, lb: 220, ub: 400 }],
+  ["Apply Scale", { op: "scale_spec", target: temperature, factor: 0.01 }],
+] as const)("sends a single model-unit edit for %s", async (name, op) => {
+  setStudio({ variableFocus: temperature });
+  vi.spyOn(api, "inspect").mockResolvedValue({
+    total: 1,
+    projection: inspected,
+  });
+  const patch = vi
+    .spyOn(api, "patch")
+    .mockResolvedValue({ ...model, ok: true, rev: 5, dry_run: false });
+  vi.spyOn(api, "model").mockResolvedValue({ ...model, rev: 5 });
+  render(<panels.Variables />);
+  await screen.findByText("Used in 1 equation");
+  for (const [label, value] of Object.entries({
+    Value: "310",
+    "Lower limit": "220",
+    "Upper limit": "400",
+    "Scale factor": "0.01",
+  })) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(patch).toHaveBeenCalledExactlyOnceWith({ expected_rev: 4, ops: [op] });
+  await waitFor(() => expect(useStudioStore.getState().rev).toBe(5));
+});
+
+it("keeps preview edits disabled and uses the snapshot for equipment navigation", () => {
+  setStudio({ paretoPreviewSnapshot: inspected, variableFocus: temperature });
+  const inspect = vi.spyOn(api, "inspect");
+  render(<panels.Variables />);
+  expect(inspect).not.toHaveBeenCalled();
+  for (const name of [
+    "Specify Value",
+    "Release to Calculated",
+    "Apply Limits",
+    "Apply Scale",
+  ]) {
+    expect(screen.getByRole("button", { name }).matches(":disabled")).toBe(
+      true,
+    );
+  }
+  fireEvent.click(
+    screen
+      .getByText("Owning equipment")
+      .nextElementSibling!.querySelector("button")!,
+  );
+  expect(useStudioStore.getState()).toMatchObject({
+    selectedUnitId: "H",
+    activeCenterTab: "Flowsheet",
+  });
 });

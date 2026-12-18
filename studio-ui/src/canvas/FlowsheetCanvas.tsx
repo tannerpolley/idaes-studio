@@ -1,7 +1,7 @@
 import { EnergyNode, type EnergyFlowNode } from "./EnergyNode";
 import { EnergyEdge, type EnergyFlowEdge } from "./EnergyEdge";
 import { StreamPopover } from "./StreamPopover";
-import type { EnergyStreamInfo } from "../api/contracts";
+import type { EnergyStreamInfo, FlowsheetOp } from "../api/contracts";
 import "./pfd.css";
 import {
   formatStreamName,
@@ -19,10 +19,13 @@ import {
   useReactFlow,
   useNodesState,
   MarkerType,
+  SelectionMode,
+  NodeChangeset,
   type Connection,
 } from "@xyflow/react";
 import { Network, Workflow } from "lucide-react";
 import {
+  type MultiSelection,
   patch,
   previewSnapshot,
   setStudio,
@@ -65,6 +68,30 @@ function addStream(c: Connection, name: string) {
     destination: c.target + "." + c.targetHandle,
   };
 }
+function clearSelection() {
+  setStudio({
+    multiSelection: null,
+    selectedUnitId: null,
+    selectedArcId: null,
+    selectedEnergyId: null,
+  });
+}
+function selectionOf(
+  {
+    multiSelection,
+    selectedUnitId,
+    selectedArcId,
+    selectedEnergyId,
+  } = useStudioStore.getState(),
+): MultiSelection {
+  return (
+    multiSelection ?? {
+      units: selectedUnitId ? [selectedUnitId] : [],
+      arcs: selectedArcId ? [selectedArcId] : [],
+      energy: selectedEnergyId ? [selectedEnergyId] : [],
+    }
+  );
+}
 function Canvas() {
   const model = useStudioStore(visibleProjection);
   const preview = useStudioStore((s) => !!s.paretoPreviewSnapshot);
@@ -77,6 +104,7 @@ function Canvas() {
   const client = useStudioStore((s) => s.mcpClient),
     edits = useStudioStore((s) => s.recentMcpEditUnitIds);
   const solved = useStudioStore((s) => s.solveStatus === "converged");
+  const state = useStudioStore();
   const {
     unitSystem,
     manifest,
@@ -85,7 +113,10 @@ function Canvas() {
     activeCenterTab,
     selectedUnitId,
     selectedEnergyId,
-  } = useStudioStore();
+    selectedArcId: selectedArc,
+    multiSelection,
+  } = state;
+  const selection = selectionOf(state);
   const graph = useMemo(() => graphOf(model, unitSystem), [model, unitSystem]);
   const duties =
     manifest?.units
@@ -146,11 +177,21 @@ function Canvas() {
   const canvas = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!canvas.current || typeof ResizeObserver === "undefined") return;
+    let timer: number;
     const observer = new ResizeObserver(() => {
-      void fitView({ padding: { left: 48, right: 172, y: 60 }, maxZoom: 1.1 });
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void fitView({
+          padding: { left: 48, right: 172, y: 60 },
+          maxZoom: 1.1,
+        });
+      }, 150);
     });
     observer.observe(canvas.current);
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, [fitView]);
   // Keep manual positions through numerical updates and solve iterations.
   const structure = JSON.stringify({
@@ -282,13 +323,14 @@ function Canvas() {
   const units = nodes.flatMap<CanvasNode>((n) => {
     if (n.type === "energy")
       return showEnergyStreams
-        ? [{ ...n, selected: n.data.id === selectedEnergyId }]
+        ? [{ ...n, selected: selection.energy.includes(n.data.id) }]
         : [];
     const u = graph.units.find((u) => u.name === n.id);
     return u
       ? [
           {
             ...n,
+            selected: selection.units.includes(n.id),
             data: {
               ...u,
               power: duties.some((e) => e.unit === u.name),
@@ -311,7 +353,7 @@ function Canvas() {
         ]
       : [];
   });
-  const selectedArc = useStudioStore((s) => s.selectedArcId);
+
   useEffect(() => {
     if (activeCenterTab !== "Flowsheet" || !canvas.current?.clientWidth) return;
     const id = requestAnimationFrame(
@@ -323,6 +365,104 @@ function Canvas() {
     );
     return () => cancelAnimationFrame(id);
   }, [activeCenterTab, showEnergyStreams, fitView]);
+  // Remember which arcs came only from the endpoints, so shrinking a
+  // marquee never drops a stream the user explicitly added.
+  const automatic = useRef(new WeakMap<MultiSelection, Set<string>>());
+  function select(next: MultiSelection, derived: Set<string>) {
+    automatic.current.set(next, derived);
+    const { units, energy, arcs } = next;
+    if (units.length + energy.length + arcs.length >= 2)
+      setStudio({ multiSelection: next });
+    else
+      setStudio({
+        multiSelection: null,
+        selectedUnitId: units[0] ?? null,
+        selectedEnergyId: energy[0] ?? null,
+        selectedArcId: arcs[0] ?? null,
+      });
+  }
+  function changeNodes(
+    current: MultiSelection,
+    changes: { id: string; selected: boolean }[],
+  ) {
+    const units = new Set(current.units),
+      energy = new Set(current.energy);
+    for (const { id, selected } of changes) {
+      const duty = duties.find((d) => energyKey(d) === id);
+      const ids = duty ? energy : units;
+      const key = duty?.id ?? id;
+      if (selected) ids.add(key);
+      else ids.delete(key);
+    }
+    const arcs = new Set(
+      current.arcs.filter((id) => !automatic.current.get(current)?.has(id)),
+    );
+    const derived = new Set<string>();
+    for (const a of graph.arcs) {
+      if (
+        units.has(endpoint(a.source)[0]) &&
+        units.has(endpoint(a.destination)[0]) &&
+        !arcs.has(a.name)
+      ) {
+        arcs.add(a.name);
+        derived.add(a.name);
+      }
+    }
+    select(
+      { units: [...units], energy: [...energy], arcs: [...arcs] },
+      derived,
+    );
+  }
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        (event.target as Element | null)?.closest?.(
+          "dialog, [role='dialog'], [role='menu'], input, select, textarea",
+        )
+      )
+        return;
+      if (event.key === "Escape" && activeCenterTab === "Flowsheet")
+        clearSelection();
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [activeCenterTab]);
+  function deleteGroup(group: MultiSelection) {
+    const removed = new Set(group.units);
+    const arcs = new Set(group.arcs);
+    for (const arc of graph.arcs)
+      if (
+        removed.has(endpoint(arc.source)[0]) ||
+        removed.has(endpoint(arc.destination)[0])
+      )
+        arcs.add(arc.name);
+    // Duties belong to equipment and have no independent remove operation.
+    for (const duty of duties)
+      if (removed.has(duty.unit)) removed.add(energyKey(duty));
+    const ops: FlowsheetOp[] = [
+      ...Array.from(arcs, (name) => ({ op: "remove_arc" as const, name })),
+      ...group.units.map((name) => ({ op: "remove_unit" as const, name })),
+    ];
+    const [first, ...rest] = ops;
+    if (!first) return;
+    const positions = Object.fromEntries(
+      Object.entries(positionsRef.current).filter(([id]) => !removed.has(id)),
+    );
+    const remaining = Object.fromEntries(
+      Object.entries(manual.current).filter(([id]) => !arcs.has(id)),
+    );
+    void patch(first, ...rest, {
+      op: "update_canvas_layout",
+      layout: { ...positions, stream_routes: remaining },
+    })
+      .then(() => {
+        manual.current = remaining;
+        if (useStudioStore.getState().multiSelection === group)
+          clearSelection();
+      })
+      .catch(showError);
+  }
   function arrange() {
     manual.current = {};
     positionsRef.current = {};
@@ -336,6 +476,7 @@ function Canvas() {
       void fitView({ padding: { left: 48, right: 172, y: 60 }, maxZoom: 1.1 });
     else if (!locked && !busy) {
       if (canvasCommand.kind === "layout") arrange();
+      else if (multiSelection) deleteGroup(multiSelection);
       else if (selectedArc) replaceStream(selectedArc);
       else if (selectedUnitId)
         void patch({ op: "remove_unit", name: selectedUnitId })
@@ -362,11 +503,13 @@ function Canvas() {
         target,
         sourceHandle: sourceHandle || null,
         targetHandle: targetHandle || null,
-        selected: selectedArc === a.name,
+        selected: selection.arcs.includes(a.name),
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color:
-            selectedArc === a.name || recycle ? "var(--accent)" : "var(--pipe)",
+            selection.arcs.includes(a.name) || recycle
+              ? "var(--accent)"
+              : "var(--pipe)",
           markerUnits: "userSpaceOnUse",
           width: 32,
           height: 32,
@@ -406,6 +549,66 @@ function Canvas() {
         data: { reverse: e.kind === "heat" && (value ?? 0) < 0 },
       });
     }
+  const dragStart = useRef<Layout["positions"] | null>(null);
+  function draggedNodes(primary: CanvasNode, group: CanvasNode[]) {
+    return group.some((n) => n.id === primary.id) ? group : [primary, ...group];
+  }
+  function startDrag(moved: CanvasNode[]) {
+    const starts = Object.fromEntries(
+      moved.map((n) => [n.id, { ...n.position }]),
+    );
+    dragStart.current = starts;
+    const affected = new Set(
+      edges
+        .filter((e) => starts[e.source] || starts[e.target])
+        .map((e) => e.id),
+    );
+    setRoutes((r) =>
+      Object.fromEntries(
+        Object.entries(r).filter(
+          ([id]) => !affected.has(id) || manual.current[id],
+        ),
+      ),
+    );
+  }
+  function finishDrag(moved: CanvasNode[]) {
+    const deltas = new Map(
+      moved.map(({ id, position }) => {
+        const start = dragStart.current?.[id] ?? positionsRef.current[id];
+        positionsRef.current[id] = position;
+        return [id, { x: position.x - start.x, y: position.y - start.y }];
+      }),
+    );
+    dragStart.current = null;
+    for (const { id, source, target } of edges) {
+      const route = manual.current[id];
+      if (!route) continue;
+      const from = deltas.get(source),
+        to = deltas.get(target);
+      if (from && to) {
+        manual.current[id] = route.map((p) => ({
+          x: p.x + from.x,
+          y: p.y + from.y,
+        }));
+        if (from.x !== to.x || from.y !== to.y) {
+          const end = route.at(-1)!;
+          manual.current[id] = anchorRoute(manual.current[id], false, {
+            x: end.x + to.x,
+            y: end.y + to.y,
+          });
+        }
+      } else if (from || to) {
+        const delta = (from ?? to)!;
+        const point = from ? route[0] : route.at(-1)!;
+        manual.current[id] = anchorRoute(route, !!from, {
+          x: point.x + delta.x,
+          y: point.y + delta.y,
+        });
+      }
+    }
+    setRoutes((r) => ({ ...r, ...manual.current }));
+    persist(positionsRef.current, manual.current);
+  }
   return (
     <main
       ref={canvas}
@@ -448,45 +651,26 @@ function Canvas() {
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        onNodeDragStart={(_, n, dragged) => {
-          const affected = new Set([n.id, ...dragged.map((d) => d.id)]);
-          const ids = edges
-            .filter((e) => affected.has(e.source) || affected.has(e.target))
-            .map((e) => e.id);
-
-          setRoutes((r) =>
-            Object.fromEntries(
-              Object.entries(r).filter(
-                ([id]) => !ids.includes(id) || manual.current[id],
-              ),
-            ),
-          );
+        selectionOnDrag
+        panOnDrag={[1, 2]}
+        selectionMode={SelectionMode.Full}
+        selectionKeyCode={null}
+        multiSelectionKeyCode={["Shift", "Meta", "Control"]}
+        onSelectionStart={clearSelection}
+        onNodesChange={(changes) => {
+          const selected = changes.getByType("select");
+          if (selected.length) changeNodes(selectionOf(), selected);
+          const other = changes.toArray().filter((c) => c.type !== "select");
+          if (other.length) onNodesChange(new NodeChangeset(other));
         }}
-        onNodeDragStop={(_, n, dragged) => {
-          for (const edge of edges) {
-            const route = manual.current[edge.id];
-            if (!route) continue;
-            for (const d of dragged.length ? dragged : [n]) {
-              if (d.id !== edge.source && d.id !== edge.target) continue;
-              const old = positionsRef.current[d.id];
-              const end = d.id === edge.source ? 0 : route.length - 1;
-              const prev = route[end];
-              const delta = {
-                x: d.position.x - old.x,
-                y: d.position.y - old.y,
-              };
-              manual.current[edge.id] = anchorRoute(
-                manual.current[edge.id],
-                end === 0,
-                { x: prev.x + delta.x, y: prev.y + delta.y },
-              );
-            }
-          }
-          setRoutes((r) => ({ ...r, ...manual.current }));
-          for (const d of [n, ...dragged])
-            positionsRef.current[d.id] = d.position;
-          persist(positionsRef.current, manual.current);
+        onNodeDragStart={(_, n, dragged) => startDrag(draggedNodes(n, dragged))}
+        onNodeDragStop={(_, n, dragged) => finishDrag(draggedNodes(n, dragged))}
+        // XYDrag also calls the node callbacks first for a bounding-box drag.
+        onSelectionDragStart={(_, dragged) => {
+          if (!dragStart.current) startDrag(dragged);
+        }}
+        onSelectionDragStop={(_, dragged) => {
+          if (dragStart.current) finishDrag(dragged);
         }}
         nodesConnectable={!locked}
         nodesDraggable={!locked}
@@ -497,34 +681,48 @@ function Canvas() {
             inspect(event.clientX, event.clientY);
           }
         }}
-        onNodeClick={(_, n) =>
-          n.type === "energy"
-            ? setStudio({
-                selectedEnergyId: n.data.id,
-                activeRightTab: "Calculation Parameters",
-              })
-            : setStudio({ selectedUnitId: n.id, selectedArcId: null })
-        }
-        onEdgeClick={(_, e) =>
-          e.type === "energy"
-            ? setStudio({
-                selectedEnergyId:
-                  duties.find((d) => energyKey(d) === e.id)?.id ?? null,
-                activeRightTab: "Calculation Parameters",
-              })
-            : setStudio({
-                selectedArcId: e.id,
-                selectedUnitId: null,
-                activeRightTab: "Inlet / Outlet Streams",
-              })
-        }
-        onPaneClick={() =>
-          setStudio({
-            selectedUnitId: null,
-            selectedArcId: null,
-            selectedEnergyId: null,
-          })
-        }
+        onNodeClick={(event, n) => {
+          // React Flow emits select changes before click in the same event.
+          // Toggle from the selection rendered before that event.
+          if (event.shiftKey || event.metaKey || event.ctrlKey) {
+            changeNodes(selection, [{ id: n.id, selected: !n.selected }]);
+          } else if (n.type === "energy")
+            setStudio({
+              selectedEnergyId: n.data.id,
+              activeRightTab: "Calculation Parameters",
+            });
+          else setStudio({ selectedUnitId: n.id });
+        }}
+        onEdgeClick={(event, e) => {
+          if (event.shiftKey || event.metaKey || event.ctrlKey) {
+            if (e.type === "energy") {
+              const duty = duties.find((d) => energyKey(d) === e.id);
+              if (duty)
+                changeNodes(selection, [
+                  { id: e.id, selected: !selection.energy.includes(duty.id) },
+                ]);
+            } else {
+              const derived = new Set(automatic.current.get(selection));
+              derived.delete(e.id);
+              const arcs = selection.arcs.includes(e.id)
+                ? selection.arcs.filter((id) => id !== e.id)
+                : [...selection.arcs, e.id];
+              select({ ...selection, arcs }, derived);
+            }
+          } else if (e.type === "energy")
+            setStudio({
+              selectedEnergyId:
+                duties.find((d) => energyKey(d) === e.id)?.id ?? null,
+              activeRightTab: "Calculation Parameters",
+            });
+          else {
+            setStudio({
+              selectedArcId: e.id,
+              activeRightTab: "Inlet / Outlet Streams",
+            });
+          }
+        }}
+        onPaneClick={clearSelection}
         connectionLineComponent={ConnectionPreview}
         connectionRadius={24}
         edgesReconnectable={!locked}

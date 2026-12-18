@@ -84,6 +84,7 @@ class DiagnosticsReport(Contract):
 
 
 class _Component(Contract):
+    unit: str | None = None
     name: str
     units: str | None = None
     origin: Literal["workspace", "code", "generated"] = "workspace"
@@ -94,12 +95,14 @@ class _Component(Contract):
 
 
 class VariableInfo(_Component):
+    equations: list[str] | None = None
     value: float | None
     fixed: bool
     active_bound: Literal["lb", "ub", "both"] | None = None
 
 
 class EquationInfo(_Component):
+    variables: list[str] | None = None
     active: bool
     residual: float | None = None
     dual: float | None = None

@@ -21,8 +21,37 @@ export function solve() {
     api.solve({ wait: false, mode: projection?.mode, pipeline: "auto" }),
   );
 }
-export function initialize() {
-  return startJob(() => api.initialize({ wait: false }));
+export function solveFromCurrentPoint() {
+  return startJob(() => api.solve({ wait: false, pipeline: "direct" }));
+}
+export function continuationSolve(opts: {
+  variable: string;
+  target: number;
+  stepInit?: number;
+}) {
+  return startJob(() =>
+    api.solve({
+      wait: false,
+      pipeline: "homotopy",
+      homotopy: {
+        variables: [opts.variable],
+        targets: [opts.target],
+        ...(opts.stepInit != null ? { step_init: opts.stepInit } : {}),
+      },
+    }),
+  );
+}
+export function initialize(opts?: {
+  strategy?: StudioState["initMethod"];
+  targets?: string[];
+}) {
+  return startJob(() =>
+    api.initialize({
+      wait: false,
+      ...(opts?.strategy ? { strategy: opts.strategy } : {}),
+      ...(opts?.targets?.length ? { targets: opts.targets } : {}),
+    }),
+  );
 }
 async function startJob(run: typeof api.initialize) {
   setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" });
@@ -71,9 +100,10 @@ export async function refreshManifest() {
 export async function retryManifest() {
   if (retry) await refreshManifest();
 }
-export async function runDiagnostics() {
+export async function runDiagnostics(extra: string[] = []) {
   openResults("Diagnostics");
-  const r = await api.diagnostics({ checks: ["structural", "numerical"] });
+  const checks = [...new Set(["structural", "numerical", ...extra])];
+  const r = await api.diagnostics({ checks });
   setStudio((s) =>
     r.rev === s.rev && r.state_seq === s.stateSeq
       ? { diagnostics: r.report }
@@ -97,4 +127,20 @@ export function openResults(
   activeResultSection: StudioState["activeResultSection"],
 ) {
   setStudio({ activeCenterTab: "Results & Reports", activeResultSection });
+}
+export function showVariable(name: string) {
+  setStudio({
+    activeCenterTab: "Results & Reports",
+    activeResultSection: "Variables",
+    variableFocus: name,
+    equationFocus: null,
+  });
+}
+export function showEquation(name: string) {
+  setStudio({
+    activeCenterTab: "Results & Reports",
+    activeResultSection: "Equations",
+    equationFocus: name,
+    variableFocus: null,
+  });
 }

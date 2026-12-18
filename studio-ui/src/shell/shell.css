@@ -207,3 +207,66 @@
     padding-bottom: 0;
   }
 }
+.ribbon .tools[aria-label="Initialization"] {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.ribbon .tools .init-actions {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+}
+.ribbon .init-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 11px;
+}
+.ribbon .init-metric strong {
+  color: var(--text);
+}
+.ribbon .init-actions button {
+  flex-direction: row;
+  height: 24px;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 5px;
+}
+.ribbon .init-actions button svg {
+  width: 15px;
+  height: 15px;
+}
+.desktop-dialog.continuation {
+  position: fixed;
+  width: min(420px, 95vw);
+  padding: 0;
+}
+.continuation::backdrop {
+  background: var(--mask);
+}
+.continuation form {
+  padding: 20px;
+}
+.continuation label,
+.continuation p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: auto;
+  margin: 0 0 10px;
+}
+.continuation label:first-of-type {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.continuation small {
+  color: var(--muted);
+}

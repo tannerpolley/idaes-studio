@@ -63,6 +63,35 @@ def equality_incidence(model):
     return inc
 
 
+def variable_incidence(model):
+    """Index all active constraints, including inequalities and fixed variables."""
+    constraints = list(model.component_data_objects(pyo.Constraint, active=True))
+    key = tuple(map(id, constraints))
+    cached = getattr(model, "_studio_var_incidence", None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    incidence = ComponentMap()
+    for con in constraints:
+        for var in identify_variables(con.body, include_fixed=True):
+            incidence.setdefault(var, []).append(con.name)
+    # Retain constraints so their ids cannot be reused while the key is cached.
+    model._studio_var_incidence = (key, incidence, constraints)
+    return incidence
+
+
+def _owner(component):
+    fs = getattr(component.model(), "fs", None)
+    block = component.parent_block()
+    owner = None
+    while block is not None:
+        if block is fs:
+            return owner
+        if owner is None and isinstance(block, UnitModelBlockData):
+            owner = block.local_name
+        block = block.parent_block()
+    return None
+
+
 def model_dof(model):
     """Fast DOF using cached active equality incidence (handles grey-box blocks)."""
     if greybox_block_set(model):
@@ -123,9 +152,11 @@ def active_bound(var):
     return "both" if lower and upper else "lb" if lower else "ub" if upper else None
 
 
-def _variable(var, origins):
+def _variable(var, origins, incidence):
     return VariableInfo(
         **_metadata(var, origins),
+        unit=_owner(var) if incidence is not None else None,
+        equations=incidence.get(var, []) if incidence is not None else None,
         value=_number(var),
         fixed=var.fixed,
         units=_units(var),
@@ -175,7 +206,7 @@ def _latex(con):
             body += r" \le " + to_latex(con.upper)["latex_expr"]
         return body, False
     except Exception:  # Third-party expression types need not support SymPy.
-        return r"\text{Symbolic rendering unavailable}", True
+        return r"\text{Equation cannot be displayed.}", True
 
 
 def _equation(con, origins, full, dual):
@@ -184,6 +215,12 @@ def _equation(con, origins, full, dual):
     return (
         EquationInfo(
             **_metadata(con, origins),
+            unit=_owner(con) if full else None,
+            variables=(
+                [v.name for v in identify_variables(con.body, include_fixed=True)]
+                if full
+                else None
+            ),
             units=_units(con.body) if full else None,
             active=con.active,
             lb=lb,
@@ -370,6 +407,17 @@ def _matches(obj, filters):
         if key in ("name", "query"):
             if value.casefold() not in obj.name.casefold():
                 return False
+        elif key == "names" and obj.name not in value:
+            return False
+        elif key == "at_bound":
+            if isinstance(obj, VariableInfo):
+                bound = obj.active_bound
+            elif getattr(obj, "ctype", None) is pyo.Var:
+                bound = active_bound(obj)
+            else:
+                continue
+            if (bound is not None) != bool(value):
+                return False
         elif key in ("prefix", "unit"):
             prefix = value if key == "prefix" else f"fs.{value}."
             if not obj.name.startswith(prefix):
@@ -377,6 +425,11 @@ def _matches(obj, filters):
         elif key in ("active", "fixed") and getattr(obj, key, None) != value:
             return False
     return True
+
+
+def _residual_order(con):
+    residual = equation_values(con)[3]
+    return -abs(residual) if residual is not None else math.inf
 
 
 def inspect_model(
@@ -416,17 +469,22 @@ def inspect_model(
         raise ValueError(f"Unknown inspection target {target!r}")
     dual = getattr(m, "dual", ComponentMap())
     total = 0
+    filters = filters or {}
+    incidence = None
     for key, ctype in types.items():
         if target not in (key, "all"):
             continue
-        for obj in m.component_data_objects(ctype):
-            if not _matches(obj, filters or {}):
-                continue
+        rows = (obj for obj in m.component_data_objects(ctype) if _matches(obj, filters))
+        if key == "equations" and filters.get("sort") == "residual":
+            rows = sorted(rows, key=_residual_order)
+        for obj in rows:
             total += 1
             if total <= offset or (limit is not None and total > offset + limit):
                 continue
             if key == "variables":
-                projection.variables.append(_variable(obj, origins))
+                if detail_level == "full" and incidence is None:
+                    incidence = variable_incidence(m)
+                projection.variables.append(_variable(obj, origins, incidence))
                 if obj in dual:
                     projection.topology.setdefault("variable_duals", {})[obj.name] = (
                         _number(dual[obj])

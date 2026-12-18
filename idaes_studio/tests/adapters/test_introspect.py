@@ -12,6 +12,9 @@
 #################################################################################
 """Inspection of values, equations, streams and committed projections."""
 
+import gc
+import weakref
+
 import pytest
 import pyomo.environ as pyo
 from pyomo.network import Arc, Port
@@ -174,3 +177,72 @@ def test_single_phase_enthalpy_without_phase_fraction():
     assert introspect._stream(m.port).values["enth_mol"] == 125
     m.enth_mol = pyo.Var(initialize=123)
     assert introspect._stream(m.port).values["enth_mol"] == 123
+
+
+@pytest.mark.unit
+def test_variable_incidence_replaced_constraint():
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var()
+    m.y = pyo.Var()
+    m.balance = pyo.Constraint(expr=m.x == 1)
+    assert introspect.variable_incidence(m)[m.x] == ["balance"]
+    original = weakref.ref(m.balance)
+    m.del_component("balance")
+    gc.collect()
+    assert original() is not None  # Its cached id must remain reserved.
+    m.balance = pyo.Constraint(expr=m.y == 1)
+    incidence = introspect.variable_incidence(m)
+    assert m.x not in incidence
+    assert incidence[m.y] == ["balance"]
+
+
+@pytest.mark.unit
+def test_full_incidence_ownership_and_filters():
+    from idaes.core import FlowsheetBlock, UnitModelBlock
+
+    m = pyo.ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.R101 = UnitModelBlock()
+    u = m.fs.R101
+    u.inner = pyo.Block()
+    u.inner.x = x = pyo.Var(initialize=1, bounds=(1, 5))
+    x.fix()
+    u.y = y = pyo.Var(initialize=2)
+    u.balance = pyo.Constraint(expr=y + x + y == 5)
+    u.limit = pyo.Constraint(expr=x <= 0)
+    summary = inspect_model(m, "all").projection
+    assert all(v.equations is None and v.unit is None for v in summary.variables)
+    assert all(e.variables is None and e.unit is None for e in summary.equations)
+    full = inspect_model(m, "all", "full").projection
+    assert all(row.unit == "R101" for row in full.variables + full.equations)
+    assert full.equations[0].variables == [y.name, x.name]
+    for eq in full.equations:
+        for var in full.variables:
+            assert (eq.name in var.equations) == (var.name in eq.variables)
+    for flag, expected in [(True, x), (False, y)]:
+        page = inspect_model(m, "variables", filters={"at_bound": flag})
+        assert [v.name for v in page.projection.variables] == [expected.name]
+        assert [
+            v.name
+            for v in summary.variables
+            if introspect._matches(v, {"at_bound": flag})
+        ] == [expected.name]
+    u.limit.deactivate()
+    page = inspect_model(m, "variables", "full", {"names": [x.name]})
+    (row,) = page.projection.variables
+    assert row.name == x.name and row.equations == [u.balance.name]
+
+
+@pytest.mark.unit
+def test_residual_order_before_pagination():
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=1)
+    m.y = pyo.Var()
+    m.unknown = pyo.Constraint(expr=m.y == 2)
+    m.small = pyo.Constraint(expr=m.x == 1)
+    m.large = pyo.Constraint(expr=m.x == 10)
+    m.larger = pyo.Constraint(expr=m.x == 20)
+    filters = {"sort": "residual", "names": ["unknown", "small", "large"]}
+    for i, name in enumerate(["large", "small", "unknown"]):
+        page = inspect_model(m, "equations", filters=filters, offset=i, limit=1)
+        assert page.total == 3 and page.projection.equations[0].name == name

@@ -102,6 +102,9 @@
 .sp .catalog-item[draggable="true"] {
   cursor: grab;
 }
+.sp .scroll {
+  border-inline-end: 1px solid var(--border);
+}
 .sp .scroll,
 .sp pre,
 .code-view {
@@ -146,6 +149,7 @@
   color: var(--ink);
 }
 .sp table {
+  overflow-wrap: normal;
   border-collapse: collapse;
   white-space: nowrap;
   text-align: right;
@@ -160,7 +164,11 @@
   left: 0;
   background: var(--surface);
   text-align: left;
-  max-width: 130px;
+  min-width: 9em;
+  max-width: 14em;
+  overflow-wrap: normal;
+  word-break: normal;
+  z-index: 1;
   white-space: normal;
 }
 .sp .tag,
@@ -249,13 +257,6 @@
 }
 .sp.agent-modal .line strong {
   flex: 1;
-}
-/* Keep drawer controls reachable while the narrow-screen rail is open. */
-@media (max-width: 1279px) {
-  .workspace .rail section:has(.sp) {
-    position: static;
-    width: 210px;
-  }
 }
 .rail .sp select + label {
   flex: 0 0 50px;

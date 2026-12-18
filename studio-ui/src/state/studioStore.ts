@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  InitializeFlowsheetInput,
   ModelProjection,
   StudioManifest,
   WsEvent,
@@ -22,6 +23,7 @@ export const menus = [
 export const ribbonTabs = [
   "Flowsheet",
   "Setup",
+  "Initialization",
   "Simulation",
   "Optimization",
   "Results",
@@ -38,6 +40,7 @@ export const resultSections = [
   "Convergence",
   "Diagnostics",
   "Equations",
+  "Variables",
   "Optimization",
   "Summary Report",
 ] as const;
@@ -52,6 +55,12 @@ export const bottomTabs = ["Solver", "Activity"] as const;
 export const leftTabs = ["Palette", "Project Files", "Snapshots"] as const;
 export type UnitSystem = "SI" | "Metric" | "Field";
 
+export type MultiSelection = {
+  units: string[];
+  arcs: string[];
+  energy: string[];
+};
+
 const savedSystem = localStorage.getItem("studio.unitSystem");
 export interface StudioState {
   openMenu: (typeof menus)[number] | null;
@@ -65,6 +74,11 @@ export interface StudioState {
   manifest: StudioManifest | null;
   undoDepth: number;
   redoDepth: number;
+  multiSelection: MultiSelection | null;
+  equationFocus: string | null;
+  variableFocus: string | null;
+  initMethod: NonNullable<InitializeFlowsheetInput["strategy"]>;
+  initScope: "flowsheet" | "selected";
   selectedEnergyId: string | null;
   showEnergyStreams: boolean;
   canvasCommand: { kind: "fit" | "layout" | "delete"; nonce: number } | null;
@@ -108,6 +122,11 @@ export const initialState: StudioState = {
   manifest: null,
   undoDepth: 0,
   redoDepth: 0,
+  multiSelection: null,
+  equationFocus: null,
+  variableFocus: null,
+  initMethod: "auto",
+  initScope: "flowsheet",
   selectedEnergyId: null,
   showEnergyStreams: true,
   canvasCommand: null,
@@ -223,6 +242,19 @@ export function setStudio(update: Update, replace = false) {
     const change = typeof update === "function" ? update(state) : update;
     if (change === state) return state;
     const next = { ...(replace ? initialState : state), ...change };
+    if (
+      change.multiSelection != null &&
+      change.multiSelection !== state.multiSelection
+    ) {
+      next.selectedUnitId = next.selectedArcId = next.selectedEnergyId = null;
+      return next;
+    }
+    if (
+      change.selectedUnitId != null ||
+      change.selectedArcId != null ||
+      change.selectedEnergyId != null
+    )
+      next.multiSelection = null;
     if (
       change.selectedEnergyId != null &&
       change.selectedEnergyId !== state.selectedEnergyId

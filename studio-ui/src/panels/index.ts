@@ -5,6 +5,7 @@ import SnapshotsPanel from "./SnapshotsPanel";
 import SpecFlipPanel from "./SpecFlipPanel";
 import StreamsPanel from "./StreamsPanel";
 import EquationInspector from "./EquationInspector";
+import VariableInspector from "./VariableInspector";
 import DiagnosticsPanel from "./DiagnosticsPanel";
 import OptimizationPanel from "./OptimizationPanel";
 import SolverChart from "./SolverChart";
@@ -24,6 +25,7 @@ const core = {
   Specifications: SpecFlipPanel,
   Streams: StreamsPanel,
   Equations: EquationInspector,
+  Variables: VariableInspector,
   Diagnostics: DiagnosticsPanel,
   Optimization: OptimizationPanel,
   Solver: SolverChart,

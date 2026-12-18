@@ -504,6 +504,19 @@ it("never exposes code jargon, internal IDs, or model paths across all views", a
     }
   }
 
+  act(() =>
+    setStudio({
+      multiSelection: {
+        units: ["T_FEED", "M101"],
+        arcs: ["a01"],
+        energy: ["H101.heat_duty"],
+      },
+    }),
+  );
+  screen.getByText("4 items selected");
+  assertNoBannedText("multi-selection");
+  fireEvent.click(screen.getByRole("button", { name: "Clear Selection" }));
+
   // Open AI Assistant in Ask mode and Build with AI mode with an active plan card
   fireEvent.click(screen.getByRole("button", { name: "AI Assistant" }));
   assertNoBannedText("ai:Ask");
