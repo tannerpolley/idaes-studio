@@ -12,6 +12,9 @@
 #################################################################################
 """Inspection of values, equations, streams and committed projections."""
 
+import gc
+import weakref
+
 import pytest
 import pyomo.environ as pyo
 from pyomo.network import Arc, Port
@@ -174,6 +177,23 @@ def test_single_phase_enthalpy_without_phase_fraction():
     assert introspect._stream(m.port).values["enth_mol"] == 125
     m.enth_mol = pyo.Var(initialize=123)
     assert introspect._stream(m.port).values["enth_mol"] == 123
+
+
+@pytest.mark.unit
+def test_variable_incidence_replaced_constraint():
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var()
+    m.y = pyo.Var()
+    m.balance = pyo.Constraint(expr=m.x == 1)
+    assert introspect.variable_incidence(m)[m.x] == ["balance"]
+    original = weakref.ref(m.balance)
+    m.del_component("balance")
+    gc.collect()
+    assert original() is not None  # Its cached id must remain reserved.
+    m.balance = pyo.Constraint(expr=m.y == 1)
+    incidence = introspect.variable_incidence(m)
+    assert m.x not in incidence
+    assert incidence[m.y] == ["balance"]
 
 
 @pytest.mark.unit

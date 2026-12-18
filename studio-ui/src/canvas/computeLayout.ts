@@ -34,20 +34,25 @@ export async function computeLayout(graph: Graph): Promise<Layout> {
     ];
   });
 
-  // Reverse the whole DFS forest so even later roots precede shared consumers.
+  // Reverse each DFS tree separately to keep feed trains ahead of islands.
   const roots = graph.units.filter((u) => !incoming.has(u));
   const feeds = new Set(roots.filter((u) => /(^|[:.])Feed$/.test(u.type_id)));
   const seen = new Set<Unit>();
-  const postorder: Unit[] = [];
-  function visit(unit: Unit) {
-    if (seen.has(unit)) return;
-    seen.add(unit);
-    outgoing.get(unit)!.forEach(visit);
-    postorder.push(unit);
+  const ordered: Unit[] = [];
+  function appendTree(root: Unit) {
+    const postorder: Unit[] = [];
+    function visit(unit: Unit) {
+      if (seen.has(unit)) return;
+      seen.add(unit);
+      outgoing.get(unit)!.forEach(visit);
+      postorder.push(unit);
+    }
+    visit(root);
+    ordered.push(...postorder.reverse());
   }
-  feeds.forEach(visit);
-  roots.forEach(visit);
-  graph.units.forEach(visit);
+  feeds.forEach(appendTree);
+  roots.forEach(appendTree);
+  graph.units.forEach(appendTree);
 
   const root: ElkNode = {
     id: "root",
@@ -55,14 +60,15 @@ export async function computeLayout(graph: Graph): Promise<Layout> {
       "elk.algorithm": "layered",
       "elk.layered.cycleBreaking.strategy": "MODEL_ORDER",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+      "elk.layered.considerModelOrder.components": "MODEL_ORDER",
       "elk.direction": "RIGHT",
       "elk.edgeRouting": "ORTHOGONAL",
       "elk.layered.spacing.nodeNodeBetweenLayers": "128",
-      "elk.spacing.nodeNode": "112",
+      "elk.spacing.nodeNode": "180",
       "elk.spacing.edgeNode": "54",
       "elk.layered.spacing.edgeNodeBetweenLayers": "42",
     },
-    children: postorder.reverse().map((u) => ({
+    children: ordered.map((u) => ({
       id: u.name,
       width,
       height,

@@ -415,6 +415,13 @@ function Canvas() {
   }
   useEffect(() => {
     function escape(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        (event.target as Element | null)?.closest?.(
+          "dialog, [role='dialog'], [role='menu'], input, select, textarea",
+        )
+      )
+        return;
       if (event.key === "Escape" && activeCenterTab === "Flowsheet")
         clearSelection();
     }

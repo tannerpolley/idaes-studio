@@ -108,10 +108,12 @@ it("renders symbolic, truncated and plain equations with shadow prices", async (
   const { container } = render(<Panel />);
   await screen.findByText(/Shadow Price 5.*mol/);
   expect(container.querySelectorAll(".katex")).toHaveLength(1);
+  expect(screen.getByText(/Equation too long to display/)).toBeTruthy();
   expect(screen.queryByText("\\unknowncommand")).toBeNull();
   fireEvent.click(screen.getByLabelText("Show technical paths"));
   expect(container.querySelectorAll(".katex")).toHaveLength(1);
-  expect(screen.getByText(/Expression truncated/)).toBeTruthy();
+
+  expect(screen.getByText("Too large")).toBeTruthy();
   expect(screen.getByText("\\unknowncommand")).toBeTruthy();
   expect(screen.getByText(/1.000e-2/)).toBeTruthy();
 });
@@ -336,6 +338,7 @@ const inspected = {
       units: "K",
       fixed: true,
       unit: "H",
+      scaling_factor: 1.1092531669091303,
       equations: [balance],
     },
   ],
@@ -434,6 +437,57 @@ it("combines status or residual order with search and resets pagination", async 
   );
   await screen.findByText("+1 more");
 });
+it("keeps the filtered page and expanded variable after specifying a value", async () => {
+  const inspect = vi
+    .spyOn(api, "inspect")
+    .mockResolvedValue({ total: 21, projection: inspected });
+  vi.spyOn(api, "patch").mockResolvedValue({
+    ...model,
+    ok: true,
+    rev: 5,
+    dry_run: false,
+  });
+  vi.spyOn(api, "model").mockResolvedValue({ ...model, rev: 5 });
+  render(<panels.Variables />);
+  fireEvent.change(screen.getByLabelText("Search variables"), {
+    target: { value: "temp" },
+  });
+  fireEvent.click(screen.getByText("Specified"));
+  await screen.findByText("Used in 1 equation");
+  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByLabelText("Show technical paths"));
+  const row = (await screen.findByText(temperature)).closest("details")!;
+  fireEvent.click(row.querySelector("summary")!);
+  expect(screen.getByText("1.1093")).toBeTruthy();
+  expect(screen.getByDisplayValue("1.1092531669091303")).toBeTruthy();
+  inspect.mockResolvedValue({
+    total: 21,
+    projection: {
+      ...inspected,
+      rev: 5,
+      variables: [{ ...inspected.variables[0], value: 310 }],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("Value"), {
+    target: { value: "310" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Specify Value" }));
+  await screen.findAllByText(/310 K/);
+  expect(inspect).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      filters: { query: "temp", fixed: true },
+      offset: 15,
+    }),
+  );
+  expect(screen.getByDisplayValue("temp")).toBeTruthy();
+  expect(
+    screen
+      .getByText("Specified", { selector: "button" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByText(temperature).closest("details")?.open).toBe(true);
+});
+
 it.each([
   [
     "Specify Value",
@@ -442,14 +496,10 @@ it.each([
       target: temperature,
       value: 310,
       fixed: true,
-      units: "K",
     },
   ],
   ["Release to Calculated", { op: "unfix_spec", target: temperature }],
-  [
-    "Apply Limits",
-    { op: "set_bounds", target: temperature, lb: 220, ub: 400, units: "K" },
-  ],
+  ["Apply Limits", { op: "set_bounds", target: temperature, lb: 220, ub: 400 }],
   ["Apply Scale", { op: "scale_spec", target: temperature, factor: 0.01 }],
 ] as const)("sends a single model-unit edit for %s", async (name, op) => {
   setStudio({ variableFocus: temperature });

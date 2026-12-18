@@ -117,6 +117,16 @@ it.each(["declared", "reversed"])(
     expectForward(layout, "F102", "TOL_BOT");
     expectOrthogonal(layout, hda);
     const { positions, routes } = layout;
+    expect(positions.T_FEED.y).toBeLessThanOrEqual(positions.F102.y);
+    for (const [a, b] of [
+      ["C101", "MEM101"],
+      ["C102", "FUEL"],
+    ]) {
+      expect(positions[a].x).toBe(positions[b].x);
+      expect(
+        Math.abs(positions[a].y - positions[b].y) - height,
+      ).toBeGreaterThanOrEqual(180);
+    }
     for (const [name, compressor, inlet] of [
       ["a07", "C101", 3],
       ["a10", "C102", 4],

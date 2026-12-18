@@ -77,7 +77,7 @@ function Page() {
               <dt>Upper limit</dt>
               <dd>{v.ub == null ? "∞" : measurement(v.ub, v.units)}</dd>
               <dt>Scale factor</dt>
-              <dd>{v.scaling_factor ?? "—"}</dd>
+              <dd>{measurement(v.scaling_factor)}</dd>
               <dt>Status</dt>
               <dd>
                 {status}
@@ -106,7 +106,12 @@ function Page() {
               dual={typeof dual === "number" ? dual : null}
               units={v.units}
             />
-            <Actions variable={v} disabled={locked || busy} apply={apply} />
+            <Actions
+              key={JSON.stringify([v.value, v.lb, v.ub, v.scaling_factor])}
+              variable={v}
+              disabled={locked || busy}
+              apply={apply}
+            />
             {v.equations && (
               <>
                 <h3>
@@ -161,7 +166,7 @@ function Actions({
         <button
           disabled={!value || !Number.isFinite(+value)}
           onClick={() =>
-            apply({ op: "set_spec", target, value: +value, fixed: true, units })
+            apply({ op: "set_spec", target, value: +value, fixed: true })
           }
         >
           Specify Value
@@ -174,7 +179,7 @@ function Actions({
         className="line"
         onSubmit={(e) => {
           e.preventDefault();
-          apply({ op: "set_bounds", target, lb, ub, units });
+          apply({ op: "set_bounds", target, lb, ub });
         }}
       >
         <label>

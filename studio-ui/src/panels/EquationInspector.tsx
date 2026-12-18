@@ -42,8 +42,12 @@ function expression(e: EquationInfo, paths: boolean) {
   if (!paths && /(?:fs|idaes)\./.test(e.latex ?? ""))
     return <p>Show technical paths to view this expression.</p>;
   if (e.latex_truncated)
-    return (
-      <p>Expression truncated · {e.latex?.replace(/^\\text\{(.*)\}$/, "$1")}</p>
+    return paths ? (
+      <p>{e.latex?.replace(/^\\text\{(.*)\}$/, "$1")}</p>
+    ) : (
+      <p>
+        Equation too long to display. Turn on Show technical paths to see it.
+      </p>
     );
   if (!e.latex) return null;
   try {
@@ -62,7 +66,7 @@ function expression(e: EquationInfo, paths: boolean) {
     return paths ? (
       <code>{e.latex}</code>
     ) : (
-      <p>Symbolic rendering unavailable</p>
+      <p>Equation cannot be displayed.</p>
     );
   }
 }
@@ -120,7 +124,11 @@ export function useInspection(target: Target) {
   const [result, set] = useState<InspectModelOutput>();
   useEffect(() => {
     set(undefined);
-    if (!model || cached) return;
+  }, [target, cached, focus, unit, query, sort, status, offset]);
+  const rev = model?.rev;
+  const stateSeq = model?.state_seq;
+  useEffect(() => {
+    if (rev == null || cached) return;
     let current = true;
     api
       .inspect({
@@ -150,7 +158,7 @@ export function useInspection(target: Target) {
     return () => {
       current = false;
     };
-  }, [target, model, cached, focus, unit, query, sort, status, offset]);
+  }, [target, rev, stateSeq, cached, focus, unit, query, sort, status, offset]);
   const data = cached ? model : result?.projection;
   function matches({ name }: { name: string }) {
     return focus
@@ -273,13 +281,10 @@ export function useInspection(target: Target) {
 }
 
 export function useInspectionKey(target: Target) {
-  const model = useStudioStore(visibleProjection);
   return useStudioStore((s) =>
     JSON.stringify([
       s.selectedUnitId,
       target === "variables" ? s.variableFocus : s.equationFocus,
-      model?.rev,
-      model?.state_seq,
     ]),
   );
 }
@@ -299,7 +304,7 @@ function Page() {
               <strong>{paths ? e.name : qualified(e.name)}</strong>{" "}
               {!e.active && "Inactive"}{" "}
               <span>
-                │Residual│{" "}
+                Residual{" "}
                 {e.residual == null
                   ? "—"
                   : Math.abs(e.residual).toExponential(3)}{" "}

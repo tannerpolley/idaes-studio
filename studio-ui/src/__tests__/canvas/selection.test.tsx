@@ -211,6 +211,22 @@ it("toggles equipment, duties and explicit streams through React Flow's select-t
   expect(state().multiSelection?.arcs).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Pump 1 · Shaft Work" }));
   expect(state().selectedEnergyId).toBe("P1.duty");
+  const { container } = render(
+    <>
+      <dialog open>
+        <button>Close</button>
+      </dialog>
+      <div role="menu">
+        <button>Dismiss</button>
+      </div>
+      <input />
+      <button onKeyDown={(event) => event.preventDefault()}>Cancel</button>
+    </>,
+  );
+  for (const target of container.querySelectorAll("button, input")) {
+    fireEvent.keyDown(target, { key: "Escape" });
+    expect(state().selectedEnergyId).toBe("P1.duty");
+  }
   fireEvent.keyDown(document, { key: "Escape" });
   expect(state().selectedEnergyId).toBeNull();
 });

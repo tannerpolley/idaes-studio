@@ -74,7 +74,8 @@ def variable_incidence(model):
     for con in constraints:
         for var in identify_variables(con.body, include_fixed=True):
             incidence.setdefault(var, []).append(con.name)
-    model._studio_var_incidence = (key, incidence)
+    # Retain constraints so their ids cannot be reused while the key is cached.
+    model._studio_var_incidence = (key, incidence, constraints)
     return incidence
 
 
@@ -205,7 +206,7 @@ def _latex(con):
             body += r" \le " + to_latex(con.upper)["latex_expr"]
         return body, False
     except Exception:  # Third-party expression types need not support SymPy.
-        return r"\text{Symbolic rendering unavailable}", True
+        return r"\text{Equation cannot be displayed.}", True
 
 
 def _equation(con, origins, full, dual):
