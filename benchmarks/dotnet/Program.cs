@@ -38,9 +38,13 @@ static class Worker
                 var digest = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
                 var live = new Model(automation.LoadFlowsheet2(path));
                 live.Calculate(automation);
+                var streams = live.Streams();
+                var duties = live.Duties().ToArray();
+                if (live.Diagnostics.Count != 0)
+                    throw new InvalidDataException(string.Join(", ", live.Diagnostics));
                 output.WriteLine(JsonSerializer.Serialize(new {
                     version = 1, source_sha256 = digest, engine_version = Version,
-                    streams = live.Streams(), duties = live.Duties()
+                    streams, duties
                 }, Json));
                 return;
             }
@@ -53,7 +57,11 @@ static class Worker
                 {
                     using var doc = JsonDocument.Parse(line);
                     var request = doc.RootElement;
-                    op = request.GetProperty("op").GetString()!;
+                    var operation = request.GetProperty("op").GetString();
+                    if (operation is not ("probe" or "prepare" or "solve" or "close"))
+                        throw new InvalidDataException("Unknown operation");
+                    op = operation;
+                    if (op == "prepare") model = null;
                     bool force = request.TryGetProperty("force", out var f) && f.GetBoolean();
                     bool hasCase = request.TryGetProperty("case", out var input) && input.ValueKind != JsonValueKind.Null;
                     if ((request.TryGetProperty("version", out var v) && v.GetInt32() != 1) ||
@@ -68,7 +76,6 @@ static class Worker
                                 optimization = new { capability = "native", evidence = "DWSIM flowsheet Optimization Cases", tested = false } };
                             break;
                         case "prepare":
-                            model = null;
                             model = new Model(automation.CreateFlowsheet(), input.Clone());
                             reply = new { version = 1, op, status = "ok", basis = model.Basis,
                                 spec_echo = input.GetProperty("specs") };
@@ -112,6 +119,7 @@ sealed class Model(IFlowsheet sheet)
     IEnumerable<MaterialStream> Materials => sheet.SimulationObjects.Values.OfType<MaterialStream>();
     string Key(ISimulationObject obj) => Live ? obj.Name : obj.GraphicObject.Tag;
     DistillationColumn? column;
+    public List<string> Diagnostics { get; } = [];
 
     ISimulationObject Add(ObjectType type, string tag) => sheet.AddObject(type, 100 * sheet.SimulationObjects.Count, 100, tag);
     MaterialStream Stream(string tag) => (MaterialStream)Add(ObjectType.MaterialStream, tag);
@@ -126,6 +134,8 @@ sealed class Model(IFlowsheet sheet)
             if (compound.CAS_Number != pair.Name) throw new InvalidDataException("Unexpected CAS for " + name);
             return compound.Name;
         }).ToArray();
+        if (Thermo != (Id is "flash" or "loop" ? "peng_robinson" : "ideal"))
+            throw new NotSupportedException($"Unsupported property method for {Id}: {Thermo}");
         if (Thermo == "peng_robinson")
         {
             var pr = new PengRobinsonPropertyPackage();
@@ -255,13 +265,18 @@ sealed class Model(IFlowsheet sheet)
 
     public long Calculate(Automation3 automation)
     {
+        Diagnostics.Clear();
         long start = Stopwatch.GetTimestamp();
         var errors = automation.CalculateFlowsheet4(sheet);
         long elapsed = Stopwatch.GetElapsedTime(start).Ticks * 100;
-        if (errors.Count > 0) throw new AggregateException(errors);
-        if (!sheet.Solved) throw new InvalidOperationException("Flowsheet unsolved " + sheet.ErrorMessage);
+        foreach (var error in errors) Diagnostics.Add(error.ToString());
+        if (!sheet.Solved) Diagnostics.Add("Flowsheet unsolved " + sheet.ErrorMessage);
         return elapsed;
     }
+
+    static bool Finite(double? x) => x.HasValue && double.IsFinite(x.Value);
+    static bool Positive(double? x) => x > 0 && Finite(x);
+    static bool Fraction(double? x) => x is >= 0 and <= 1;
 
     public object[] Streams() => Materials.Select(m =>
     {
@@ -277,15 +292,27 @@ sealed class Model(IFlowsheet sheet)
             vf = 0;
             origins["vapor_fraction"] = "derived: OverallLiquid = 1";
         }
+        var z = m.Phases[0].Compounds.Values.ToDictionary(c => c.ConstantProperties.CAS_Number, c => c.MoleFraction);
+        var enthalpy = p.enthalpy * p.massflow * 1000;
+        if (!Positive(p.molarflow) || !Positive(p.massflow))
+            Diagnostics.Add($"Expected positive flow in {Key(m)}, got {p.molarflow} mol/s, {p.massflow} kg/s");
+        if (!m.Calculated || !Positive(p.temperature) || !Positive(p.pressure) || !Finite(enthalpy) ||
+            !Fraction(vf) || z.Count == 0 || !z.Values.All(x => Fraction(x)))
+            Diagnostics.Add($"Uncalculated or nonphysical stream {Key(m)}");
         return new {
             source_id = Key(m), tag = g.Tag, role, calculated = m.Calculated,
             basis = Live ? m.PropertyPackage.GetType().Name : Thermo,
             flow_mol_s = p.molarflow, flow_kg_s = p.massflow, temperature_K = p.temperature,
-            pressure_Pa = p.pressure, enthalpy_flow_W = p.enthalpy * p.massflow * 1000,
-            vapor_fraction = vf, origins,
-            z = m.Phases[0].Compounds.Values.ToDictionary(c => c.ConstantProperties.CAS_Number, c => c.MoleFraction)
+            pressure_Pa = p.pressure, enthalpy_flow_W = enthalpy,
+            vapor_fraction = vf, origins, z
         };
     }).ToArray();
+
+    object Duty(string id, string kind, double? watts)
+    {
+        if (!Finite(watts)) Diagnostics.Add($"Missing or nonfinite duty {id}");
+        return new { source_id = id, kind, value_W = watts };
+    }
 
     public IEnumerable<object> Duties()
     {
@@ -300,12 +327,13 @@ sealed class Model(IFlowsheet sheet)
         {
             switch (obj)
             {
-                case Heater h: yield return new { source_id = Key(h), kind = "heat", value_W = 1000 * h.DeltaQ }; break;
-                case Cooler c: yield return new { source_id = Key(c), kind = "heat", value_W = -1000 * c.DeltaQ }; break;
-                case Compressor k: yield return new { source_id = Key(k), kind = "work", value_W = 1000 * k.DeltaQ }; break;
+                case Heater h: yield return Duty(Key(h), "heat", 1000 * h.DeltaQ); break;
+                case Cooler c: yield return Duty(Key(c), "heat", -1000 * c.DeltaQ); break;
+                case Compressor k: yield return Duty(Key(k), "work", 1000 * k.DeltaQ); break;
                 case DistillationColumn d:
-                    yield return new { source_id = "condenser", kind = "heat", value_W = -1000 * d.CondenserDuty };
-                    yield return new { source_id = "reboiler", kind = "heat", value_W = -1000 * d.ReboilerDuty };
+                    // DWSIM reports condenser removal positive and reboiler input negative.
+                    yield return Duty("condenser", "heat", -1000 * d.CondenserDuty);
+                    yield return Duty("reboiler", "heat", -1000 * d.ReboilerDuty);
                     break;
             }
         }
@@ -316,17 +344,31 @@ sealed class Model(IFlowsheet sheet)
         if (column == null) yield break;
         var cas = sheet.SelectedCompounds.Values.Select(c => c.CAS_Number).ToArray();
         for (int i = 0; i < column.NumberOfStages; i++)
+        {
+            var x = cas.Zip((double[])column.xf[i]!).ToDictionary();
+            var y = cas.Zip((double[])column.yf[i]!).ToDictionary();
+            if (!Positive(column.Tf[i]) || !Positive(column.Lf[i]) ||
+                !Finite(column.Vf[i]) || column.Vf[i] < 0 ||
+                x.Count != cas.Length || y.Count != cas.Length ||
+                !x.Values.Concat(y.Values).All(v => Fraction(v)))
+                Diagnostics.Add($"Nonphysical column position {i + 1}");
             yield return new {
                 position = i + 1, temperature_K = column.Tf[i],
-                liquid_mol_s = column.Lf[i], vapor_mol_s = column.Vf[i],
-                x = cas.Zip((double[])column.xf[i]!).ToDictionary(),
-                y = cas.Zip((double[])column.yf[i]!).ToDictionary()
+                liquid_mol_s = column.Lf[i], vapor_mol_s = column.Vf[i], x, y
             };
+        }
     }
 
     public object Solve(Automation3 automation)
     {
+        // Verify actual state transition on the newly built product streams.
+        var products = Materials.Where(m => !m.GraphicObject.OutputConnectors[0].IsAttached).ToArray();
+        bool fresh = products.Length > 0 && products.All(m => !m.Calculated);
         long elapsed = Calculate(automation);
+        bool recalculated = fresh && products.All(m => m.Calculated);
+        var streams = Streams();
+        var duties = Duties().ToArray();
+        var stages = Stages().ToArray();
         var residuals = new Dictionary<string, double>();
         double Flow(string tag) => Materials.Single(m => Key(m) == tag).GetMolarFlow();
         if (column != null)
@@ -334,7 +376,8 @@ sealed class Model(IFlowsheet sheet)
             residuals["L/D"] = column.Lf[0] / Flow("distillate");
             residuals["V/B"] = column.Vf[^1] / Flow("bottoms");
         }
-        return new { version = 1, op = "solve", status = "solved", elapsed_ns = elapsed,
-            recalculated = true, streams = Streams(), duties = Duties(), stages = Stages(), residuals };
+        return new { version = 1, op = "solve", status = Diagnostics.Count == 0 ? "solved" : "failed",
+            reason = string.Join(", ", Diagnostics), diagnostics = Diagnostics, elapsed_ns = elapsed,
+            recalculated, streams, duties, stages, residuals };
     }
 }
