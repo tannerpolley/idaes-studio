@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field, field_validator, model_validator
 
+from ..dynamics.contracts import DynamicSpec
 from ..contracts.kernel_msgs import Contract, JsonObject
 from ..contracts.ops import (
     AddInequalityOp,
@@ -79,6 +80,9 @@ class FlowsheetDocument(Contract):
     solver: JsonObject = {}
     initialization: JsonObject = {}
     canvas: JsonObject = {}
+    dynamic: DynamicSpec | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @field_validator("specs", mode="before")
     @classmethod
@@ -98,6 +102,9 @@ class FlowsheetDocument(Contract):
             *self.arcs,
             *(item.name for item in self.optimization.inequalities),
         ]
+        if self.dynamic is not None:
+            self.dynamic.check_document(self.mode, self.units)
+            names.extend(c.id for c in self.dynamic.controllers)
         if len(set(names)) != len(names):
             raise ValueError("Flowsheet component names must be unique")
         for name in names:
