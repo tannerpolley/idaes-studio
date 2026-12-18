@@ -1,0 +1,124 @@
+.column-inspector {
+  padding: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.column-inspector .column-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  align-items: center;
+  margin: 0 0 12px;
+}
+.column-inspector button {
+  font-size: 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+}
+.column-inspector button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--raised);
+}
+.column-inspector button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.column-inspector h4 {
+  margin: 15px 0 6px;
+  font-size: 13px;
+}
+.column-inspector dl {
+  margin: 0;
+}
+.column-inspector dl div,
+.column-inspector label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.column-inspector dt,
+.column-inspector label,
+.column-inspector p {
+  color: var(--muted);
+}
+.column-inspector dd {
+  margin: 0;
+  font-family: var(--mono);
+  text-align: right;
+}
+.column-inspector .closure {
+  float: right;
+  color: var(--uc);
+}
+.column-inspector .closure[data-result="Passed"] {
+  color: var(--ok);
+}
+.column-inspector .closure[data-result="Failed"],
+.column-inspector [role="alert"] {
+  color: var(--danger);
+}
+.column-inspector fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.column-inspector input,
+.column-inspector select {
+  width: 43%;
+  min-width: 0;
+  padding: 5px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.column-inspector fieldset .column-controls {
+  margin-top: 12px;
+}
+.column-inspector .stage-scroll {
+  overflow: auto;
+  max-height: 60vh;
+  margin-top: 10px;
+}
+.column-inspector table {
+  border-spacing: 0;
+  font-size: 12px;
+  text-align: right;
+  width: 100%;
+  white-space: nowrap;
+}
+.column-inspector td,
+.column-inspector th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.column-inspector th {
+  position: sticky;
+  background: var(--surface);
+  top: 0;
+}
+.column-inspector tr th:first-child {
+  left: 0;
+}
+.column-inspector thead th {
+  z-index: 1;
+}
+.column-inspector thead th:first-child {
+  z-index: 2;
+}
+.column-inspector tr[data-feed="true"] > * {
+  background: var(--raised);
+  font-weight: bold;
+}
+.column-inspector i {
+  width: 17px;
+  display: inline-block;
+  margin: 0 5px 3px 0;
+}
