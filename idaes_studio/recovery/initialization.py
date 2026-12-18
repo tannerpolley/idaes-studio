@@ -20,9 +20,10 @@ from idaes.core import StateBlockData
 from idaes.core.initialization import BlockTriangularizationInitializer
 from idaes.core.initialization.initializer_base import StoreState
 from idaes.core.util.model_serializer import from_json, to_json
-from idaes.models.properties.modular_properties.base.generic_property import (
-    _init_Tbub,
-    _init_Tdew,
+from idaes.models.properties.modular_properties.base.utility import (
+    estimate_Tbub,
+    estimate_Tdew,
+    identify_VL_component_list,
 )
 from idaes.models.unit_models.feed import FeedData
 from pyomo.common.collections import ComponentMap, ComponentSet
@@ -47,6 +48,7 @@ def _preserve_specs(block):
 
 
 def _reset_invalid_start(unit):
+    changed = False
     # Some property expressions (e.g. fractional powers above the critical
     # temperature) cannot even be evaluated at a corner start. Reuse the
     # model's own constant defaults for free guesses before the legacy retry.
@@ -59,9 +61,11 @@ def _reset_invalid_start(unit):
                 rule = getattr(v.parent_component(), "_rule_init", None)
                 if not v.fixed and rule is not None and rule.constant():
                     default = value(rule(v.parent_block(), v.index()), exception=False)
-                    if default is not None:
+                    if default is not None and v.value != default:
                         v.set_value(default)
-            return
+                        changed = True
+            break
+    return changed
 
 
 def _unit(unit, rt):
@@ -78,13 +82,19 @@ def _unit(unit, rt):
     ):
         try:
             with _preserve_specs(unit):
-                if method == "legacy_initialize":
-                    _reset_invalid_start(unit)
+                reset = method == "legacy_initialize" and _reset_invalid_start(unit)
                 initialize()
         except Exception as exc:
             errors.append(f"{method}: {type(exc).__name__}: {exc}")
             rt.check_cancelled()
         else:
+            if reset:
+                return UnitInitResult(
+                    unit_id=uid,
+                    method="domain_reset_initialize",
+                    status="ok",
+                    message="Reset invalid starting values to model defaults before initialization.",
+                )
             return UnitInitResult(unit_id=uid, method=method, status="ok")
     return UnitInitResult(
         unit_id=uid, method="none", status="failed", message="; ".join(errors)
@@ -166,6 +176,7 @@ def _seed_acyclic(graph, failed, original):
         ]
         if not feeds:
             continue
+        seeded = False
         for b in unit.component_data_objects(Block):
             if not isinstance(b, StateBlockData) or b in feeds:
                 continue
@@ -188,6 +199,7 @@ def _seed_acyclic(graph, failed, original):
                     and src.value in v.domain
                 ):
                     v.set_value(src.value, skip_validation=True)
+                    seeded = True
         for v in unit.component_data_objects(Var):
             if (
                 not v.fixed
@@ -195,6 +207,13 @@ def _seed_acyclic(graph, failed, original):
                 and v in original
             ):
                 v.set_value(original[v], skip_validation=True)
+        if seeded:
+            yield UnitInitResult(
+                unit_id=unit.name.removeprefix("fs."),
+                method="feed_seeded",
+                status="ok",
+                message="Applied starting values from a matching feed after initialization failed.",
+            )
 
 
 def _linked_inlet(unit, rt):
@@ -219,8 +238,10 @@ def _linked_inlet(unit, rt):
             v.fix(value(expr))
         cv.estimate_outlet_state(always_estimate=True)
         for b in (*cv.properties_in.values(), *cv.properties_out.values()):
-            if b.component("temperature_bubble") is not None and hasattr(
-                b.params, "_pe_pairs"
+            if (
+                b.component("temperature_bubble") is not None
+                and b.component("temperature_dew") is not None
+                and getattr(b.params.config, "phase_equilibrium_state", None)
             ):
                 if b.component("flow_mol_comp") is not None:
                     for j in b.component_list:
@@ -228,9 +249,14 @@ def _linked_inlet(unit, rt):
                             b.mole_frac_comp[j].set_value(
                                 value(b.flow_mol_comp[j] / b.flow_mol)
                             )
-                _init_Tbub(b, b.temperature.get_units())
-                _init_Tdew(b, b.temperature.get_units())
+                # A full state initializer deactivates lifted property definitions
+                # during its bubble/dew solve, leaving those variables free.
                 for pair, method in b.params.config.phase_equilibrium_state.items():
+                    liquid, _, raoult, henry, _, _ = identify_VL_component_list(b, pair)
+                    if raoult:
+                        args = (b, b.temperature.get_units(), raoult, henry, liquid)
+                        b.temperature_bubble[pair].set_value(estimate_Tbub(*args))
+                        b.temperature_dew[pair].set_value(estimate_Tdew(*args))
                     method.calculate_teq(b, pair)
                 b.params.config.state_definition.state_initialization(b)
             # Lifted property expressions must track their defining right sides
@@ -249,7 +275,14 @@ def _linked_inlet(unit, rt):
                 x = value(rhs, exception=False)
                 if x is not None and x in lhs.domain:
                     lhs.set_value(x)
-        return _unit(unit, rt)
+        result = _unit(unit, rt)
+        result.method = "transfer_propagated"
+        result.message = "Applied the transfer equations to the inlet. " + (
+            "Unit initialization succeeded."
+            if result.status == "ok"
+            else "Unit initialization failed."
+        )
+        return result
 
 
 def tear_warm_start(m, rt, plan, results):
@@ -298,7 +331,7 @@ def tear_warm_start(m, rt, plan, results):
     with _preserve_specs(m):
         seq.run(m, callback)
     if failed and not tears:
-        _seed_acyclic(graph, failed, original)
+        results.extend(_seed_acyclic(graph, failed, original))
     # Network propagation sees only arcs. Explicit transfer equations can
     # join two otherwise disconnected parts of the graph.
     if "unit_initialize" in plan.stages:

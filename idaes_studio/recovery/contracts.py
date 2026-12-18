@@ -68,6 +68,9 @@ class UnitInitResult(Contract):
         "hook",
         "default_initializer",
         "legacy_initialize",
+        "domain_reset_initialize",
+        "feed_seeded",
+        "transfer_propagated",
         "block_triangularization",
         "none",
     ]
