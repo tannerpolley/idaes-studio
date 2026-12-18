@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field, field_validator, model_validator
 
+from ..costing.schema import CostingSpec
 from ..dynamics.contracts import DynamicSpec
 from ..contracts.kernel_msgs import Contract, JsonObject
 from ..distillation.contracts import validate_columns
@@ -81,6 +82,7 @@ class FlowsheetDocument(Contract):
     solver: JsonObject = {}
     initialization: JsonObject = {}
     canvas: JsonObject = {}
+    costing: CostingSpec | None = None
     dynamic: DynamicSpec | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

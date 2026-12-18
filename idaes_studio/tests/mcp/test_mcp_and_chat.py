@@ -40,6 +40,7 @@ from idaes_studio.chat import providers
 from idaes_studio.cli import main
 from idaes_studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
 from idaes_studio.mcp.stdio_bridge import discover
+from idaes_studio.mcp.tools_costing import COSTING_TOOLS
 from idaes_studio.mcp.tools_databank import DATABANK_TOOLS
 from idaes_studio.mcp.tools_dynamics import DYNAMICS_TOOLS
 from idaes_studio.server import create_app, get_token
@@ -60,6 +61,7 @@ RECOVERY_TOOLS = {
 }
 TOOLS = {
     *RECOVERY_TOOLS,
+    *COSTING_TOOLS,
     *DYNAMICS_TOOLS,
     "catalog_search",
     "apply_flowsheet_patch",
@@ -163,7 +165,8 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
         ) as client:
             tools = await client.list_tools()
             assert {t.name for t in tools} == EXPECTED_TOOLS
-            assert TOOLS - RECOVERY_TOOLS - DYNAMICS_TOOLS == TOOL_MODELS.keys()
+            assert len([t for t in tools if t.name in COSTING_TOOLS and "properties" in t.input_schema]) == 5
+            assert TOOLS - RECOVERY_TOOLS - COSTING_TOOLS - DYNAMICS_TOOLS == TOOL_MODELS.keys()
             trial = {"rev", "state_seq", "snapshot", "dynamic"}
             required = {"rev", "state_seq"}
             schemas = {
@@ -186,7 +189,7 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
             tools = [
                 t
                 for t in tools
-                if t.name not in RECOVERY_TOOLS and t.name not in DYNAMICS_TOOLS
+                if t.name not in RECOVERY_TOOLS | COSTING_TOOLS | DYNAMICS_TOOLS
             ]
             assert len(tools) == 15
             serialized = json.dumps(

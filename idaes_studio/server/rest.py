@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse
 
 from idaes_studio.contracts import LoadExampleInput, PatchRequest
 from idaes_studio.contracts import mcp_io as io
+from .routes_costing import create_costing_router
 from .routes_distillation import create_distillation_router
 from .routes_dynamics import create_dynamics_router
 from .routes_recovery import create_recovery_router
@@ -27,6 +28,7 @@ def create_router(service, *, connect=True, chat=True):
     router = APIRouter()
     router.include_router(create_dynamics_router(service))
     router.include_router(create_recovery_router(service))
+    router.include_router(create_costing_router(service))
     router.include_router(create_distillation_router(service))
     router.include_router(create_databank_router(service))
     router.get("/api/examples")(service.list_examples)

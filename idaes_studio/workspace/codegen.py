@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 from ..contracts.mcp_io import ExportPythonOutput
+from ..costing.codegen import check_export, render_costing
 from ..distillation.codegen_support import column_reference, render_column
 from .project import atomic_write_text, project_path
 from .resolver import _checked_ref, _merge, directive, split_ref
@@ -191,6 +192,7 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
     merge = getsource(_merge) if expr.merge else ""
     checked_ref = getsource(_checked_ref) if expr.check_refs else ""
     statements = "\n    ".join(body)
+    costing_defs, costing_call = render_costing(doc)
     return f'''"""Standalone IDAES flowsheet. Run with Python and IPOPT installed."""
 
 from copy import deepcopy
@@ -222,6 +224,7 @@ def _block(cls, config):
 
 {"".join(expr.preamble.values())}{checked_ref}
 {merge}
+{costing_defs}
 def build_model():
     {statements}
 
@@ -234,6 +237,7 @@ def solve(m):
     if results.solution_status != SolutionStatus.optimal:
         raise RuntimeError(str(results.termination_condition))
     print("IPOPT:", results.termination_condition)
+{costing_call}
     for obj in m.component_data_objects(pyo.Objective, active=True):
         print(obj.name, pyo.value(obj))
     for var in m.component_data_objects(pyo.Var, active=True):
@@ -312,6 +316,7 @@ def export_python(
     ):
         raise ValueError(f"Unsafe export path {path!r}")
     doc = load_flowsheet(project_path(root, "flowsheet.yaml"))
+    check_export(doc, root)
     source = generate_python(doc, project_root=os.path.relpath(root, target.parent))
     target.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(target, source)

@@ -1,4 +1,4 @@
-import { Activity, Blocks, Files, History, X } from "lucide-react";
+import { Activity, Blocks, ChartNoAxesCombined, Files, History, X } from "lucide-react";
 import { leftTabs, setStudio, useStudioStore } from "../state/studioStore";
 import { Slot, type Panels } from "./slots";
 const icons = [Blocks, Files, History];
@@ -26,6 +26,9 @@ export function LeftRail({ panels }: { panels: Panels }) {
             </button>
           );
         })}
+        <button title="Economics &amp; TEA" aria-label="Economics &amp; TEA"
+          aria-pressed={activeCenterTab === "economics"}
+          onClick={() => setStudio({ activeCenterTab: "economics" })}><ChartNoAxesCombined /></button>
         <button
           title="Dynamics"
           aria-label="Dynamics"

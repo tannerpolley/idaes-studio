@@ -330,6 +330,7 @@ it("separates calculation from solving and blocks mutation during job, stale sta
     targets: { kind: "purity", distillate_light: 0.9, bottoms_heavy: 0.9 },
     q: 0.58,
   });
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
   expect(fetcher.mock.calls[3][0]).toBe("/api/distillation/column/profile");
   click("Summary");
   await screen.findByText("Failed");

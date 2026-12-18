@@ -1,3 +1,4 @@
+import { EconomicsPanel } from "../panels/costing/EconomicsPanel";
 import { DynamicsPanel } from "../panels/dynamics/DynamicsPanel";
 import type { ReactNode } from "react";
 import {
@@ -40,7 +41,10 @@ export function CenterWorkspace({
               {name}
             </button>
           ))}
+        <button role="tab" aria-selected={tab === "economics"} onClick={() => setStudio({ activeCenterTab: "economics" })}>Economics &amp; TEA</button>
       </nav>
+      <div className="center-panel" role="tabpanel" aria-label="Economics &amp; TEA" hidden={tab !== "economics"}>
+        <EconomicsPanel active={tab === "economics"} /></div>
       <div
         className="center-panel"
         role="tabpanel"
@@ -49,7 +53,7 @@ export function CenterWorkspace({
       >
         {children}
       </div>
-      {tab !== "Flowsheet" && (
+      {tab !== "Flowsheet" && tab !== "economics" && (
         <div className="center-panel" role="tabpanel" aria-label={tab}>
           {tab === "Dynamics" ? (
             <DynamicsPanel />
