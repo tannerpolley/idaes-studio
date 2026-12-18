@@ -200,6 +200,7 @@ REPORT = dict(
     svd=dict(singular_values=[0.1, 0.01]),
     degeneracy_sets=[dict(equations=["V.e", "V.e2"])],
     jacobian=dict(condition_number=10, scaled=True),
+    scaling=dict(large_residuals=[dict(name="V.e", value=1.0)]),
 )
 EVENTS = [
     dict(type="model_state_updated", dof=1),
