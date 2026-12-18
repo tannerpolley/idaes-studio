@@ -369,3 +369,28 @@ it("preserves failed solve evidence and distinguishes rejection from an applied 
     name: failed.evidence.failed_snapshot,
   });
 });
+
+it("formats only count metrics as integers and renders multi-record or hook unit results cleanly", () => {
+  const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  const report = structuredClone(converged) as RecoveryReport;
+  const scaleStage = report.stages.find((s) => s.id === "scale")!;
+  scaleStage.scaling!.condition_before = 3.456e17;
+  const initStage = report.stages.find((s) => s.id === "unit_initialize")!;
+  initStage.units = [
+    { unit_id: "", method: "hook", status: "ok", message: null },
+    { unit_id: "F102", method: "none", status: "failed", message: "Initial pass failed" },
+    { unit_id: "F102", method: "transfer_propagated", status: "ok", message: "Propagated inlet" },
+  ];
+  render(<StageLadder report={report} />);
+  expect(screen.getByText("Condition before:").textContent).toBe(
+    "Condition before: 3.46e+17",
+  );
+  expect(screen.getByText("Variables scaled:").textContent).toBe(
+    "Variables scaled: 26",
+  );
+  const hookRow = screen.getByText(/Custom initialization/);
+  expect(hookRow.textContent?.trim().startsWith("● Done · Custom initialization")).toBe(true);
+  expect(hookRow.textContent?.trim().startsWith("·")).toBe(false);
+  expect(screen.getByText(/Propagated across property boundary/)).toBeTruthy();
+  expect(errSpy).not.toHaveBeenCalled();
+});

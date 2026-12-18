@@ -8,6 +8,16 @@ import {
 import { formatUnitName } from "../../utils/engineeringFormat";
 import { initMethods, plain, stages, statuses, termination } from "./labels";
 
+const COUNT_KEYS = new Set([
+  "Iterations",
+  "Variables scaled",
+  "Equations scaled",
+  "Restoration iterations",
+  "Active bounds",
+  "Continuation steps",
+  "Bound violations",
+]);
+
 function Metrics({
   stage,
   verification,
@@ -49,16 +59,16 @@ function Metrics({
         <div key={key}>
           {key}:{" "}
           <span className="rc-value">
-            {Number.isInteger(value) ? String(value) : value!.toPrecision(3)}
+            {COUNT_KEYS.has(key) ? String(value) : value!.toPrecision(3)}
           </span>
         </div>
       ))}
       {term && <div>{termination(term)}</div>}
       {worst && <div>Largest imbalance: {worst}</div>}
-      {stage.units.map((unit) => (
-        <div key={unit.unit_id}>
-          {formatUnitName(unit.unit_id)} · {statuses[unit.status]}{" "}
-          · {initMethods[unit.method]}
+      {stage.units.map((unit, i) => (
+        <div key={`${unit.unit_id}-${i}`}>
+          {unit.unit_id && formatUnitName(unit.unit_id) + " · "}
+          {statuses[unit.status]} · {initMethods[unit.method]}
           {unit.message && ` · ${unit.message}`}
         </div>
       ))}
