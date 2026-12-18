@@ -27,6 +27,7 @@ from idaes_studio.mcp.tools_databank import register_databank_tools
 from .prompts import PROMPTS
 from .tools_costing import register_costing_tools
 from .tools_distillation import register_distillation
+from .tools_dynamics import register_dynamics_tools
 from .tools_recovery import register_recovery_tools
 
 _DESCRIPTIONS = {
@@ -136,6 +137,7 @@ def create_mcp(service):
                 service=service,
             )
         )
+    register_dynamics_tools(mcp, service)
     register_recovery_tools(mcp, service, client_name=_client_name)
     register_costing_tools(mcp, service, client_name=_client_name)
 

@@ -1,4 +1,5 @@
 import { EconomicsPanel } from "../panels/costing/EconomicsPanel";
+import { DynamicsPanel } from "../panels/dynamics/DynamicsPanel";
 import type { ReactNode } from "react";
 import {
   centerTabs,
@@ -15,21 +16,31 @@ export function CenterWorkspace({
   children: ReactNode;
   panels: Panels;
 }) {
-  const { activeCenterTab: tab, activeResultSection: section } =
-    useStudioStore();
+  const {
+    activeCenterTab: tab,
+    activeResultSection: section,
+    projection,
+  } = useStudioStore();
   return (
     <main className="center">
       <nav role="tablist" aria-label="Workspace">
-        {centerTabs.map((name) => (
-          <button
-            key={name}
-            role="tab"
-            aria-selected={name === tab}
-            onClick={() => setStudio({ activeCenterTab: name })}
-          >
-            {name}
-          </button>
-        ))}
+        {centerTabs
+          .filter(
+            (name) =>
+              name !== "Dynamics" ||
+              projection?.mode === "simulate" ||
+              tab === "Dynamics",
+          )
+          .map((name) => (
+            <button
+              key={name}
+              role="tab"
+              aria-selected={name === tab}
+              onClick={() => setStudio({ activeCenterTab: name })}
+            >
+              {name}
+            </button>
+          ))}
         <button role="tab" aria-selected={tab === "economics"} onClick={() => setStudio({ activeCenterTab: "economics" })}>Economics &amp; TEA</button>
       </nav>
       <div className="center-panel" role="tabpanel" aria-label="Economics &amp; TEA" hidden={tab !== "economics"}>
@@ -44,7 +55,9 @@ export function CenterWorkspace({
       </div>
       {tab !== "Flowsheet" && tab !== "economics" && (
         <div className="center-panel" role="tabpanel" aria-label={tab}>
-          {tab === "Results & Reports" ? (
+          {tab === "Dynamics" ? (
+            <DynamicsPanel />
+          ) : tab === "Results & Reports" ? (
             <>
               <nav aria-label="Results sections">
                 {resultSections.map((name) => (

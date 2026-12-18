@@ -42,6 +42,7 @@ from idaes_studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_sch
 from idaes_studio.mcp.stdio_bridge import discover
 from idaes_studio.mcp.tools_costing import COSTING_TOOLS
 from idaes_studio.mcp.tools_databank import DATABANK_TOOLS
+from idaes_studio.mcp.tools_dynamics import DYNAMICS_TOOLS
 from idaes_studio.server import create_app, get_token
 from idaes_studio.server.security import StudioGuard
 from idaes_studio.workspace import (
@@ -52,7 +53,6 @@ from idaes_studio.workspace import (
 
 PATCH = dict(expected_rev=0, ops=[dict(op="set_spec", target="x", value=9)])
 RECOVERY_TOOLS = {
-    *COSTING_TOOLS,  # Extensions outside the original tool budget
     "recovery_run",
     "recovery_report",
     "convergence_advice",
@@ -61,6 +61,8 @@ RECOVERY_TOOLS = {
 }
 TOOLS = {
     *RECOVERY_TOOLS,
+    *COSTING_TOOLS,
+    *DYNAMICS_TOOLS,
     "catalog_search",
     "apply_flowsheet_patch",
     "inspect_model",
@@ -164,8 +166,31 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
             tools = await client.list_tools()
             assert {t.name for t in tools} == EXPECTED_TOOLS
             assert len([t for t in tools if t.name in COSTING_TOOLS and "properties" in t.input_schema]) == 5
-            assert TOOLS - RECOVERY_TOOLS == TOOL_MODELS.keys()
-            tools = [t for t in tools if t.name not in RECOVERY_TOOLS]
+            assert TOOLS - RECOVERY_TOOLS - COSTING_TOOLS - DYNAMICS_TOOLS == TOOL_MODELS.keys()
+            trial = {"rev", "state_seq", "snapshot", "dynamic"}
+            required = {"rev", "state_seq"}
+            schemas = {
+                "dynamics_config": (set(), set()),
+                "dynamics_seed": (trial, required),
+                "dynamics_run": (trial | {"wait"}, required),
+                "dynamics_step_test": (trial | {"wait", "step"}, required | {"step"}),
+                "dynamics_trajectory": ({"run_id"}, {"run_id"}),
+            }
+            assert DYNAMICS_TOOLS == schemas.keys()
+            for tool in tools:
+                if tool.name in schemas:
+                    schema = tool.input_schema
+                    fields, mandatory = schemas[tool.name]
+                    assert set(schema["properties"]) == fields
+                    assert set(schema.get("required", [])) == mandatory
+                    assert schema["additionalProperties"] is False
+                    if "wait" in fields:
+                        assert schema["properties"]["wait"]["default"] is True
+            tools = [
+                t
+                for t in tools
+                if t.name not in RECOVERY_TOOLS | COSTING_TOOLS | DYNAMICS_TOOLS
+            ]
             assert len(tools) == 15
             serialized = json.dumps(
                 [t.model_dump(mode="json", by_alias=True) for t in tools],
