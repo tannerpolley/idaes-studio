@@ -1,0 +1,75 @@
+{
+  "nrtl": [
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "alpha": 0.2937,
+      "b_ij": -29.166654483541816,
+      "b_ji": 624.8676222389441,
+      "pair": [
+        "ethanol",
+        "water"
+      ],
+      "source": "chemsep_nrtl"
+    }
+  ],
+  "peng_robinson": [
+    {
+      "pair": [
+        "benzene",
+        "toluene"
+      ],
+      "kij": 0.0,
+      "source": "idaes_bt_pr"
+    }
+  ],
+  "sources": {
+    "chemsep_nrtl": {
+      "commit": "2bb466e98439c2395a004e7095d07f9b97a5a0f0",
+      "license": "Artistic-2.0",
+      "path": "thermo/Interaction Parameters/ChemSep/nrtl.json",
+      "repo": "CalebBell/thermo",
+      "sha256": "14db0a06d3a4fd988b6e49e4eb8eac4ea9bc007a550149451c3ac36cc8774f7b",
+      "title": "nrtl"
+    },
+    "chemsep_pr": {
+      "commit": "2bb466e98439c2395a004e7095d07f9b97a5a0f0",
+      "license": "Artistic-2.0",
+      "path": "thermo/Interaction Parameters/ChemSep/pr.json",
+      "repo": "CalebBell/thermo",
+      "sha256": "d13e08a85f4b28add6df21249cf845ac432f814d2bea5063b734601594466629",
+      "title": "pr"
+    },
+    "chemsep_uniquac": {
+      "commit": "2bb466e98439c2395a004e7095d07f9b97a5a0f0",
+      "license": "Artistic-2.0",
+      "path": "thermo/Interaction Parameters/ChemSep/uniquac.json",
+      "repo": "CalebBell/thermo",
+      "sha256": "9a2e5da5b03614caf7d0a966b5a30ea4b4c0d3ea94592c52978c804a906ca584",
+      "title": "uniquac"
+    },
+    "idaes_bt_pr": {
+      "title": "IDAES benzene-toluene Peng–Robinson parameters",
+      "repo": "IDAES/idaes-pse",
+      "commit": "cb3d4bfabd9047f49e742540fd2312ad81759e62",
+      "path": "idaes/models/properties/modular_properties/examples/BT_PR.py",
+      "license": "BSD-3-Clause",
+      "sha256": "476d4dc59c65a59873763fced49fc7063d10109d2d12c0dd571ba6efe5f2c011"
+    }
+  },
+  "srk": [],
+  "uniquac": [
+    {
+      "a_ij": 0.0,
+      "a_ji": 0.0,
+      "b_ij": 87.46005814161899,
+      "b_ji": 55.288075960115854,
+      "pair": [
+        "ethanol",
+        "water"
+      ],
+      "source": "chemsep_uniquac"
+    }
+  ],
+  "version": "2026.12.0"
+}
