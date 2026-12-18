@@ -1,0 +1,1086 @@
+{
+  "version": 1,
+  "baseline_git_revision": "857bb4444b6329d560840eef2154501cb9afbe6e",
+  "basis": {
+    "components": "Case order, MW in g/mol. PR kij=0.",
+    "BT": "x=y=(0.5,0.5), K=fL/fV and hV-hL at 368 K, 101325 Pa. Psat at 355, 368, 377 K. PR uses fugacity, not Psat.",
+    "liquid_rise": "PR 365 K 101325 Pa to 380 K 202650 Pa. Ideal 300 to 340 K at 101325 Pa.",
+    "loop": "80:20 methane:ethane gas, 300 K 101325 Pa to 360 K 202650 Pa.",
+    "interpretation": "Sensitivity only. Compare full-precision SI values without display rounding. No fitted agreement limits."
+  },
+  "results": {
+    "flash/dwsim": {
+      "properties": {
+        "MW_g_mol": [
+          78.11184,
+          92.13843
+        ],
+        "K": [
+          1.528199008527684,
+          0.6362500055430768
+        ],
+        "stage_Psat_Pa": null,
+        "Psat_Pa": [
+          [
+            106691.24688298216,
+            40898.08374579217
+          ],
+          [
+            155993.39767103127,
+            63049.39552324193
+          ],
+          [
+            199282.45349147683,
+            83432.72690398167
+          ]
+        ],
+        "liquid_rise_J_mol": 2406.363058313338,
+        "delta_h_J_mol": 31829.966221730505
+      },
+      "solve": {
+        "version": 1,
+        "op": "solve",
+        "status": "solved",
+        "reason": "",
+        "engine_version": null,
+        "capabilities": {},
+        "optimization": null,
+        "basis": {},
+        "spec_echo": {},
+        "streams": [
+          {
+            "source_id": "feed",
+            "tag": "feed",
+            "mapped_port": "",
+            "role": "feed",
+            "basis": "peng_robinson",
+            "temperature_K": 380.0,
+            "pressure_Pa": 202650.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.5,
+              "108-88-3": 0.5
+            },
+            "flow_mol_s": 40.0,
+            "flow_kg_s": 3.4050054,
+            "enthalpy_flow_W": -911964.7335936353,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          },
+          {
+            "source_id": "throttled",
+            "tag": "throttled",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 365.61790875636353,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.07426466066325019,
+            "z": {
+              "71-43-2": 0.5,
+              "108-88-3": 0.5
+            },
+            "flow_mol_s": 40.0,
+            "flow_kg_s": 3.4050054,
+            "enthalpy_flow_W": -911964.7335718856,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "vapor",
+            "tag": "vapor",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "peng_robinson",
+            "temperature_K": 365.61790875636353,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "71-43-2": 0.6949468763158927,
+              "108-88-3": 0.3050531236841073
+            },
+            "flow_mol_s": 2.9705864265300073,
+            "flow_kg_s": 0.24474868051901366,
+            "enthalpy_flow_W": 19376.713973121477,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "liquid",
+            "tag": "liquid",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "peng_robinson",
+            "temperature_K": 365.61790875636353,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.4843609041104949,
+              "108-88-3": 0.5156390958895051
+            },
+            "flow_mol_s": 37.02941357346999,
+            "flow_kg_s": 3.1602567195501265,
+            "enthalpy_flow_W": -931341.4475635249,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          }
+        ],
+        "duties": [
+          {
+            "source_id": "flash",
+            "kind": "heat",
+            "value_W": 0.0,
+            "origin": "specified"
+          }
+        ],
+        "stages": [],
+        "residuals": {
+          "settings": {
+            "solver": "Automation3.CalculateFlowsheet4",
+            "flash": {
+              "PHFlash_External_Loop_Tolerance": "1E-08",
+              "PHFlash_Internal_Loop_Tolerance": "1E-08",
+              "PTFlash_External_Loop_Tolerance": "1E-08",
+              "PTFlash_Internal_Loop_Tolerance": "1E-08"
+            },
+            "column_internal": null,
+            "column_external": null,
+            "recycle_mass": null,
+            "recycle_relative_mass": null,
+            "recycle_temperature": null
+          }
+        },
+        "elapsed_ns": 257147700,
+        "recalculated": true,
+        "diagnostics": []
+      },
+      "max_abs_change": {
+        "flow_kg_s": 1.0132851994359982e-05,
+        "flow_mol_s": 0.00013025780331332726,
+        "pressure_Pa": 0,
+        "temperature_K": 0.0006441738846092449,
+        "vapor_fraction": 3.256445082672199e-06,
+        "z:108-88-3": 1.4726448152535543e-05,
+        "z:71-43-2": 1.4726448152480032e-05,
+        "flash_W": 0
+      }
+    },
+    "loop/dwsim": {
+      "properties": {
+        "MW_g_mol": [
+          16.04246,
+          30.06904
+        ],
+        "delta_h_J_mol": 2451.7230162784103
+      },
+      "solve": {
+        "version": 1,
+        "op": "solve",
+        "status": "solved",
+        "reason": "",
+        "engine_version": null,
+        "capabilities": {},
+        "optimization": null,
+        "basis": {},
+        "spec_echo": {},
+        "streams": [
+          {
+            "source_id": "feed",
+            "tag": "feed",
+            "mapped_port": "",
+            "role": "feed",
+            "basis": "peng_robinson",
+            "temperature_K": 300.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.8,
+              "74-84-0": 0.2
+            },
+            "flow_mol_s": 10.0,
+            "flow_kg_s": 0.18847776,
+            "enthalpy_flow_W": 481.8493612519377,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "tear_out",
+            "tag": "tear_out",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 309.4172542029807,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 3.333333342655824,
+            "flow_kg_s": 0.06282592021820284,
+            "enthalpy_flow_W": 1407.0971130006396,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "mixed",
+            "tag": "mixed",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 302.3656573899522,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 13.333333370623295,
+            "flow_kg_s": 0.25130368087281135,
+            "enthalpy_flow_W": 1888.9464873596773,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "compressed",
+            "tag": "compressed",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 359.43972659432603,
+            "pressure_Pa": 202650.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 13.333333370623295,
+            "flow_kg_s": 0.25130368087281135,
+            "enthalpy_flow_W": 33010.517885546295,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "cooled",
+            "tag": "cooled",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 310.0,
+            "pressure_Pa": 202650.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 13.333333370623295,
+            "flow_kg_s": 0.25130368087281135,
+            "enthalpy_flow_W": 5628.388452002226,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "product",
+            "tag": "product",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "peng_robinson",
+            "temperature_K": 310.0,
+            "pressure_Pa": 202650.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 10.000000027967472,
+            "flow_kg_s": 0.18847776065460853,
+            "enthalpy_flow_W": 4221.29133900167,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "split",
+            "tag": "split",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 310.0,
+            "pressure_Pa": 202650.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 3.333333342655824,
+            "flow_kg_s": 0.06282592021820284,
+            "enthalpy_flow_W": 1407.0971130005564,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "recycle",
+            "tag": "recycle",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "peng_robinson",
+            "temperature_K": 309.4172542029807,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "74-82-8": 0.7999999990911266,
+              "74-84-0": 0.20000000090887343
+            },
+            "flow_mol_s": 3.333333342655824,
+            "flow_kg_s": 0.06282592021820284,
+            "enthalpy_flow_W": 1407.0971130006396,
+            "origins": {},
+            "calculated": true
+          }
+        ],
+        "duties": [
+          {
+            "source_id": "compressor",
+            "kind": "work",
+            "value_W": 31121.571398186607,
+            "origin": "reported"
+          },
+          {
+            "source_id": "cooler",
+            "kind": "heat",
+            "value_W": -27382.129433544065,
+            "origin": "reported"
+          }
+        ],
+        "stages": [],
+        "residuals": {
+          "settings": {
+            "solver": "Automation3.CalculateFlowsheet4",
+            "flash": {
+              "PHFlash_External_Loop_Tolerance": "1E-08",
+              "PHFlash_Internal_Loop_Tolerance": "1E-08",
+              "PTFlash_External_Loop_Tolerance": "1E-08",
+              "PTFlash_Internal_Loop_Tolerance": "1E-08"
+            },
+            "column_internal": null,
+            "column_external": null,
+            "recycle_mass": 1e-09,
+            "recycle_relative_mass": 1e-09,
+            "recycle_temperature": 1e-07
+          }
+        },
+        "elapsed_ns": 319933500,
+        "recalculated": true,
+        "diagnostics": []
+      },
+      "max_abs_change": {
+        "flow_kg_s": 3.5741625890595152e-06,
+        "flow_mol_s": 0.0001527024059519988,
+        "pressure_Pa": 0,
+        "temperature_K": 9.149665999075296e-05,
+        "vapor_fraction": 0,
+        "z:74-82-8": 3.7217939342637507e-06,
+        "z:74-84-0": 3.721793934180484e-06,
+        "compressor_W": 0.3412999915490218,
+        "cooler_W": 0.3415739714218944
+      }
+    },
+    "column/dwsim": {
+      "properties": {
+        "MW_g_mol": [
+          78.11184,
+          92.13843
+        ],
+        "K": [
+          1.5395351361562426,
+          0.6222491539426789
+        ],
+        "stage_Psat_Pa": [
+          [
+            108622.71158639037,
+            41740.5806661013
+          ],
+          [
+            118691.80508675845,
+            46168.8312362385
+          ],
+          [
+            130083.48358877652,
+            51248.11790100853
+          ],
+          [
+            140515.0050222503,
+            55959.63900869206
+          ],
+          [
+            148442.47455421247,
+            59576.521131339505
+          ],
+          [
+            153684.0762251668,
+            61984.46650336044
+          ],
+          [
+            155313.78923930967,
+            62735.74446758679
+          ],
+          [
+            158218.1076271609,
+            64077.60713561682
+          ],
+          [
+            163228.1204203336,
+            66401.25442691486
+          ],
+          [
+            171408.11611031403,
+            70218.7162722631
+          ],
+          [
+            183649.77058770965,
+            75984.0645958921
+          ],
+          [
+            199807.488706018,
+            83684.5042384877
+          ]
+        ],
+        "Psat_Pa": [
+          [
+            106691.24688298216,
+            40898.08374579217
+          ],
+          [
+            155993.39767103127,
+            63049.39552324193
+          ],
+          [
+            199282.45349147683,
+            83432.72690398167
+          ]
+        ],
+        "liquid_rise_J_mol": 6244.864775696751,
+        "delta_h_J_mol": 32007.710194971816
+      },
+      "solve": {
+        "version": 1,
+        "op": "solve",
+        "status": "solved",
+        "reason": "",
+        "engine_version": null,
+        "capabilities": {},
+        "optimization": null,
+        "basis": {},
+        "spec_echo": {},
+        "streams": [
+          {
+            "source_id": "feed",
+            "tag": "feed",
+            "mapped_port": "",
+            "role": "feed",
+            "basis": "ideal",
+            "temperature_K": 368.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.3969000801280291,
+            "z": {
+              "71-43-2": 0.5,
+              "108-88-3": 0.5
+            },
+            "flow_mol_s": 40.0,
+            "flow_kg_s": 3.4050054,
+            "enthalpy_flow_W": -487100.4382437403,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "distillate",
+            "tag": "distillate",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "ideal",
+            "temperature_K": 355.5894442109292,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.890886975814903,
+              "108-88-3": 0.10911302418509697
+            },
+            "flow_mol_s": 18.841661287421278,
+            "flow_kg_s": 1.5005936864300469,
+            "enthalpy_flow_W": -483759.9010621992,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          },
+          {
+            "source_id": "bottoms",
+            "tag": "bottoms",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "ideal",
+            "temperature_K": 377.09951238064514,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.15191217840003549,
+              "108-88-3": 0.8480878215999645
+            },
+            "flow_mol_s": 21.158338712478727,
+            "flow_kg_s": 1.9044117139981178,
+            "enthalpy_flow_W": -504864.110004005,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          }
+        ],
+        "duties": [
+          {
+            "source_id": "condenser",
+            "kind": "heat",
+            "value_W": -1419063.3072837705,
+            "origin": "reported"
+          },
+          {
+            "source_id": "reboiler",
+            "kind": "heat",
+            "value_W": 917539.734461838,
+            "origin": "reported"
+          }
+        ],
+        "stages": [
+          {
+            "position": 1,
+            "temperature_K": 355.5894442109292,
+            "x": {
+              "71-43-2": 0.890886975814903,
+              "108-88-3": 0.10911302418509697
+            },
+            "y": {
+              "71-43-2": 0.9550511622322253,
+              "108-88-3": 0.04494883776777478
+            },
+            "liquid_mol_s": 26.37832580238978,
+            "vapor_mol_s": 1e-10
+          },
+          {
+            "position": 2,
+            "temperature_K": 358.53657424371715,
+            "x": {
+              "71-43-2": 0.7605337435900732,
+              "108-88-3": 0.2394662564099267
+            },
+            "y": {
+              "71-43-2": 0.8908869758235937,
+              "108-88-3": 0.10911302417640631
+            },
+            "liquid_mol_s": 25.844993298553806,
+            "vapor_mol_s": 45.21998708991106
+          },
+          {
+            "position": 3,
+            "temperature_K": 361.6452336194421,
+            "x": {
+              "71-43-2": 0.6352083447164018,
+              "108-88-3": 0.36479165528359836
+            },
+            "y": {
+              "71-43-2": 0.8154958228460317,
+              "108-88-3": 0.1845041771539683
+            },
+            "liquid_mol_s": 25.4280021079453,
+            "vapor_mol_s": 44.68665458607508
+          },
+          {
+            "position": 4,
+            "temperature_K": 364.31195527737947,
+            "x": {
+              "71-43-2": 0.5365166419662416,
+              "108-88-3": 0.4634833580337583
+            },
+            "y": {
+              "71-43-2": 0.7440280149013235,
+              "108-88-3": 0.2559719850986764
+            },
+            "liquid_mol_s": 25.162397639794502,
+            "vapor_mol_s": 44.26966339546657
+          },
+          {
+            "position": 5,
+            "temperature_K": 366.237943794795,
+            "x": {
+              "71-43-2": 0.46979160516046514,
+              "108-88-3": 0.530208394839535
+            },
+            "y": {
+              "71-43-2": 0.6882509585236863,
+              "108-88-3": 0.3117490414763137
+            },
+            "liquid_mol_s": 25.01401349294329,
+            "vapor_mol_s": 44.004058927315775
+          },
+          {
+            "position": 6,
+            "temperature_K": 367.4682180430946,
+            "x": {
+              "71-43-2": 0.4290152776247474,
+              "108-88-3": 0.5709847223752527
+            },
+            "y": {
+              "71-43-2": 0.6507063075447691,
+              "108-88-3": 0.349293692455231
+            },
+            "liquid_mol_s": 49.089214623635314,
+            "vapor_mol_s": 43.85567478046456
+          },
+          {
+            "position": 7,
+            "temperature_K": 367.84413575420274,
+            "x": {
+              "71-43-2": 0.416829450945799,
+              "108-88-3": 0.5831705490542008
+            },
+            "y": {
+              "71-43-2": 0.6389278210607106,
+              "108-88-3": 0.36107217893928945
+            },
+            "liquid_mol_s": 49.046858344205866,
+            "vapor_mol_s": 27.930875911156594
+          },
+          {
+            "position": 8,
+            "temperature_K": 368.50659284799326,
+            "x": {
+              "71-43-2": 0.39565747684663477,
+              "108-88-3": 0.6043425231533653
+            },
+            "y": {
+              "71-43-2": 0.6178157141684109,
+              "108-88-3": 0.3821842858315891
+            },
+            "liquid_mol_s": 48.97836636607222,
+            "vapor_mol_s": 27.888519631727142
+          },
+          {
+            "position": 9,
+            "temperature_K": 369.62766102654524,
+            "x": {
+              "71-43-2": 0.36068239109574357,
+              "108-88-3": 0.6393176089042564
+            },
+            "y": {
+              "71-43-2": 0.5810363560875984,
+              "108-88-3": 0.4189636439124016
+            },
+            "liquid_mol_s": 48.879169786789404,
+            "vapor_mol_s": 27.8200276535935
+          },
+          {
+            "position": 10,
+            "temperature_K": 371.4024555364863,
+            "x": {
+              "71-43-2": 0.3074065431229411,
+              "108-88-3": 0.6925934568770589
+            },
+            "y": {
+              "71-43-2": 0.5200293757360044,
+              "108-88-3": 0.4799706242639956
+            },
+            "liquid_mol_s": 48.760960886349615,
+            "vapor_mol_s": 27.720831074310677
+          },
+          {
+            "position": 11,
+            "temperature_K": 373.9407141326,
+            "x": {
+              "71-43-2": 0.2353668231805189,
+              "108-88-3": 0.764633176819481
+            },
+            "y": {
+              "71-43-2": 0.4265982054525014,
+              "108-88-3": 0.5734017945474986
+            },
+            "liquid_mol_s": 48.66417913263298,
+            "vapor_mol_s": 27.60262217387089
+          },
+          {
+            "position": 12,
+            "temperature_K": 377.09951238064514,
+            "x": {
+              "71-43-2": 0.15191217840003549,
+              "108-88-3": 0.8480878215999645
+            },
+            "y": {
+              "71-43-2": 0.2995627035002915,
+              "108-88-3": 0.7004372964997085
+            },
+            "liquid_mol_s": 21.158338712478727,
+            "vapor_mol_s": 27.50584042015426
+          }
+        ],
+        "residuals": {
+          "settings": {
+            "solver": "Automation3.CalculateFlowsheet4",
+            "flash": {
+              "PHFlash_External_Loop_Tolerance": "1E-08",
+              "PHFlash_Internal_Loop_Tolerance": "1E-08",
+              "PTFlash_External_Loop_Tolerance": "1E-08",
+              "PTFlash_Internal_Loop_Tolerance": "1E-08"
+            },
+            "column_internal": 1e-08,
+            "column_external": 1e-08,
+            "recycle_mass": null,
+            "recycle_relative_mass": null,
+            "recycle_temperature": null
+          },
+          "L/D": 1.3999999999999997,
+          "V/B": 1.300000004439475
+        },
+        "elapsed_ns": 381769700,
+        "recalculated": true,
+        "diagnostics": []
+      },
+      "raoult": {
+        "x_benzene": 0.41181360380733767,
+        "y_benzene": 0.6340015126085226,
+        "feed_vapor_fraction": 0.3969000683631802,
+        "stage_residuals": [
+          {
+            "position": 1,
+            "bubble": 1.7502133076163773e-10,
+            "y_minus_Kx": {}
+          },
+          {
+            "position": 2,
+            "bubble": 3.460094433194172e-10,
+            "y_minus_Kx": {
+              "71-43-2": -3.0367697245736736e-10,
+              "108-88-3": -4.233260963992791e-11
+            }
+          },
+          {
+            "position": 3,
+            "bubble": 4.406399689571572e-10,
+            "y_minus_Kx": {
+              "71-43-2": -3.5031610945424063e-10,
+              "108-88-3": -9.032391501406778e-11
+            }
+          },
+          {
+            "position": 4,
+            "bubble": 4.195686020835865e-10,
+            "y_minus_Kx": {
+              "71-43-2": -3.013145288832675e-10,
+              "108-88-3": -1.1825412871147023e-10
+            }
+          },
+          {
+            "position": 5,
+            "bubble": 3.354170274860735e-10,
+            "y_minus_Kx": {
+              "71-43-2": -2.210950311720694e-10,
+              "108-88-3": -1.1432194080285285e-10
+            }
+          },
+          {
+            "position": 6,
+            "bubble": 2.589901626492974e-10,
+            "y_minus_Kx": {
+              "71-43-2": -1.6056289631194431e-10,
+              "108-88-3": -9.842715531505064e-11
+            }
+          },
+          {
+            "position": 7,
+            "bubble": 3.8904146570928333e-10,
+            "y_minus_Kx": {
+              "71-43-2": -2.3643220714575364e-10,
+              "108-88-3": -1.5260920305237846e-10
+            }
+          },
+          {
+            "position": 8,
+            "bubble": 2.8798963214171636e-10,
+            "y_minus_Kx": {
+              "71-43-2": -1.687396888883086e-10,
+              "108-88-3": -1.1924988774225653e-10
+            }
+          },
+          {
+            "position": 9,
+            "bubble": -2.395433851276607e-10,
+            "y_minus_Kx": {
+              "71-43-2": 1.3132017695483e-10,
+              "108-88-3": 1.0822320817283071e-10
+            }
+          },
+          {
+            "position": 10,
+            "bubble": -1.2123027026689215e-09,
+            "y_minus_Kx": {
+              "71-43-2": 5.898179722407804e-10,
+              "108-88-3": 6.224847859392924e-10
+            }
+          },
+          {
+            "position": 11,
+            "bubble": -2.1645799597180826e-09,
+            "y_minus_Kx": {
+              "71-43-2": 8.528436845622878e-10,
+              "108-88-3": 1.3117362751557948e-09
+            }
+          },
+          {
+            "position": 12,
+            "bubble": -2.257451559017909e-09,
+            "y_minus_Kx": {
+              "71-43-2": 6.138204389216639e-10,
+              "108-88-3": 1.643631120096245e-09
+            }
+          }
+        ]
+      },
+      "max_abs_change": {
+        "flow_kg_s": 8.564820688228281e-07,
+        "flow_mol_s": 9.884858677366992e-06,
+        "pressure_Pa": 0,
+        "temperature_K": 5.412207980270978e-05,
+        "vapor_fraction": 0,
+        "z:108-88-3": 1.1197056892786605e-07,
+        "z:71-43-2": 1.1197056890011048e-07,
+        "condenser_W": 0.7485791940707713,
+        "reboiler_W": 0.5037652625469491,
+        "stage_temperature_K": 6.0439508899889915e-05,
+        "stage_x:108-88-3": 2.6203534808644235e-07,
+        "stage_x:71-43-2": 2.620353480309312e-07,
+        "stage_y:108-88-3": 2.848449386361196e-07,
+        "stage_y:71-43-2": 2.848449386361196e-07
+      }
+    },
+    "mixer-flash/dwsim": {
+      "properties": {
+        "MW_g_mol": [
+          78.11184,
+          92.13843
+        ],
+        "K": [
+          1.5395351361562426,
+          0.6222491539426789
+        ],
+        "stage_Psat_Pa": null,
+        "Psat_Pa": [
+          [
+            106691.24688298216,
+            40898.08374579217
+          ],
+          [
+            155993.39767103127,
+            63049.39552324193
+          ],
+          [
+            199282.45349147683,
+            83432.72690398167
+          ]
+        ],
+        "liquid_rise_J_mol": 6244.864775696751,
+        "delta_h_J_mol": 32007.710194971816
+      },
+      "solve": {
+        "version": 1,
+        "op": "solve",
+        "status": "solved",
+        "reason": "",
+        "engine_version": null,
+        "capabilities": {},
+        "optimization": null,
+        "basis": {},
+        "spec_echo": {},
+        "streams": [
+          {
+            "source_id": "feed1",
+            "tag": "feed1",
+            "mapped_port": "",
+            "role": "feed",
+            "basis": "ideal",
+            "temperature_K": 300.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.8,
+              "108-88-3": 0.2
+            },
+            "flow_mol_s": 20.0,
+            "flow_kg_s": 1.61834316,
+            "enthalpy_flow_W": -687881.8776182157,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          },
+          {
+            "source_id": "feed2",
+            "tag": "feed2",
+            "mapped_port": "",
+            "role": "feed",
+            "basis": "ideal",
+            "temperature_K": 340.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.2,
+              "108-88-3": 0.8
+            },
+            "flow_mol_s": 20.0,
+            "flow_kg_s": 1.78666224,
+            "enthalpy_flow_W": -608061.0461706616,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          },
+          {
+            "source_id": "mixed",
+            "tag": "mixed",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "ideal",
+            "temperature_K": 321.43712347556027,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.5,
+              "108-88-3": 0.49999999999999994
+            },
+            "flow_mol_s": 40.0,
+            "flow_kg_s": 3.4050054000000003,
+            "enthalpy_flow_W": -1295942.9237888777,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          },
+          {
+            "source_id": "heated",
+            "tag": "heated",
+            "mapped_port": "",
+            "role": "internal",
+            "basis": "ideal",
+            "temperature_K": 368.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.3969000801280292,
+            "z": {
+              "71-43-2": 0.5,
+              "108-88-3": 0.49999999999999994
+            },
+            "flow_mol_s": 40.0,
+            "flow_kg_s": 3.4050054000000003,
+            "enthalpy_flow_W": -487100.43824374035,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "vapor",
+            "tag": "vapor",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "ideal",
+            "temperature_K": 368.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 1.0,
+            "z": {
+              "71-43-2": 0.6340015101822681,
+              "108-88-3": 0.36599848981773186
+            },
+            "flow_mol_s": 15.876003205121167,
+            "flow_kg_s": 1.3216066306348526,
+            "enthalpy_flow_W": 113197.43777246622,
+            "origins": {},
+            "calculated": true
+          },
+          {
+            "source_id": "liquid",
+            "tag": "liquid",
+            "mapped_port": "",
+            "role": "product",
+            "basis": "ideal",
+            "temperature_K": 368.0,
+            "pressure_Pa": 101325.0,
+            "vapor_fraction": 0.0,
+            "z": {
+              "71-43-2": 0.4118136012746455,
+              "108-88-3": 0.5881863987253546
+            },
+            "flow_mol_s": 24.12399679487883,
+            "flow_kg_s": 2.0833987692958225,
+            "enthalpy_flow_W": -600297.8760062894,
+            "origins": {
+              "vapor_fraction": "derived: OverallLiquid = 1"
+            },
+            "calculated": true
+          }
+        ],
+        "duties": [
+          {
+            "source_id": "mixer",
+            "kind": "heat",
+            "value_W": 0.0,
+            "origin": "specified"
+          },
+          {
+            "source_id": "separator",
+            "kind": "heat",
+            "value_W": 0.0,
+            "origin": "specified"
+          },
+          {
+            "source_id": "heater",
+            "kind": "heat",
+            "value_W": 808842.4855451372,
+            "origin": "reported"
+          }
+        ],
+        "stages": [],
+        "residuals": {
+          "settings": {
+            "solver": "Automation3.CalculateFlowsheet4",
+            "flash": {
+              "PHFlash_External_Loop_Tolerance": "1E-08",
+              "PHFlash_Internal_Loop_Tolerance": "1E-08",
+              "PTFlash_External_Loop_Tolerance": "1E-08",
+              "PTFlash_Internal_Loop_Tolerance": "1E-08"
+            },
+            "column_internal": null,
+            "column_external": null,
+            "recycle_mass": null,
+            "recycle_relative_mass": null,
+            "recycle_temperature": null
+          }
+        },
+        "elapsed_ns": 12460500,
+        "recalculated": true,
+        "diagnostics": []
+      },
+      "raoult": {
+        "x_benzene": 0.41181360380733767,
+        "y_benzene": 0.6340015126085226,
+        "feed_vapor_fraction": 0.3969000683631802
+      },
+      "max_abs_change": {
+        "flow_kg_s": 0,
+        "flow_mol_s": 0,
+        "pressure_Pa": 0,
+        "temperature_K": 1.4919481827746495e-07,
+        "vapor_fraction": 0,
+        "z:108-88-3": 0,
+        "z:71-43-2": 0,
+        "heater_W": 0.0009348791791126132,
+        "mixer_W": 0,
+        "separator_W": 0
+      }
+    }
+  }
+}
