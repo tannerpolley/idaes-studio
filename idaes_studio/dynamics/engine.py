@@ -18,6 +18,7 @@ from typing import Literal
 
 import pyomo.environ as pyo
 from idaes.core import FlowsheetBlock
+from idaes.core.util.model_statistics import degrees_of_freedom
 
 from ..contracts.kernel_msgs import Contract, JsonObject, Revision
 from ..kernel.builder import build_model
@@ -45,6 +46,7 @@ class Request(Contract):
     struct_hash: str
     snapshot: str | None
     values: JsonObject | None
+    live: JsonObject | None = None
     checkpoint: JsonObject | None
     run_id: str
 
@@ -74,7 +76,7 @@ def unit_names(data):
             yield from unit_names(item)
 
 
-def restore(m, doc, source, values, checkpoint):
+def restore(m, doc, source, values, checkpoint, live):
     if (values is None) == (checkpoint is None) or (source["snapshot"] is None) != (
         checkpoint is None
     ):
@@ -84,14 +86,29 @@ def restore(m, doc, source, values, checkpoint):
         key: (v.fixed, v.lb, v.ub, v.value if v.fixed else None)
         for key, v in variables.items()
     }
-    if checkpoint is not None:
+    active = {c.name for c in m.component_data_objects(pyo.Constraint, active=True)}
+    if checkpoint is None:
+        if live is None or live["variables"].keys() != variables.keys():
+            raise ValueError("Missing or incompatible live seed variables")
+        differences = []
+        if live["dof"] != degrees_of_freedom(m):
+            differences.append(f"live DOF {live['dof']} differs from rebuilt model")
+        changed = active.symmetric_difference(live["active"])
+        if changed:
+            differences.append(f"active equations differ at {min(changed)}")
+        for name, v in variables.items():
+            if live["variables"][name] != [v.fixed, v.lb, v.ub]:
+                differences.append(f"fixed flag or bounds differ at {name}")
+                break
+        if differences:
+            raise ValueError(", ".join(differences))
+    else:
         if (
             checkpoint["name"] != source["snapshot"]
             or checkpoint["struct_hash"] != source["struct_hash"]
             or checkpoint["specs"] != doc.model_dump(mode="json")["specs"]
         ):
             raise ValueError("Snapshot structure or ordered specifications differ")
-        active = {c.name for c in m.component_data_objects(pyo.Constraint, active=True)}
         values = variables_in(checkpoint["state"])
         restore_checkpoint(m, checkpoint["state"])
         if active != {
@@ -129,7 +146,7 @@ def build(request, stage):
     if hooks != Hooks():
         raise ValueError("Project hooks or custom builder lack a dynamic equivalent")
     steady = build_model(doc, root, hooks=hooks)
-    restore(steady, doc, source, request.values, request.checkpoint)
+    restore(steady, doc, source, request.values, request.checkpoint, request.live)
     relative = check_steady(steady)
     plan = doc.dynamic.model_dump()
     specs = doc.model_dump()["specs"]
@@ -204,7 +221,7 @@ def execute(request, emit, deadline):
         error = Problem(
             code=code,
             message=str(exc) or type(exc).__name__,
-            details={"stage": record["stage"]},
+            details={"stage": record["stage"], **getattr(exc, "iterate_details", {})},
         )
         if request.action == "seed":
             emit({"error": error.model_dump()})

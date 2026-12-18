@@ -15,6 +15,7 @@
 from copy import deepcopy
 
 import pytest
+import pyomo.environ as pyo
 from pydantic import ValidationError
 
 from idaes_studio.dynamics.benchmark import benchmark_document, template_yaml
@@ -174,6 +175,17 @@ def request_data(tmp_path):
         snapshot=None,
         checkpoint=None,
         values=variables_in(state),
+        live=dict(
+            dof=0,
+            variables={
+                v.name: [v.fixed, v.lb, v.ub]
+                for v in model.component_data_objects(pyo.Var)
+            },
+            active=[
+                c.name
+                for c in model.component_data_objects(pyo.Constraint, active=True)
+            ],
+        ),
         struct_hash=compute_struct_hash(doc, code_fingerprint(tmp_path)),
         action="seed",
         run_id="test",
@@ -195,6 +207,8 @@ def request_data(tmp_path):
         ("infeasible", "residual"),
         ("missing", "Seed variables"),
         ("fixed", "Incompatible seed"),
+        ("flag", "fixed flag.*heat"),
+        ("equation", "active equations.*enthalpy_balances"),
     ],
 )
 def test_incompatible_inputs(request_data, case, match):
@@ -213,6 +227,12 @@ def test_incompatible_inputs(request_data, case, match):
         data["struct_hash"] = "stale"
     elif case == "infeasible":
         data["values"][model.fs.tank.outlet.temperature[0].name]["value"] = 310
+    elif case == "flag":
+        data["live"]["variables"][model.fs.tank.heat_duty[0].name][0] = False
+    elif case == "equation":
+        data["live"]["active"].remove(
+            model.fs.tank.control_volume.enthalpy_balances[0].name
+        )
     elif case == "fixed":
         data["values"][model.fs.tank.inlet.temperature[0].name]["value"] = 300
     else:

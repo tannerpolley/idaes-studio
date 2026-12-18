@@ -86,6 +86,16 @@ def test_validation(studio_project_dir):
                 assert response.status_code == 422 and isinstance(
                     response.json()["detail"], list
                 )
+            dynamic = benchmark_document().dynamic.model_dump(mode="json")
+            dynamic["t_end"] = "overflow"
+            body = json.dumps(dict(trial, dynamic=dynamic)).replace(
+                '"overflow"', "1e309"
+            )
+            response = await api.post(
+                BASE + "run", content=body, headers={"Content-Type": "application/json"}
+            )
+            assert response.status_code == 422
+            assert isinstance(response.json()["detail"], list)
             source = root / "flowsheet.yaml"
             saved = source.read_bytes()
             source.write_text("units: [")
@@ -261,5 +271,42 @@ sys.exit(7)
         stopped = json.loads((records / running["run_id"] / "run.json").read_text())
         assert stopped["status"] == "failed" and stopped["error"]["code"] == "CANCELLED"
         assert stopped["time"] == crashed["time"]
+
+    asyncio.run(exercise())
+
+
+def test_current_seed_live_edits(studio_project_dir):
+    from idaes_studio.server.service import StudioService
+    from idaes_studio.server.supervisor import StudioError
+
+    save_flowsheet_atomic(studio_project_dir, benchmark_document())
+
+    async def exercise():
+        service = StudioService(
+            studio_project_dir, allow_exec=True, enable_watcher=False
+        )
+        await service.start()
+        dynamics = facade.dynamics_for(service)
+        try:
+            await service.solve_flowsheet(pipeline="direct")
+            await service.exec_kernel_python(
+                code="fs.tank.outlet.temperature[0].setub(307)", commit_mode="keep"
+            )
+            with pytest.raises(StudioError, match="bounds.*temperature"):
+                await dynamics.seed(
+                    facade.c.Trial(rev=service.rev, state_seq=service.state_seq)
+                )
+            await service.exec_kernel_python(
+                code="fs.tank.heat_duty[0].unfix()", commit_mode="keep"
+            )
+            result = await dynamics.run(
+                facade.c.RunInput(
+                    rev=service.rev, state_seq=service.state_seq, wait=True
+                )
+            )
+            assert result.status == "failed" and "live DOF 1" in result.error.message
+        finally:
+            await dynamics.close()
+            await service.close()
 
     asyncio.run(exercise())
