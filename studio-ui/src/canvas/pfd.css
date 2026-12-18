@@ -18,12 +18,12 @@
   width: max-content;
   background: var(--bg);
   padding: 1px 5px;
-  color: var(--heat);
+  color: var(--pipe);
   font: 13px var(--mono);
   pointer-events: auto;
 }
 .energy-edge {
-  color: var(--heat);
+  color: var(--pipe);
 }
 .selected .energy-stream b {
   text-decoration: underline;

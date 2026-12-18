@@ -53,6 +53,14 @@ export function formatStreamName(id: string) {
     ? "Stream " + Number(n[1])
     : words(key.replace(/^(?:s|a|stream|arc)_/i, "")) + " Stream";
 }
+export function nextStreamName(arcs: readonly { name: string }[]) {
+  let highest = 0;
+  for (const { name } of arcs) {
+    const match = formatStreamName(name).match(/^Stream (\d+)$/);
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return "S" + (highest + 1);
+}
 export function actorName(actor: string) {
   return /^(mcp|assistant|ai|chat)/i.test(actor)
     ? "AI Assistant"
@@ -104,6 +112,11 @@ const labels: Record<string, string> = {
   conversion_constraint: "Reaction Conversion",
   flow_mol_phase: "Molar Flow",
   flow_mol_phase_comp: "Molar Flow",
+  flow_mass_phase_comp: "Mass Flow",
+  conc_mass_phase_comp: "Concentration",
+  mass_frac_phase_comp: "Mass Fraction",
+  A_comp: "Water Permeability",
+  B_comp: "Salt Permeability",
   mass_frac_comp: "Mass Fraction",
   mole_frac_phase_comp: "Mole Fraction",
   phase_frac: "Phase Fraction",
@@ -140,39 +153,63 @@ const labels: Record<string, string> = {
   F: "Molar Flow",
 };
 
+const hiddenSegments = new Set([
+  "properties",
+  "control_volume",
+  "state",
+  "outlet_state_block",
+]);
+
+function formatIndexParts(index: string, key: string) {
+  if (!index) return [];
+  const raw = index.split(",").map((part) => part.trim()).filter(Boolean);
+  if (!raw.length) return [];
+  const hasLeadingTime =
+    raw.length > 1 && Number.isFinite(Number(raw[0])) && Number(raw[0]) === 0;
+  const parts = hasLeadingTime ? raw.slice(1) : raw;
+  return parts.flatMap((part, i) => {
+    const num = Number(part);
+    if (Number.isFinite(num)) {
+      if (parts.length === 1 && !hasLeadingTime) return num === 0 ? [] : [part];
+      if (!part.includes(".")) return [part];
+      if (num === 0) return ["Inlet"];
+      if (num === 1) return ["Outlet"];
+      return [`x = ${Number(num.toPrecision(4))}`];
+    }
+    return [
+      key.endsWith("_comp") && i === parts.length - 1
+        ? componentLabel(part)
+        : words(part),
+    ];
+  });
+}
+
 export function label(path: string) {
   if (/^a\d+$|^s\d+$/i.test(path) && !Object.hasOwn(tags, path))
     return formatStreamName(path);
-  const clean = path
-    .replace(/^fs\.[^.]+\.|^ECON\./, "")
-    .replace(/\[0(?:\.0)?\]/g, "")
-    .replace(/\[0(?:\.0)?,/g, "[");
-  const parts = clean.split(".");
+  const clean = path.replace(/^fs\.[^.]+\.|^ECON\./, "");
+  const parts = clean.split(/\.(?![^\[]*\])/);
   const leaf = parts.pop()!;
   const [, key, index] = leaf.match(/^([^[]+)(?:\[(.*)\])?$/) ?? ["", leaf, ""];
-  const location = parts
-    .filter(
-      (p) =>
-        ![
-          "properties",
-          "control_volume",
-          "state",
-          "outlet_state_block",
-        ].includes(p),
-    )
-    .map((p) =>
-      p
-        .replace(/^properties_in$/, "inlet")
-        .replace(/^properties_out$/, "outlet")
-        .replace(/_state$/, "")
-        .replace(/[\[\]]/g, " "),
-    );
+  const location = parts.flatMap((segment) => {
+    const [, rawKey, segIndex] = segment.match(/^([^[]+)(?:\[(.*)\])?$/) ?? [
+      "",
+      segment,
+      "",
+    ];
+    const mapped = rawKey
+      .replace(/^properties_interface$/, "interface")
+      .replace(/^properties_in$/, "inlet")
+      .replace(/^properties_out$/, "outlet")
+      .replace(/_state$/, "");
+    const head = hiddenSegments.has(rawKey)
+      ? []
+      : [tags[mapped] ?? words(mapped)];
+    return [...head, ...formatIndexParts(segIndex, rawKey)];
+  });
   return [
-    ...location.map((p) => tags[p] ?? words(p)),
-    index &&
-      (key.endsWith("_comp") && !index.includes(",")
-        ? componentLabel(index)
-        : words(index)),
+    ...location,
+    ...formatIndexParts(index, key),
     tags[key] ?? labels[key] ?? words(key),
   ]
     .filter(Boolean)

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { WorkspaceLayout } from "../../shell/WorkspaceLayout";
 import { initialState, menus, setStudio } from "../../state/studioStore";
+import * as store from "../../state/studioStore";
 import * as commands from "../../state/commands";
 
 afterEach(() => {
@@ -120,4 +121,58 @@ it("opens the fifth workspace tab from File, View and the Flowsheet ribbon", () 
   }
   fireEvent.click(screen.getByRole("button", { name: "Examples" }));
   expect(examples.getAttribute("aria-selected")).toBe("true");
+});
+
+it("prefills solver settings and preserves tuned options when applying", async () => {
+  const options = {
+    max_iter: 200,
+    tol: 1e-10,
+    acceptable_tol: 1e-10,
+    bound_relax_factor: 1e-10,
+    bound_push: 1e-9,
+  };
+  const patch = vi
+    .spyOn(store, "patch")
+    .mockResolvedValue({
+      ok: true,
+      dry_run: false,
+      rev: 2,
+      state_seq: 2,
+      struct_hash: "abc",
+    });
+  setStudio({
+    activeRibbonTab: "Setup",
+    projection: {
+      rev: 1,
+      state_seq: 1,
+      struct_hash: "abc",
+      dof: 0,
+      topology: { solver: { name: "ipopt", options } },
+    },
+  });
+  render(
+    <WorkspaceLayout>
+      <div />
+    </WorkspaceLayout>,
+  );
+  fireEvent.click(screen.getByText("Solver Settings"));
+  const iterations = screen.getByLabelText<HTMLInputElement>("Max Iterations");
+  expect(iterations.valueAsNumber).toBe(200);
+  expect(
+    screen.getByLabelText<HTMLInputElement>("Tolerance").valueAsNumber,
+  ).toBe(1e-10);
+  fireEvent.change(iterations, { target: { value: "350" } });
+  fireEvent.click(screen.getByText("Apply"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(patch).toHaveBeenCalledExactlyOnceWith({
+    op: "update_solver_config",
+    config: { options: { ...options, max_iter: 350 } },
+  });
+});
+it("opens optimization from Sweep Setup", () => {
+  const open = vi.spyOn(commands, "openResults").mockImplementation(() => {});
+  setStudio({ activeRibbonTab: "Optimization" });
+  workstation();
+  fireEvent.click(screen.getByRole("button", { name: "Sweep Setup…" }));
+  expect(open).toHaveBeenCalledExactlyOnceWith("Optimization");
 });
