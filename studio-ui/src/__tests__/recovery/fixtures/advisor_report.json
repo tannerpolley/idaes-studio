@@ -1,0 +1,103 @@
+{
+  "rev": 7,
+  "state_seq": 18,
+  "struct_hash": "cb413ce3025018a383293f674443db0bb6c43b2e3b66aa2f1bcdadfc586d4036",
+  "generated_at": "2026-01-15T12:00:15Z",
+  "depth": "quick",
+  "stale_while_running": false,
+  "dof": 0,
+  "condition_number": null,
+  "summary": "Two findings on the heater.",
+  "issues": [
+    {
+      "issue_id": "1",
+      "kind": "large_residual",
+      "severity": "critical",
+      "unit_id": "H101",
+      "unit_type_id": "heater",
+      "arc_id": null,
+      "related_unit_ids": [],
+      "equipment_label": "Heater H101",
+      "title": "Heat balance is open",
+      "explanation": "Energy entering the heater does not match the outlet and duty.",
+      "evidence": [
+        {
+          "label": "Energy imbalance",
+          "value": 12000,
+          "display": "12 kW",
+          "threshold": "limit 1 W"
+        }
+      ],
+      "refs": [
+        {
+          "kind": "equation",
+          "name": "fs.H101.control_volume.enthalpy_balances[0]"
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "512f4ea871ab",
+          "kind": "rescale_unit",
+          "title": "Rescale heater",
+          "description": "Recalculate scaling factors for the heater and solve again.",
+          "params": {
+            "kind": "rescale_unit",
+            "unit_id": "H101"
+          },
+          "risk": "safe",
+          "requires_confirmation": true,
+          "rollback": "snapshot"
+        }
+      ]
+    },
+    {
+      "issue_id": "2",
+      "kind": "at_bound",
+      "severity": "warning",
+      "unit_id": "H101",
+      "unit_type_id": "heater",
+      "arc_id": null,
+      "related_unit_ids": [],
+      "equipment_label": "Heater H101",
+      "title": "Outlet temperature at its limit",
+      "explanation": "The outlet temperature has reached its upper bound.",
+      "evidence": [
+        {
+          "label": "Outlet temperature",
+          "value": 450,
+          "display": "450 K",
+          "threshold": null
+        }
+      ],
+      "refs": [
+        {
+          "kind": "variable",
+          "name": "fs.H101.outlet.temperature[0]"
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "25cc8277e6ed",
+          "kind": "relax_bound",
+          "title": "Raise temperature limit",
+          "description": "Increase the upper bound from 450 K to 455 K.",
+          "params": {
+            "kind": "relax_bound",
+            "target": "H101.outlet.temperature[0]",
+            "side": "ub",
+            "current": 450,
+            "proposed": 455,
+            "units": "K"
+          },
+          "risk": "changes_specs",
+          "requires_confirmation": true,
+          "rollback": "undo"
+        }
+      ]
+    }
+  ],
+  "flowsheet_actions": [],
+  "checks_run": ["Structure", "Numerical checks", "Scaling"],
+  "checks_failed": [],
+  "latest_recovery_job": "case01"
+}

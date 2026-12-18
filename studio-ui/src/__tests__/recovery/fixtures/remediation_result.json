@@ -1,0 +1,16 @@
+{
+  "remediation_id": "01b8fae26cde",
+  "kind": "rescale_unit",
+  "status": "applied",
+  "checkpoint": "recovery-pre-01b8fae26cde",
+  "rollback": "snapshot",
+  "patch": null,
+  "run": {
+    "job_id": "case02",
+    "status": "queued",
+    "run": null,
+    "report": null,
+    "error": null
+  },
+  "message": "Action applied. A restore point is available."
+}

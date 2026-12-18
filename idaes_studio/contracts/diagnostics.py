@@ -70,6 +70,17 @@ class JacobianConditionSummary(Contract):
     singular: bool = False
 
 
+class ScaledItem(Contract):
+    name: str
+    value: float
+
+
+class ScalingSummary(Contract):
+    badly_scaled_variables: list[ScaledItem] = []
+    badly_scaled_constraints: list[ScaledItem] = []
+    large_residuals: list[ScaledItem] = []
+
+
 class DiagnosticsReport(Contract):
     dof: int
     dm: DmPartitionSummary | None = None
@@ -81,6 +92,7 @@ class DiagnosticsReport(Contract):
     svd: SvdSummary | None = None
     degeneracy_sets: list[DegeneracySet] = []
     jacobian: JacobianConditionSummary | None = None
+    scaling: ScalingSummary | None = None
 
 
 class _Component(Contract):

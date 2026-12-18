@@ -27,7 +27,12 @@ from idaes.core.util.diagnostics_tools import (
     DegeneracyHunter,
 )
 from idaes.core.util.diagnostics_tools.utils import vars_violating_bounds
-from idaes.core.util.model_statistics import greybox_block_set
+from idaes.core.util.model_statistics import greybox_block_set, large_residuals_set
+from idaes.core.util.scaling import (
+    extreme_jacobian_columns,
+    extreme_jacobian_rows,
+    get_jacobian,
+)
 from idaes_studio.contracts.diagnostics import (
     DegeneracySet,
     DiagnosticsReport,
@@ -35,6 +40,8 @@ from idaes_studio.contracts.diagnostics import (
     DmPartitionSummary,
     JacobianConditionSummary,
     KnownBenignItem,
+    ScaledItem,
+    ScalingSummary,
     SvdSummary,
     UnitDiagnosticOverlay,
     UnsupportedBlockItem,
@@ -269,6 +276,29 @@ def _degeneracy(model):
             yield DegeneracySet(equations=list(multipliers), multipliers=multipliers)
 
 
+def _scaling(model):
+    def worst(items, residual=False):
+        def severity(pair):
+            value = abs(pair[0])
+            return value if residual else max(value, 1 / value if value else math.inf)
+
+        return [
+            ScaledItem(name=component.name, value=value)
+            for value, component in sorted(items, key=severity, reverse=True)[:50]
+        ]
+
+    jac, nlp = get_jacobian(model, scaled=True)
+    limits = dict(scaled=True, large=1e4, small=1e-4, jac=jac, nlp=nlp)
+    residuals = large_residuals_set(model, tol=1e-5, return_residual_values=True)
+    return ScalingSummary(
+        badly_scaled_variables=worst(extreme_jacobian_columns(model, **limits)),
+        badly_scaled_constraints=worst(extreme_jacobian_rows(model, **limits)),
+        large_residuals=worst(
+            ((v, c) for c, v in residuals.items() if v is not None), residual=True
+        ),
+    )
+
+
 def run_diagnostics(
     m, scope="model", checks=("structural", "numerical"), options=None, residuals=None
 ):
@@ -305,6 +335,8 @@ def run_diagnostics(
                 )
             elif check == "numerical":
                 _numerical(model, toolbox, report)
+            elif check == "scaling":
+                report.scaling = _scaling(model)
             elif check == "svd":
                 report.svd = _svd(model, options)
             elif check in ("jacobian", "jacobian_cond"):

@@ -168,6 +168,22 @@ def run_solve_pipeline(
     """
 
     mode = mode or "simulate"
+    options = dict(options or {})
+    recovery = options.pop("studio_recovery", None)
+    if pipeline == "guided":
+        from idaes_studio.recovery.contracts import RecoveryPlan
+        from idaes_studio.recovery.ladder import run_guided
+
+        plan = RecoveryPlan.model_validate(recovery or {})
+        return runtime.solve(
+            m,
+            operation=lambda rt: run_guided(
+                m, rt, plan=plan, options=options, hooks=hooks, mode=mode,
+                require_duals=require_duals or mode == "optimize",
+            ),
+            mode=mode,
+            **job,
+        )
 
     def operation(rt):
         if pipeline not in ("auto", "direct", "homotopy"):
