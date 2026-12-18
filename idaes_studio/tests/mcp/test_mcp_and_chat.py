@@ -40,6 +40,7 @@ from idaes_studio.chat import providers
 from idaes_studio.cli import main
 from idaes_studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
 from idaes_studio.mcp.stdio_bridge import discover
+from idaes_studio.mcp.tools_costing import COSTING_TOOLS
 from idaes_studio.mcp.tools_databank import DATABANK_TOOLS
 from idaes_studio.server import create_app, get_token
 from idaes_studio.server.security import StudioGuard
@@ -51,6 +52,7 @@ from idaes_studio.workspace import (
 
 PATCH = dict(expected_rev=0, ops=[dict(op="set_spec", target="x", value=9)])
 RECOVERY_TOOLS = {
+    *COSTING_TOOLS,  # Extensions outside the original tool budget
     "recovery_run",
     "recovery_report",
     "convergence_advice",
@@ -160,6 +162,7 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
         ) as client:
             tools = await client.list_tools()
             assert {t.name for t in tools} == TOOLS | DATABANK_TOOLS
+            assert len([t for t in tools if t.name in COSTING_TOOLS and "properties" in t.input_schema]) == 5
             assert TOOLS - RECOVERY_TOOLS == TOOL_MODELS.keys()
             tools = [t for t in tools if t.name not in RECOVERY_TOOLS]
             assert len(tools) == 14
