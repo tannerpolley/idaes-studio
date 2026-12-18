@@ -10,6 +10,12 @@ import {
 import { useStudioStore } from "../../state/studioStore";
 import { plain } from "./labels";
 
+function appliedResult(status: string, message: string) {
+  return status === "converged"
+    ? "Applied — solved"
+    : "Applied — still not converged: " + plain(message);
+}
+
 export function useRecovery() {
   const active = useStudioStore((s) => s.activeJob);
   const preview = useStudioStore((s) => s.paretoPreviewSnapshot);
@@ -59,10 +65,14 @@ export function useRecovery() {
     // while waiting for the first progress event in that case.
     let current = true;
     let timer: ReturnType<typeof setTimeout>;
+    let reportReceived = false;
     async function finish() {
       const next = await recoveryApi.report(jobId!);
       if (!current) return;
+      reportReceived = true;
       setReport(next);
+      // Only remediation jobs retain an undo record while the solve runs.
+      if (undoId) setResult(appliedResult(next.status, next.message));
       const quick = await recoveryApi.advise({ depth: "quick" });
       if (current) {
         setAdvice(quick);
@@ -85,6 +95,7 @@ export function useRecovery() {
           }
         }
         if (current) {
+          if (undoId && !reportReceived) setResult("Applied");
           setError("Could not refresh recovery results.");
           setJobId(null);
         }
@@ -95,7 +106,7 @@ export function useRecovery() {
       current = false;
       clearTimeout(timer);
     };
-  }, [jobId, active]);
+  }, [jobId, active, undoId]);
   function run() {
     return perform(async () => {
       const response = await recoveryApi.run({ wait: false });
@@ -134,19 +145,33 @@ export function useRecovery() {
         expected_rev: advice.rev,
         expected_state_seq: advice.state_seq,
       });
-      const next = response.run?.report;
-      if (next) setReport(next);
-      const applied = response.status === "applied";
-      if (applied) setAdvice(undefined);
-      setResult(
-        !applied
-          ? "Not applied: " + plain(response.message)
-          : (next?.status ?? response.run?.status) === "converged"
-            ? "Applied — solved"
-            : "Applied — still not converged: " +
-              plain(next?.message ?? response.message),
-      );
-      setUndoId(applied ? response.remediation_id : undefined);
+      if (response.status !== "applied" && !response.patch?.ok) {
+        setResult("Not applied: " + plain(response.message));
+        return;
+      }
+      setAdvice(undefined);
+      setUndoId(response.remediation_id);
+      const run = response.run;
+      if (response.status === "failed") {
+        setResult("Applied — solve did not start: " + plain(response.message));
+      } else if (!run) {
+        setResult("Applied");
+      } else if (
+        run.job_id &&
+        (run.status === "queued" || run.status === "running")
+      ) {
+        setReport(undefined);
+        setJobId(run.job_id);
+        setResult("Applied — solving…");
+      } else {
+        if (run.report) setReport(run.report);
+        setResult(
+          appliedResult(
+            run.report?.status ?? run.status,
+            run.report?.message ?? response.message,
+          ),
+        );
+      }
     });
   }
   function undo() {

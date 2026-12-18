@@ -47,7 +47,10 @@ it("loads the latest report and focuses the selected equipment from grouped issu
   vi.mocked(recoveryApi.jobs).mockResolvedValue([
     { ...failed, status: "failed", failed_stage: "solve", ...failed.evidence },
   ]);
-  vi.spyOn(recoveryApi, "report").mockResolvedValue(failed as RecoveryReport);
+  const report = structuredClone(failed) as RecoveryReport;
+  report.stages.find((stage) => stage.scaling)!.scaling!.variables_scaled =
+    1230;
+  vi.spyOn(recoveryApi, "report").mockResolvedValue(report);
   const node = document.createElement("button");
   node.className = "react-flow__node";
   node.dataset.id = "H101";
@@ -58,7 +61,12 @@ it("loads the latest report and focuses the selected equipment from grouped issu
   expect(screen.getAllByRole("listitem")).toHaveLength(7);
   screen.getByText("✕ Failed");
   screen.getByText("– Not run");
-  screen.getByText("3.46e+8");
+  expect(screen.getByText("Variables scaled:").textContent).toBe(
+    "Variables scaled: 1230",
+  );
+  expect(screen.getByText("Scaled residual:").textContent).toBe(
+    "Scaled residual: 0.120",
+  );
   screen.getByText("Failed attempt kept for review");
   screen.getByText("Energy imbalance: 12 kW (limit 1 W)");
   click("Heater H101");
@@ -85,9 +93,10 @@ it("loads the latest report and focuses the selected equipment from grouped issu
   expect(termination("unexpected")).toBe("Solver stopped before converging");
 });
 it("requires inline approval for changes and sends the advice revision, then supports Undo", async () => {
-  const apply = vi
-    .spyOn(recoveryApi, "remediate")
-    .mockResolvedValue(remediation as RemediationResult);
+  const apply = vi.spyOn(recoveryApi, "remediate").mockResolvedValue({
+    ...remediation,
+    run: { ...remediation.run, status: "converged", report: converged },
+  } as RemediationResult);
   const rollback = vi.spyOn(recoveryApi, "rollback").mockResolvedValue({
     remediation_id: remediation.remediation_id,
     status: "rolled_back",
@@ -114,6 +123,83 @@ it("requires inline approval for changes and sends the advice revision, then sup
   });
   await screen.findByText("Restored.");
 });
+it.each([
+  ["queued", converged, "Applied — solved"],
+  ["running", failed, "Applied — still not converged: " + failed.message],
+] as const)(
+  "tracks a %s remediation solve until the report arrives",
+  async (status, report, result) => {
+    const job_id = remediation.run.job_id;
+    vi.spyOn(recoveryApi, "remediate").mockImplementation(async () => {
+      setStudio({ activeJob: { job_id, stage: "recovery:solve" } });
+      return {
+        ...remediation,
+        run: { ...remediation.run, status },
+      } as RemediationResult;
+    });
+    vi.spyOn(recoveryApi, "report").mockResolvedValue({
+      ...report,
+      job_id,
+    } as RecoveryReport);
+    await advise();
+    click("Rescale heater");
+    click("Apply");
+    await screen.findByText("Applied — solving…");
+    screen.getByText("◐ Running");
+    screen.getByRole("button", { name: "Undo" });
+    expect(recoveryApi.report).not.toHaveBeenCalled();
+    act(() => setStudio({ activeJob: null }));
+    await screen.findByText(result);
+    expect(recoveryApi.report).toHaveBeenCalledWith(job_id);
+    expect(recoveryApi.advise).toHaveBeenCalledTimes(2);
+    expect(recoveryApi.advise).toHaveBeenLastCalledWith({ depth: "quick" });
+    screen.getByText(report.message);
+  },
+);
+
+it("shows an applied change without claiming a solve when none was requested", async () => {
+  vi.spyOn(recoveryApi, "remediate").mockResolvedValue({
+    ...remediation,
+    run: null,
+  } as RemediationResult);
+  await advise();
+  click("Rescale heater");
+  click("Apply");
+  await screen.findByText("Applied");
+  screen.getByRole("button", { name: "Undo" });
+});
+
+it("keeps Undo when the patch succeeds but the solve cannot start", async () => {
+  vi.spyOn(recoveryApi, "remediate").mockResolvedValue({
+    ...remediation,
+    status: "failed",
+    patch: {
+      ok: true,
+      dry_run: false,
+      rev: 7,
+      state_seq: 19,
+      struct_hash: converged.struct_hash,
+    },
+    run: null,
+    message: "Solver unavailable.",
+  } as RemediationResult);
+  const rollback = vi.spyOn(recoveryApi, "rollback").mockResolvedValue({
+    remediation_id: remediation.remediation_id,
+    status: "rolled_back",
+    method: "snapshot",
+    message: "Restored.",
+  });
+  await advise();
+  click("Rescale heater");
+  click("Apply");
+  await screen.findByText("Applied — solve did not start: Solver unavailable.");
+  click("Undo");
+  expect(rollback).toHaveBeenCalledWith({
+    remediation_id: remediation.remediation_id,
+  });
+  await screen.findByText("Restored.");
+});
+
 it("refreshes advice after an HTTP conflict and authenticates the request", async () => {
   const fetcher = vi
     .fn()
@@ -170,6 +256,9 @@ it("follows live progress and restores a saved starting point only after confirm
     expect(button.hasAttribute("disabled")).toBe(true);
   act(() => setStudio({ activeJob: null }));
   await screen.findByText(converged.message);
+  expect(screen.getByText("Bound violations:").textContent).toBe(
+    "Bound violations: 0",
+  );
   expect(recoveryApi.report).toHaveBeenCalledWith(converged.job_id);
   expect(recoveryApi.advise).toHaveBeenCalledWith({ depth: "quick" });
   click("Restore");

@@ -47,7 +47,10 @@ function Metrics({
       <summary>Technical details</summary>
       {entries.map(([key, value]) => (
         <div key={key}>
-          {key}: <span className="rc-value">{value!.toPrecision(3)}</span>
+          {key}:{" "}
+          <span className="rc-value">
+            {Number.isInteger(value) ? String(value) : value!.toPrecision(3)}
+          </span>
         </div>
       ))}
       {term && <div>{termination(term)}</div>}
