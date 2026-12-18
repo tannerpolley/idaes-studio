@@ -1,0 +1,224 @@
+.tea {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  overflow: auto;
+  & p {
+    margin: 6px 10px;
+    color: var(--muted);
+  }
+  & h3 {
+    font-size: 14px;
+    margin: 10px 0;
+  }
+  & button {
+    height: 28px;
+    border-color: var(--border);
+    width: auto;
+  }
+  & .tea-primary {
+    color: var(--ink);
+    background: var(--accent);
+  }
+  & .tea-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  & .tea-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  & fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+  }
+  & .tea-editor {
+    flex: 0 0 clamp(258px, 32%, 360px);
+    overflow: auto;
+    background: var(--surface);
+    border-width: 0 1px 0 0;
+  }
+  & .tea-results {
+    min-width: 0;
+    flex: 1;
+    overflow: auto;
+    padding: 10px;
+  }
+  & .tea-results > fieldset {
+    margin-top: 14px;
+  }
+  & .tea-empty {
+    margin: auto;
+    padding: 20px;
+    text-align: center;
+    max-width: 420px;
+  }
+  & summary {
+    color: var(--text);
+    width: 100%;
+    justify-content: start;
+    padding: 0;
+    font-weight: 600;
+  }
+  & summary::before {
+    content: "▸";
+    color: var(--muted);
+  }
+  & details[open] > summary::before {
+    content: "▾";
+  }
+  & details {
+    border-top: 1px solid var(--border);
+    padding: 4px 0;
+  }
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: space-between;
+    margin: 5px 0;
+    flex-wrap: wrap;
+  }
+  & input:not([type="checkbox"]),
+  & select {
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font: inherit;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px;
+    width: 111px;
+  }
+  & input:not([type]),
+  & select {
+    flex: 1;
+    min-width: min(140px, 100%);
+  }
+  & input[type="checkbox"] {
+    margin-right: auto;
+  }
+  & .tea-source {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 9px;
+  }
+  & .tea-source input {
+    flex: 1;
+  }
+  & small {
+    display: inline-block;
+    color: var(--muted);
+    font: 11px/1.5 system-ui;
+    background: var(--raised);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  & .illustrative,
+  & .tea-warn {
+    color: var(--uc);
+  }
+  & [role="alert"] {
+    color: var(--danger);
+  }
+  & .tea-cards,
+  & .tea-pair,
+  & .tea-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+    gap: 6px;
+  }
+  & .tea-pair {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+    align-items: start;
+  }
+  & .tea-cards > div {
+    padding: 9px;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    overflow-wrap: anywhere;
+  }
+  & strong {
+    display: block;
+    color: var(--text);
+    font-size: 15px;
+  }
+  & strong span {
+    display: block;
+  }
+  & table {
+    color: var(--text);
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+    font-size: 12px;
+  }
+  & caption {
+    color: var(--text);
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 6px 0;
+  }
+  & th,
+  & td {
+    padding: 5px;
+    border-bottom: 1px solid var(--border);
+  }
+  & th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  & .tea-bar {
+    height: 5px;
+    background: var(--ok);
+    margin: 4px 0;
+  }
+  & .tea-axis {
+    background: linear-gradient(
+      to right,
+      transparent 49.6%,
+      currentColor 49.6% 50.4%,
+      transparent 50.4%
+    );
+    height: 10px;
+    padding-top: 1px;
+  }
+  & svg {
+    display: block;
+    width: 100%;
+    max-width: 740px;
+    fill: currentColor;
+    margin: auto;
+  }
+}
+@container (max-width:680px) {
+  .tea .tea-body {
+    display: block;
+    overflow: auto;
+  }
+  .tea .tea-editor,
+  .tea .tea-results {
+    overflow: visible;
+  }
+}

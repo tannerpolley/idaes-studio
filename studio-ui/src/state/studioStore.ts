@@ -66,7 +66,8 @@ export interface StudioState {
   openMenu: (typeof menus)[number] | null;
   activeRibbonTab: (typeof ribbonTabs)[number];
   ribbonCollapsed: boolean;
-  activeCenterTab: (typeof centerTabs)[number];
+  activeCenterTab: (typeof centerTabs)[number]
+    | "economics";
   activeResultSection: (typeof resultSections)[number];
   unitSystem: UnitSystem;
   aiDrawerOpen: boolean;

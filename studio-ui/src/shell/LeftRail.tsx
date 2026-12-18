@@ -1,3 +1,4 @@
+import { ChartNoAxesCombined } from "lucide-react";
 import { Blocks, Files, History, X } from "lucide-react";
 import { leftTabs, setStudio, useStudioStore } from "../state/studioStore";
 import { Slot, type Panels } from "./slots";
@@ -26,6 +27,8 @@ export function LeftRail({ panels }: { panels: Panels }) {
             </button>
           );
         })}
+        <button title="Economics &amp; TEA" aria-label="Economics &amp; TEA"
+          onClick={() => setStudio({ activeCenterTab: "economics" })}><ChartNoAxesCombined /></button>
       </nav>
       {leftRailOpen && (
         <section>
