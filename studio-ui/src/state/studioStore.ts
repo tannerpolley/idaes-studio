@@ -1,3 +1,4 @@
+import type { DynamicsView } from "../panels/dynamics/model";
 import { create } from "zustand";
 import type {
   InitializeFlowsheetInput,
@@ -35,6 +36,7 @@ export const centerTabs = [
   "Stream Table",
   "Results & Reports",
   "Examples",
+  "Dynamics",
 ] as const;
 export const resultSections = [
   "Convergence",
@@ -63,6 +65,7 @@ export type MultiSelection = {
 
 const savedSystem = localStorage.getItem("studio.unitSystem");
 export interface StudioState {
+  dynamics: DynamicsView;
   openMenu: (typeof menus)[number] | null;
   activeRibbonTab: (typeof ribbonTabs)[number];
   ribbonCollapsed: boolean;
@@ -110,6 +113,7 @@ export interface StudioState {
   connected: boolean;
 }
 export const initialState: StudioState = {
+  dynamics: {},
   openMenu: null,
   activeRibbonTab: "Flowsheet",
   ribbonCollapsed: false,
