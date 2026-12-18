@@ -79,6 +79,11 @@ def test_auth_draft_save_undo_rollback(custom, monkeypatch):
         assert response.status_code == 200, response.text
         result = response.json()
         assert result["status"] == "ok", result
+        import json
+
+        assert '"source": null' not in json.dumps(result["costing"])
+        assert "capacity_factor" not in result["costing"]["finance"]
+        assert result["kpis"]["total_capex"]["reason"] is None
         assert result["equipment"][0]["native"]["value"] == pytest.approx(603.1)
         assert result["expenses"][0]["annual_cost"]["value"] == pytest.approx(640)
         assert result["production"]["value"] == pytest.approx(2 * 3600 * 8000)

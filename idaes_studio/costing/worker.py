@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from pathlib import Path
 import sys
 from typing import get_args
@@ -54,7 +55,8 @@ def targets(m, fixed):
             ):
                 return
             value = pyo.value(obj, exception=False)
-            label = path.split(".")[-1].split("[")[0].replace("_", " ").capitalize()
+            label = re.sub(r"\[([^]]+)\]", r" (\1)", path.replace("_", " "))
+            label = re.sub(r"\.(?=[A-Za-z])", " · ", label).replace(",", ", ")
             results[path] = dict(
                 target=path,
                 label=label,
@@ -183,6 +185,10 @@ def execute(operation, project, scratch, document, request, stamp):
     info, handles = probe(costing.package, project, units)
     if not handles:
         raise ValueError(info["reason"])
+    allowed = {method["id"]: method["unit_ids"] for method in info["methods"]}
+    for unit_id, mapping in costing.units.items():
+        if unit_id not in allowed.get(mapping.method, ()):
+            raise ValueError(f"Incompatible method {mapping.method} on {unit_id}")
     prepare(m, spec, handles[1], solved=False)
     rates(m, spec, validate_only=True)
     if operation == "save":

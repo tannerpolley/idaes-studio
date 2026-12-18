@@ -162,11 +162,16 @@ def study(req, base, native, fixed, resolve):
                 else:
                     amount = ledger(draft, data)["kpis"][req.metric]
                     status = "undefined" if amount["value"] is None else "ok"
-            except (ValueError, ArithmeticError, RuntimeError) as exc:
+            except (Exception, KeyboardInterrupt) as exc:
+                interrupted = isinstance(exc, (TimeoutError, KeyboardInterrupt))
+                code = "INVALID_CASE"
+                if interrupted:
+                    code = "timeout" if isinstance(exc, TimeoutError) else "cancelled"
+                message = str(exc) or type(exc).__name__
                 status = "failed"
-                amount["reason"] = str(exc)
+                amount["reason"] = message
                 diagnostic = Diagnostic(
-                    stage="scenario", code="INVALID_CASE", message=str(exc)
+                    stage="scenario", code=code, message=message
                 ).model_dump()
         amount["provenance"] = sorted(set(template["provenance"]) | {"illustrative"})
         points.append(

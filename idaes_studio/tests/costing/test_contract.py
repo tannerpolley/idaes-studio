@@ -179,3 +179,80 @@ def test_failed_solve_retains_evidence(monkeypatch, spec):
     assert result["status"] == "failed" and all(
         v["value"] is None and v["reason"] for v in result["kpis"].values()
     )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "scope",
+        "product",
+        "units.C101",
+        "product.sale_price",
+        "utilities.power.rate",
+        "finance.discount_rate",
+        "finance.installation.factor",
+    ],
+)
+def test_caller_cannot_claim_library_default(spec, path):
+    item = spec
+    for part in path.split("."):
+        item = item[part]
+    item.update(provenance="library_default", source="Claimed default 2022")
+    if path == "product.sale_price":
+        item["value"] = 999
+    with pytest.raises(ValidationError, match="library_default"):
+        CostingSpec.model_validate(spec)
+
+
+def test_capacity_factor_wire_shape(spec):
+    finance = spec["finance"]
+    finance.pop("operating_hours")
+    finance["capacity_factor"] = dict(value=0.9, provenance="illustrative")
+    result = CostingSpec.model_validate(spec).model_dump(mode="json")
+    assert "operating_hours" not in result["finance"]
+    assert result["finance"]["capacity_factor"] == finance["capacity_factor"]
+
+
+def test_custom_registered_flow_rejected(spec):
+    from idaes.models.costing.SSLW import SSLWCosting
+    from idaes_studio.costing.builder import attach, collect
+
+    u = pyo.units
+    m = pyo.ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.U = b = UnitModelBlock()
+    b.power = pyo.Param(initialize=1, mutable=True, units=u.kW)
+    b.flow = pyo.Param(initialize=1, mutable=True, units=u.mol / u.s)
+    spec.update(
+        package="custom", units={"U": dict(method="purchase", kwargs={})}, utilities={}
+    )
+    spec["product"]["target"] = "U.flow"
+
+    def purchase(block):
+        cost = block.costing_package
+        block.capital_cost = pyo.Var(initialize=1, bounds=(0, None), units=u.USD_2018)
+        block.capital_cost_constraint = pyo.Constraint(
+            expr=block.capital_cost == 1 * u.USD_2018
+        )
+        cost.register_flow_type("electricity", 0.08 * u.USD_2018 / u.kWh)
+        cost.cost_flow(b.power, "electricity")
+
+    attach(m, spec, SSLWCosting, {"purchase": purchase})
+    with pytest.raises(ValueError, match="no operating flows"):
+        collect(m, spec, rates(m, spec), ["U"])
+
+
+def test_target_labels_distinguish_units_and_components():
+    from idaes_studio.costing.worker import targets
+
+    m = pyo.ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    for name in ("C101", "C102"):
+        b = UnitModelBlock()
+        setattr(m.fs, name, b)
+        b.flow_mol_comp = pyo.Var(
+            [0], ["benzene", "water"], initialize=1, units=pyo.units.mol / pyo.units.s
+        )
+    labels = [t["label"] for t in targets(m, {})]
+    assert len(set(labels)) == 4
+    assert "C101 · flow mol comp (0, benzene)" in labels

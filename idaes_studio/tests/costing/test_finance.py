@@ -208,3 +208,49 @@ def test_resolve_cache_and_timeout(spec, data):
         result["points"][0]["result"]["value"] / 2
     )
     assert result["points"][3]["diagnostic"]["code"] == "timeout"
+
+
+@pytest.mark.parametrize("interrupt", [None, TimeoutError, KeyboardInterrupt])
+def test_case_exception_preserves_points(spec, data, interrupt):
+    spec = CostingSpec.model_validate(spec).model_dump()
+    base = dict(rev=4, state_seq=10, costing=spec, diagnostics=[], **ledger(spec, data))
+    request = Sweep(
+        expected_rev=4,
+        metric="levelized_cost",
+        driver=dict(kind="spec", path="U.area"),
+        values=[1, 2, 3],
+    )
+
+    def resolve(draft, changes):
+        if interrupt:
+            raise interrupt()
+        return {3: data}[changes["U.area"]], []
+
+    result = study(request, base, data, {"U.area": 1}, resolve)
+    points = result["points"]
+    assert [p["status"] for p in points] == [
+        "ok",
+        "failed",
+        "not_run" if interrupt else "ok",
+    ]
+    assert result["counts"] == dict(
+        requested=3,
+        ok=1 if interrupt else 2,
+        failed=1,
+        undefined=0,
+        not_run=int(bool(interrupt)),
+    )
+    failed = points[1]
+    assert failed["result"]["value"] is None
+    assert failed["result"]["units"] == points[0]["result"]["units"]
+    assert failed["result"]["provenance"] == points[0]["result"]["provenance"]
+    assert failed["diagnostic"]["stage"] == "scenario"
+    assert (
+        failed["diagnostic"]["code"]
+        == {
+            None: "INVALID_CASE",
+            TimeoutError: "timeout",
+            KeyboardInterrupt: "cancelled",
+        }[interrupt]
+    )
+    assert failed["diagnostic"]["message"] == failed["result"]["reason"]
