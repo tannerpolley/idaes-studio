@@ -30,6 +30,7 @@ class _Expressions:
 
     def __init__(self):
         self.imports = set()
+        self.preamble = {}
         self.local = set()
         self.merge = False
         self.check_refs = False
@@ -50,6 +51,10 @@ class _Expressions:
         if tag == "$q":
             number, units = value[tag]
             return f"({number!r}, {render_units(units)})"
+        if tag == "$databank":
+            from .databank_codegen import render_databank
+
+            return render_databank(self, value[tag])
         if tag == "$ref":
             ref = value[tag]
             if ref in self.local:
@@ -159,7 +164,8 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
         indent = "    " if strategy == "auto" else ""
         targets = doc.initialization.get("targets") or list(doc.units)
         body.append(f"{indent}for name in {targets!r}:")
-        body.append(f"{indent}    fs.find_component(name).initialize()")
+        options = doc.initialization.get("options", {}) if strategy == "legacy" else {}
+        body.append(f"{indent}    fs.find_component(name).initialize(**{options!r})")
     body.extend(['if hasattr(hooks, "custom_scaling"):', "    hooks.custom_scaling(m)"])
     if doc.mode == "optimize":
         body.extend(_optimization(doc.optimization))
@@ -200,7 +206,7 @@ def _block(cls, config):
     return cls(**config)
 
 
-{checked_ref}
+{"".join(expr.preamble.values())}{checked_ref}
 {merge}
 def build_model():
     {statements}

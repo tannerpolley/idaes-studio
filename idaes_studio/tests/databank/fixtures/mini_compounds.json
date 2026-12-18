@@ -1,0 +1,1316 @@
+{
+  "compounds": {
+    "water": {
+      "aliases": [
+        "aquafina",
+        "distilled water",
+        "hydrogen oxide (H2O)",
+        "milli-q water",
+        "oxidane"
+      ],
+      "cas": "7732-18-5",
+      "cp_ig": {
+        "a": [
+          4.395,
+          -0.004186,
+          1.405e-05,
+          -1.564e-08,
+          6.32e-12
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          276370.0,
+          -2090.1,
+          8.125,
+          -0.014116,
+          9.3701e-06
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          273.16,
+          533.15
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          5.459,
+          0.30542,
+          647.13,
+          0.081
+        ],
+        "form": "perrys_105",
+        "source": "water_105",
+        "t_range": [
+          273.16,
+          333.15
+        ]
+      },
+      "family": "Water",
+      "formula": "H2O",
+      "hf_liq": {
+        "derivation": "hf_vap - hvap_298",
+        "source": "derived",
+        "units": "J/mol",
+        "value": -285790.21818690374
+      },
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": -241814.0
+      },
+      "hvap_298": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 43976.218186903745
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.01801528
+      },
+      "name": "Water",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.344
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 22064000.0
+      },
+      "psat": {
+        "A": 5.115640000000001,
+        "B": 1687.537,
+        "C": 230.17,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          273.2,
+          473.2
+        ]
+      },
+      "sf_liq": {
+        "derivation": "sf_vap + R ln(1e5 Pa / Psat(298.15 K)) - hvap_298/298.15",
+        "source": "derived",
+        "units": "J/mol/K",
+        "value": 69.90097276256097
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 188.724
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 373.15
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 647.14
+      },
+      "uniquac": {
+        "q": 1.4,
+        "r": 0.92,
+        "source": "chemsep"
+      }
+    },
+    "benzene": {
+      "aliases": [
+        "benzol",
+        "benzole",
+        "cyclohexatriene",
+        "pyrobenzole"
+      ],
+      "cas": "71-43-2",
+      "cp_ig": {
+        "a": [
+          3.551,
+          -0.006184,
+          0.00014365,
+          -1.9807e-07,
+          8.234e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          162940.0,
+          -344.94,
+          0.85562,
+          0.0,
+          0.0
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          278.68,
+          500.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          1.0259,
+          0.26666,
+          562.05,
+          0.28394
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          278.68,
+          562.05
+        ]
+      },
+      "family": "Aromatics",
+      "formula": "C6H6",
+      "hf_liq": {
+        "derivation": "hf_vap - hvap_298",
+        "source": "derived",
+        "units": "J/mol",
+        "value": 49073.013127880244
+      },
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 82880.0
+      },
+      "hvap_298": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 33806.986872119756
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.07811184
+      },
+      "name": "Benzene",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.209
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 4895000.0
+      },
+      "psat": {
+        "A": 3.9852299999999996,
+        "B": 1184.24,
+        "C": 217.57199999999997,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          279.64,
+          377.06
+        ]
+      },
+      "sf_liq": {
+        "derivation": "sf_vap + R ln(1e5 Pa / Psat(298.15 K)) - hvap_298/298.15",
+        "source": "derived",
+        "units": "J/mol/K",
+        "value": 173.07953068768495
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 269.3
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 353.24
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 562.05
+      },
+      "uniquac": {
+        "q": 2.4,
+        "r": 3.1878,
+        "source": "chemsep"
+      }
+    },
+    "toluene": {
+      "aliases": [
+        "benzene, methyl-",
+        "methacide",
+        "methylbenzene",
+        "toluol"
+      ],
+      "cas": "108-88-3",
+      "cp_ig": {
+        "a": [
+          3.866,
+          0.003558,
+          0.00013356,
+          -1.8659e-07,
+          7.69e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          140140.0,
+          -152.3,
+          0.695,
+          0.0,
+          0.0
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          178.18,
+          500.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          0.8792000000000001,
+          0.27136,
+          591.75,
+          0.29241
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          178.18,
+          591.75
+        ]
+      },
+      "family": "Aromatics",
+      "formula": "C7H8",
+      "hf_liq": {
+        "derivation": "hf_vap - hvap_298",
+        "source": "derived",
+        "units": "J/mol",
+        "value": 12079.609718434876
+      },
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 50170.0
+      },
+      "hvap_298": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 38090.39028156512
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.09213843
+      },
+      "name": "Toluene",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.264
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 4108000.0
+      },
+      "psat": {
+        "A": 4.05043,
+        "B": 1327.62,
+        "C": 217.62499999999997,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          286.44,
+          409.61
+        ]
+      },
+      "sf_liq": {
+        "derivation": "sf_vap + R ln(1e5 Pa / Psat(298.15 K)) - hvap_298/298.15",
+        "source": "derived",
+        "units": "J/mol/K",
+        "value": 220.44792440581435
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 320.99
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 383.79
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 591.75
+      },
+      "uniquac": {
+        "q": 2.968,
+        "r": 3.9228,
+        "source": "chemsep"
+      }
+    },
+    "ethanol": {
+      "aliases": [
+        "alcohol",
+        "ethyl alcohol",
+        "grain alcohol",
+        "methylcarbinol"
+      ],
+      "cas": "64-17-5",
+      "cp_ig": {
+        "a": [
+          4.396,
+          0.000628,
+          5.546e-05,
+          -7.024e-08,
+          2.685e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          102640.0,
+          -139.63,
+          -0.030341,
+          0.0020386,
+          0.0
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          159.05,
+          390.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          1.6288,
+          0.27469,
+          514.0,
+          0.23178
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          159.05,
+          514.0
+        ]
+      },
+      "family": "Alcohols and glycols",
+      "formula": "C2H6O",
+      "hf_liq": {
+        "derivation": "hf_vap - hvap_298",
+        "source": "derived",
+        "units": "J/mol",
+        "value": -277460.33673913835
+      },
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": -234950.0
+      },
+      "hvap_298": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 42510.33673913832
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.04606844
+      },
+      "name": "Ethanol",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.649
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 6148000.0
+      },
+      "psat": {
+        "A": 5.33675,
+        "B": 1648.22,
+        "C": 230.91799999999998,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          276.5,
+          369.54
+        ]
+      },
+      "sf_liq": {
+        "derivation": "sf_vap + R ln(1e5 Pa / Psat(298.15 K)) - hvap_298/298.15",
+        "source": "derived",
+        "units": "J/mol/K",
+        "value": 159.18917111168219
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 280.64
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 351.8
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 513.92
+      },
+      "uniquac": {
+        "q": 1.97,
+        "r": 2.11,
+        "source": "chemsep"
+      }
+    },
+    "methanol": {
+      "aliases": [
+        "carbinol",
+        "methyl alcohol",
+        "wood alcohol",
+        "wood spirit"
+      ],
+      "cas": "67-56-1",
+      "cp_ig": {
+        "a": [
+          4.714,
+          -0.006986,
+          4.211e-05,
+          -4.443e-08,
+          1.535e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          105800.0,
+          -362.23,
+          0.9379,
+          0.0,
+          0.0
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          175.47,
+          400.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          2.3266999999999998,
+          0.27073,
+          512.5,
+          0.24713
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          175.47,
+          512.5
+        ]
+      },
+      "family": "Alcohols and glycols",
+      "formula": "CH4O",
+      "hf_liq": {
+        "derivation": "hf_vap - hvap_298",
+        "source": "derived",
+        "units": "J/mol",
+        "value": -238819.12496069493
+      },
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": -200940.0
+      },
+      "hvap_298": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 37879.12496069494
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.03204186
+      },
+      "name": "Methanol",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.565
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 8097000.0
+      },
+      "psat": {
+        "A": 5.202769999999999,
+        "B": 1580.08,
+        "C": 239.49999999999997,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          262.59,
+          356.0
+        ]
+      },
+      "sf_liq": {
+        "derivation": "sf_vap + R ln(1e5 Pa / Psat(298.15 K)) - hvap_298/298.15",
+        "source": "derived",
+        "units": "J/mol/K",
+        "value": 127.59469143642163
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 239.88
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 337.69
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 512.64
+      },
+      "uniquac": {
+        "q": 1.43,
+        "r": 1.43,
+        "source": "chemsep"
+      }
+    },
+    "acetone": {
+      "aliases": [
+        "2-propanone",
+        "dimethyl ketone",
+        "methyl ketone",
+        "propan-2-one",
+        "propanone"
+      ],
+      "cas": "67-64-1",
+      "cp_ig": {
+        "a": [
+          5.126,
+          0.001511,
+          5.731e-05,
+          -7.177e-08,
+          2.728e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          200.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          135600.0,
+          -177.0,
+          0.2837,
+          0.000689,
+          0.0
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          178.45,
+          329.44
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          1.2332,
+          0.25886,
+          508.2,
+          0.2913
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          178.45,
+          508.2
+        ]
+      },
+      "family": "Aldehydes and ketones",
+      "formula": "C3H6O",
+      "hf_liq": {
+        "derivation": "hf_vap - hvap_298",
+        "source": "derived",
+        "units": "J/mol",
+        "value": -247054.58403654466
+      },
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": -215700.0
+      },
+      "hvap_298": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 31354.58403654468
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.05807914
+      },
+      "name": "Acetone",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.307
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 4700000.0
+      },
+      "psat": {
+        "A": 4.218400000000001,
+        "B": 1197.01,
+        "C": 228.05999999999997,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          247.38,
+          350.65
+        ]
+      },
+      "sf_liq": {
+        "derivation": "sf_vap + R ln(1e5 Pa / Psat(298.15 K)) - hvap_298/298.15",
+        "source": "derived",
+        "units": "J/mol/K",
+        "value": 200.03340650832183
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 295.4
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 329.22
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 508.1
+      },
+      "uniquac": {
+        "q": 2.336,
+        "r": 2.5735,
+        "source": "chemsep"
+      }
+    },
+    "hydrogen": {
+      "aliases": [
+        "dihydrogen",
+        "hydrogen (normal)",
+        "hydrogen gas",
+        "hydrogen molecule",
+        "molecular hydrogen"
+      ],
+      "cas": "1333-74-0",
+      "cp_ig": {
+        "a": [
+          2.883,
+          0.003681,
+          -7.72e-06,
+          6.92e-09,
+          -2.13e-12
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          5.414,
+          0.34893,
+          33.19,
+          0.2706
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          13.95,
+          33.19
+        ]
+      },
+      "family": "Light gases and inorganics",
+      "formula": "H2",
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 0.0
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.0020158800000000003
+      },
+      "name": "Hydrogen",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": -0.215993
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 1313000.0
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 130.571
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 20.39
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 33.19
+      },
+      "uniquac": {
+        "q": 0.5516,
+        "r": 0.4092,
+        "source": "chemsep"
+      }
+    },
+    "methane": {
+      "aliases": [
+        "R 50",
+        "R 50 (refrigerant)",
+        "marsh gas",
+        "methyl hydride"
+      ],
+      "cas": "74-82-8",
+      "cp_ig": {
+        "a": [
+          4.568,
+          -0.008975,
+          3.631e-05,
+          -3.407e-08,
+          1.091e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          2.9214,
+          0.28976,
+          190.56,
+          0.28881
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          90.69,
+          190.56
+        ]
+      },
+      "family": "Alkanes",
+      "formula": "CH4",
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": -74520.0
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.016042459999999998
+      },
+      "name": "Methane",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.011
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 4599000.0
+      },
+      "psat": {
+        "A": 3.768700000000001,
+        "B": 395.744,
+        "C": 266.681,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          92.64,
+          120.59
+        ]
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 186.27
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 111.66
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 190.56
+      },
+      "uniquac": {
+        "q": 1.152,
+        "r": 1.1239,
+        "source": "chemsep"
+      }
+    },
+    "carbon_dioxide": {
+      "aliases": [
+        "carbon oxide",
+        "carbonic acid gas",
+        "carbonic anhydride",
+        "dry ice"
+      ],
+      "cas": "124-38-9",
+      "cp_ig": {
+        "a": [
+          3.259,
+          0.001356,
+          1.502e-05,
+          -2.374e-08,
+          1.056e-11
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          -8304300.0,
+          104370.0,
+          -433.33,
+          0.60052,
+          0.0
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          220.0,
+          290.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          2.768,
+          0.26212,
+          304.21,
+          0.2908
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          216.58,
+          304.21
+        ]
+      },
+      "family": "Light gases and inorganics",
+      "formula": "CO2",
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": -393510.0
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.0440095
+      },
+      "name": "Carbon dioxide",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.223621
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 7383000.0
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 213.677
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 304.21
+      },
+      "uniquac": {
+        "q": 1.292,
+        "r": 1.2986,
+        "source": "chemsep"
+      }
+    },
+    "nitrogen": {
+      "aliases": [
+        "diatomic nitrogen",
+        "dinitrogen",
+        "molecular nitrogen",
+        "nitrogen gas",
+        "nitrogen molecule"
+      ],
+      "cas": "7727-37-9",
+      "cp_ig": {
+        "a": [
+          3.539,
+          -0.000261,
+          7e-08,
+          1.57e-09,
+          -9.9e-13
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          281970.0,
+          -12281.0,
+          248.0,
+          -2.2182,
+          0.0074902
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          63.15,
+          112.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          3.2091,
+          0.2861,
+          126.2,
+          0.2966
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          63.15,
+          126.2
+        ]
+      },
+      "family": "Light gases and inorganics",
+      "formula": "N2",
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 0.0
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.0280134
+      },
+      "name": "Nitrogen",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.037
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 3398000.0
+      },
+      "psat": {
+        "A": 3.6194699999999997,
+        "B": 255.68,
+        "C": 266.54999999999995,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          60.81,
+          83.65
+        ]
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 191.5
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 77.35
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 126.2
+      },
+      "uniquac": {
+        "q": 1.088,
+        "r": 1.0415,
+        "source": "chemsep"
+      }
+    },
+    "oxygen": {
+      "aliases": [
+        "dioxygen",
+        "molecular oxygen",
+        "oxygen gas",
+        "oxygen molecule",
+        "pure oxygen"
+      ],
+      "cas": "7782-44-7",
+      "cp_ig": {
+        "a": [
+          3.63,
+          -0.001794,
+          6.58e-06,
+          -6e-09,
+          1.79e-12
+        ],
+        "form": "rpp5",
+        "source": "poling_cp",
+        "t_range": [
+          50.0,
+          1000.0
+        ]
+      },
+      "cp_liq": {
+        "c": [
+          175430.0,
+          -6152.3,
+          113.92,
+          -0.92382,
+          0.0027963
+        ],
+        "form": "perrys_100",
+        "source": "perry_2_153",
+        "t_range": [
+          54.36,
+          142.0
+        ]
+      },
+      "dens_liq": {
+        "c": [
+          3.9143000000000003,
+          0.28772,
+          154.58,
+          0.2924
+        ],
+        "form": "perrys_105",
+        "source": "perry_105",
+        "t_range": [
+          54.35,
+          154.58
+        ]
+      },
+      "family": "Light gases and inorganics",
+      "formula": "O2",
+      "hf_vap": {
+        "source": "chemsep",
+        "units": "J/mol",
+        "value": 0.0
+      },
+      "mw": {
+        "source": "chemsep",
+        "units": "kg/mol",
+        "value": 0.0319988
+      },
+      "name": "Oxygen",
+      "omega": {
+        "source": "chemsep",
+        "units": "dimensionless",
+        "value": 0.022
+      },
+      "pc": {
+        "source": "chemsep",
+        "units": "Pa",
+        "value": 5043000.0
+      },
+      "psat": {
+        "A": 3.8163400000000003,
+        "B": 319.013,
+        "C": 266.7,
+        "form": "rpp5_antoine",
+        "source": "poling_antoine",
+        "t_range": [
+          64.29,
+          97.2
+        ]
+      },
+      "sf_vap": {
+        "source": "chemsep",
+        "units": "J/mol/K",
+        "value": 205.043
+      },
+      "tb": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 90.17
+      },
+      "tc": {
+        "source": "chemsep",
+        "units": "K",
+        "value": 154.58
+      },
+      "uniquac": {
+        "q": 0.94,
+        "r": 0.857,
+        "source": "chemsep"
+      }
+    }
+  },
+  "excluded": [],
+  "generated_by": "idaes_studio.databank.curate",
+  "sources": {
+    "chemsep": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "Artistic-2.0",
+      "path": "chemicals/Misc/ChemSep8.32.xml",
+      "repo": "CalebBell/chemicals",
+      "sha256": "78b3e0c6408ff35f3b75fb71a1fdd70bb8e967d8996b49452a4a9fa2dd567c76",
+      "title": "ChemSep8.32"
+    },
+    "identifiers": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Identifiers/chemical identifiers example user db.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "4ebccb034b0ad9b4bba66d194df1b8d2c62d12303a126588dc7dfb4280df25aa",
+      "title": "chemical identifiers example user db"
+    },
+    "inorganic": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Identifiers/Inorganic db.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "05e38f7ec8fa928e2d819ad744dac2931e78e9ae0781bf8ee03f2b3367305bce",
+      "title": "Inorganic db"
+    },
+    "perry_105": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Density/Perry Parameters 105.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "c96ed248229ae57cfc817ad3e985617062488d8a64de899fbf2eae141d5554ad",
+      "title": "Perry Parameters 105"
+    },
+    "perry_2_153": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Heat Capacity/Perry_Table_2-153_DIPPR_100.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "d5269e2bacdb343348003a00c8c2dea599e650291c1391e48957d0ffb24f9f47",
+      "title": "Perry_Table_2-153_DIPPR_100"
+    },
+    "poling_antoine": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Vapor Pressure/Antoine Collection Poling.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "6944a8497f104667c1bf5b7494fa08442aff1592c5ed8a72707aa37c5b266290",
+      "title": "Antoine Collection Poling"
+    },
+    "poling_cp": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Heat Capacity/PolingDatabank.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "9c707a81eb8896afc32cae53222b5596dabf98f318f6f26d97193016fe8f436b",
+      "title": "PolingDatabank"
+    },
+    "pubchem": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Identifiers/chemical identifiers pubchem small.tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "9afa9def322716bc9360e21d1833724e4395897ef02cffa170dddb136b3e6af7",
+      "title": "chemical identifiers pubchem small"
+    },
+    "water_105": {
+      "commit": "cb3d4bfabd9047f49e742540fd2312ad81759e62",
+      "license": "BSD-3-Clause",
+      "path": "idaes/models/properties/modular_properties/examples/CO2_H2O_Ideal_VLE.py",
+      "repo": "IDAES/idaes-pse",
+      "sha256": "3cd94aa903d1844df701b04c07711053a3ecf6ada3f7d1b610864fc2c3993007",
+      "title": "CO2_H2O_Ideal_VLE"
+    },
+    "yaws": {
+      "commit": "e79047588b30cfabc564c79fb26d760c746877d7",
+      "license": "MIT",
+      "path": "chemicals/Reactions/Yaws Hf S0 (g).tsv",
+      "repo": "CalebBell/chemicals",
+      "sha256": "712cf834fc9676eacb00c7079510369ecbbf9cd39258b1fade0014ba3b89b2d7",
+      "title": "Yaws Hf S0 (g)"
+    }
+  },
+  "version": "2026.12.0"
+}

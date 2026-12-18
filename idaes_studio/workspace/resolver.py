@@ -104,6 +104,8 @@ def directive(value: dict) -> str | None:
             and isfinite(q[0])
         ):
             return "$q"
+    if set(value) == {"$databank"} and isinstance(value["$databank"], dict):
+        return "$databank"
     if (
         set(value) in ({"$ref"}, {"$ref", "$override"})
         and isinstance(value["$ref"], str)
@@ -131,6 +133,15 @@ def resolve_config(config, project_dir=None, *, bindings=None):
         if tag == "$q":
             number, units = value[tag]
             return number, parse_units(units)
+        if tag == "$databank":
+            from pydantic import ValidationError
+
+            from ..databank.expand import materialize_config
+
+            try:
+                return materialize_config(value[tag])
+            except ValidationError as exc:
+                raise ValueError(str(exc)) from exc
         if tag == "$ref":
             ref = value[tag]
             if bindings is not None and ref in bindings:
