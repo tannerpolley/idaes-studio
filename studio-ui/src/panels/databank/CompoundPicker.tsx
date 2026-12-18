@@ -4,14 +4,20 @@ import {
   type CompoundsPage,
   type DatabankInfo,
 } from "../../api/databank";
-import { componentLabel, label } from "../../utils/engineeringFormat";
+import { label } from "../../utils/engineeringFormat";
 import { CompoundDetails } from "./CompoundDetails";
 export function CompoundPicker({
   info,
+  helmholtzOnly,
+  nameOf,
+  onResults,
   selected,
   onChange,
 }: {
   info: DatabankInfo;
+  helmholtzOnly: boolean;
+  nameOf: (id: string) => string;
+  onResults: (items: CompoundsPage["items"]) => void;
   selected: string[];
   onChange: (ids: string[]) => void;
 }) {
@@ -20,18 +26,37 @@ export function CompoundPicker({
     [offset, setOffset] = useState(0);
   const [page, setPage] = useState<CompoundsPage | null>(),
     [open, setOpen] = useState("");
+  const references = helmholtzOnly || family === "reference";
+  const query = q.trim().toLowerCase();
+  const fluids = info.helmholtz_fluids.filter(
+    ({ id, name }) =>
+      id.toLowerCase().includes(query) || name.toLowerCase().includes(query),
+  );
   useEffect(() => {
+    if (references) return;
     const c = new AbortController();
     setPage(undefined);
     searchCompounds({ q, family, limit: 50, offset }, c.signal)
       .then((p) => {
-        if (!c.signal.aborted) setPage(p);
+        if (c.signal.aborted) return;
+        setPage(p);
+        onResults(p.items);
       })
       .catch(() => {
         if (!c.signal.aborted) setPage(null);
       });
     return () => c.abort();
-  }, [q, family, offset]);
+  }, [q, family, offset, references, onResults]);
+  const items: (
+    CompoundsPage["items"][number] | DatabankInfo["helmholtz_fluids"][number]
+  )[] = references
+    ? fluids
+    : [
+        ...(page?.items ?? []),
+        ...(!family && !offset && query
+          ? fluids.filter((f) => !page?.items.some((c) => c.id === f.id))
+          : []),
+      ];
   const remove = (id: string) => onChange(selected.filter((s) => s !== id));
   return (
     <>
@@ -40,10 +65,10 @@ export function CompoundPicker({
         {selected.map((id) => (
           <button
             key={id}
-            aria-label={"Remove " + componentLabel(id)}
+            aria-label={"Remove " + nameOf(id)}
             onClick={() => remove(id)}
           >
-            {componentLabel(id)} ×
+            {nameOf(id)} ×
           </button>
         ))}
       </div>
@@ -52,7 +77,11 @@ export function CompoundPicker({
           Search compounds
           <input
             type="search"
-            placeholder="Name, formula or CAS number"
+            placeholder={
+              references
+                ? "Reference fluid name"
+                : "Name, formula or CAS number"
+            }
             value={q}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -63,13 +92,15 @@ export function CompoundPicker({
         <label>
           Family
           <select
-            value={family}
+            disabled={helmholtzOnly}
+            value={references ? "reference" : family}
             onChange={(e) => {
               setFamily(e.target.value);
               setOffset(0);
             }}
           >
             <option value="">All families</option>
+            <option value="reference">Reference fluids</option>
             {info.families.map((f) => (
               <option key={f} value={f}>
                 {label(f)}
@@ -78,9 +109,9 @@ export function CompoundPicker({
           </select>
         </label>
       </div>
-      {!page ? (
+      {!references && !page ? (
         <p>{page === null ? "Could not load compounds." : "Searching…"}</p>
-      ) : !page.total ? (
+      ) : !items.length ? (
         <p>No matching compounds.</p>
       ) : (
         <>
@@ -96,24 +127,33 @@ export function CompoundPicker({
                 </tr>
               </thead>
               <tbody>
-                {page.items.map((c) => {
+                {items.map((c) => {
                   const active = selected.includes(c.id);
+                  const data = "formula" in c ? c : undefined;
                   return (
                     <Fragment key={c.id}>
                       <tr>
                         <th>
-                          <button
-                            aria-expanded={open === c.id}
-                            onClick={() => setOpen(open === c.id ? "" : c.id)}
-                          >
-                            {open === c.id ? "▾" : "▸"} {c.name}
-                          </button>
+                          {data ? (
+                            <button
+                              aria-expanded={open === c.id}
+                              onClick={() => setOpen(open === c.id ? "" : c.id)}
+                            >
+                              {open === c.id ? "▾" : "▸"} {c.name}
+                            </button>
+                          ) : (
+                            c.name
+                          )}
                         </th>
-                        <td>{c.formula}</td>
-                        <td>{c.cas}</td>
+                        <td>{data?.formula ?? "—"}</td>
+                        <td>{data?.cas ?? "—"}</td>
                         <td>
                           <span className="db-tag">
-                            {c.liquid_data ? "Liquid data" : "Gas only"}
+                            {!data
+                              ? "Reference fluid"
+                              : data.liquid_data
+                                ? "Liquid data"
+                                : "Gas only"}
                           </span>
                         </td>
                         <td>
@@ -128,7 +168,7 @@ export function CompoundPicker({
                           </button>
                         </td>
                       </tr>
-                      {open === c.id && (
+                      {data && open === c.id && (
                         <tr>
                           <td colSpan={5}>
                             <CompoundDetails id={c.id} sources={info.sources} />
@@ -141,7 +181,7 @@ export function CompoundPicker({
               </tbody>
             </table>
           </div>
-          {page.total > 50 && (
+          {!references && page && page.total > 50 && (
             <div className="db-row">
               <button disabled={!offset} onClick={() => setOffset(offset - 50)}>
                 Previous

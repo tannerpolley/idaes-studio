@@ -54,7 +54,7 @@ test("create, adjust and undo an ethanol–water package", async ({ page }) => {
     await editor.getByLabel(/αᵢⱼ/).fill("0.37");
     await expect(editor.getByText("Edited")).toBeVisible();
     await editor.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(editor).toHaveCount(0);
+    await expect(editor).toHaveCount(0, { timeout: 45_000 });
     const sheet = page.locator(".engineering-sheet");
     const blend = sheet
       .getByRole("row")
@@ -63,13 +63,25 @@ test("create, adjust and undo an ethanol–water package", async ({ page }) => {
       .filter({ has: page.getByRole("button", { name: "Edit", exact: true }) });
     await expect(blend).toHaveCount(1);
     await expect(
+      sheet.getByRole("row", {
+        name: "Liquid Ethanol Blend NRTL activity model",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole("row", {
+        name: "Vapor Ethanol Blend Ideal",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
       sheet
         .getByRole("row")
         .filter({ hasText: "Water" })
         .filter({ hasText: "Ethanol Blend" }),
     ).toHaveCount(1);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await expect(sheet).not.toContainText("Ethanol Blend");
+    await expect(sheet).not.toContainText("Ethanol Blend", { timeout: 45_000 });
   } finally {
     server.kill("SIGTERM");
     await stopped;

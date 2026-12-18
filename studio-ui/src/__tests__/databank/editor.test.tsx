@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import {
   type PackageSpec,
@@ -28,6 +29,16 @@ const compound = {
   liquid_data: true,
   activity_data: true,
   helmholtz: true,
+};
+const aromatic = {
+  ...compound,
+  id: "c_1_2_4_trimethylbenzene",
+  name: "1,2,4-trimethylbenzene",
+  helmholtz: false,
+};
+const refrigerant = {
+  id: "1_1_1_2_tetrafluoroethane",
+  name: "1,1,1,2-Tetrafluoroethane",
 };
 const methods = [
   "ideal",
@@ -70,7 +81,9 @@ const response = (draft: PackageSpec): ValidationResult => ({
   },
   bips: [
     {
-      pair: ["ethanol", "water"],
+      pair: draft.components.includes(aromatic.id)
+        ? ["water", aromatic.id]
+        : ["ethanol", "water"],
       source: "Handbook",
       cells: {
         alpha: {
@@ -83,17 +96,24 @@ const response = (draft: PackageSpec): ValidationResult => ({
     },
   ],
 });
-const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
+const respond = async (path: string, init: RequestInit) => {
   const json = Response.json;
   if (path.endsWith("/info"))
     return json({
       methods,
       families: ["polar"],
       sources: [],
-      helmholtz_fluids: [],
+      helmholtz_fluids: [refrigerant],
       version: "1",
     });
-  if (path.includes("compounds?")) return json({ items: [compound], total: 1 });
+  if (path.endsWith("/" + aromatic.id)) return json(aromatic);
+  if (path.includes("compounds?")) {
+    const q = new URL(path, "http://localhost").searchParams.get("q") ?? "";
+    const items = [compound, aromatic].filter((c) =>
+      c.name.toLowerCase().includes(q.toLowerCase()),
+    );
+    return json({ items, total: items.length });
+  }
   if (path.endsWith("/water"))
     return json({
       ...compound,
@@ -105,7 +125,7 @@ const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
           value: 42,
           t_range: [250, 400],
           derived: true,
-          source: "Handbook",
+          source: "derived",
         },
       ],
     });
@@ -114,8 +134,10 @@ const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
   if (path.endsWith("/validate"))
     return json(response(JSON.parse(String(init.body)).spec));
   return new Response("REV_CONFLICT API", { status: 409 });
-});
+};
+const fetchMock = vi.fn(respond);
 beforeEach(() => {
+  fetchMock.mockImplementation(respond);
   setStudio(initialState, true);
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -188,7 +210,8 @@ it("shows only engineering text including details, issues and interactions", asy
   const { container } = render(<CompoundsView />);
   fireEvent.click(await screen.findByText("Edit"));
   fireEvent.click(await screen.findByRole("button", { name: /▸ Water/ }));
-  await screen.findByText("Derived");
+  const derived = await screen.findByText("Derived");
+  expect(derived.closest("tr")?.lastElementChild?.textContent).toBe("—");
   await screen.findByText("Check temperature limits.");
   screen.getByText("Not in databank — treated as ideal");
   expect(container.textContent).not.toMatch(BANNED);
@@ -219,14 +242,11 @@ it("writes only changed fields, resets the last override and converts pressure",
   await waitFor(() => expect((alpha as HTMLInputElement).value).toBe("0.3"));
 });
 it("blocks invalid packages", async () => {
-  fetchMock
-    .mockImplementationOnce(async () =>
-      Response.json({ methods, families: [], sources: [] }),
-    )
-    .mockImplementationOnce(async () => Response.json({ total: 0, items: [] }))
-    .mockImplementationOnce(async () =>
-      Response.json({ ...response(spec), ok: false }),
-    );
+  fetchMock.mockImplementation(async (path, init) =>
+    path.endsWith("/validate")
+      ? Response.json({ ...response(spec), ok: false })
+      : respond(path, init),
+  );
   render(<PackageEditor existing={existing} onClose={vi.fn()} />);
   await screen.findByText("Check temperature limits.");
   expect(button("Apply").disabled).toBe(true);
@@ -242,3 +262,103 @@ it("reports revision conflicts without exposing server text", async () => {
   );
   expect(container.textContent).not.toMatch(BANNED);
 });
+
+it("labels each phase independently and omits absent equations from the package summary", async () => {
+  const components = [aromatic.id, "water"];
+  fetchMock.mockImplementation(async (path, init) =>
+    path.includes("compounds?")
+      ? Response.json({ items: [], total: 0 })
+      : path.endsWith("/packages")
+        ? Response.json({
+            rev: 0,
+            packages: [
+              { name: "blend", spec: { ...spec, phases: "VL", components } },
+            ],
+          })
+        : respond(path, init),
+  );
+  setStudio({
+    manifest: {
+      rev: 0,
+      struct_hash: "",
+      property_packages: [
+        {
+          ...existing,
+          components,
+          phases: [
+            { name: "Vap", kind: "vapor", eos: "ideal" },
+            { name: "Liq", kind: "liquid", eos: "other" },
+            { name: "Sol", kind: "solid" },
+          ],
+        },
+      ],
+      reaction_packages: [],
+      units: [],
+    },
+  });
+  render(<CompoundsView />);
+  await screen.findByText("Ideal, NRTL activity model");
+  screen.getByRole("row", { name: "Vapor Blend Ideal" });
+  screen.getByRole("row", { name: "Liquid Blend NRTL activity model" });
+  await screen.findByText(aromatic.name);
+  fireEvent.click(button("Edit"));
+  await screen.findByRole("button", { name: "Remove " + aromatic.name });
+});
+it("retains chemical punctuation in chips and coefficient labels after changing search", async () => {
+  render(<PackageEditor onClose={vi.fn()} />);
+  for (const c of [compound, aromatic]) {
+    const row = await screen.findByRole("row", { name: new RegExp(c.name) });
+    fireEvent.click(within(row).getByText("Add"));
+  }
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "water" },
+  });
+  expect(button("Remove " + aromatic.name).textContent).toBe(
+    aromatic.name + " ×",
+  );
+  const pair = "Water / " + aromatic.name;
+  await screen.findByText(pair);
+  screen.getByLabelText(pair + " αᵢⱼ");
+  screen.getByLabelText(pair + " aᵢⱼ");
+  expect(screen.queryByText(/C 1 2 4 Trimethylbenzene/)).toBeNull();
+});
+it.each([false, true])(
+  "selects a reference-only fluid with Helmholtz selected first: %s",
+  async (first) => {
+    fetchMock.mockImplementation(async (path, init) =>
+      path.endsWith("/info")
+        ? Response.json({
+            methods: methods.map((m) => ({ ...m, available: true })),
+            families: [],
+            sources: [],
+            helmholtz_fluids: [refrigerant],
+          })
+        : respond(path, init),
+    );
+    render(<PackageEditor onClose={vi.fn()} />);
+    const radio = await screen.findByRole("radio", { name: /Reference fluid/ });
+    if (first) fireEvent.click(radio);
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: first ? "1_1_1_2" : "TETRAFLUORO" },
+    });
+    const row = await screen.findByRole("row", {
+      name: /1,1,1,2-Tetrafluoroethane/,
+    });
+    within(row).getByText("Reference fluid");
+    fireEvent.click(within(row).getByText("Add"));
+    if (!first) fireEvent.click(radio);
+    await waitFor(() =>
+      expect(drafts().at(-1)).toMatchObject({
+        method: "helmholtz",
+        components: [refrigerant.id],
+      }),
+    );
+    fireEvent.click(button("Remove " + refrigerant.name));
+    screen.getByText("Compounds · 0 selected");
+    expect(
+      fetchMock.mock.calls.some(([path]) =>
+        path.endsWith("/" + refrigerant.id),
+      ),
+    ).toBe(false);
+  },
+);

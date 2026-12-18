@@ -1,6 +1,5 @@
 import { NumberField } from "./RangeFields";
 import type { BipRecord, BipRow, SourceInfo } from "../../api/databank";
-import { componentLabel } from "../../utils/engineeringFormat";
 import { sourceLabel } from "./labels";
 const headers = {
   kij: "kᵢⱼ",
@@ -12,11 +11,13 @@ const headers = {
 };
 type Field = keyof typeof headers;
 export function InteractionTable({
+  nameOf,
   rows,
   overrides,
   sources,
   onChange,
 }: {
+  nameOf: (id: string) => string;
   rows: BipRow[];
   overrides: BipRecord[];
   sources: SourceInfo[];
@@ -42,7 +43,7 @@ export function InteractionTable({
           </thead>
           <tbody>
             {rows.map(({ pair, cells, source }) => {
-              const name = pair.map(componentLabel).join(" / ");
+              const name = pair.map(nameOf).join(" / ");
               const record = overrides.find(
                 (r) => r.pair[0] === pair[0] && r.pair[1] === pair[1],
               );
@@ -54,7 +55,7 @@ export function InteractionTable({
                 onChange(Object.keys(next).length > 1 ? [...rest, next] : rest);
               }
               return (
-                <tr key={name}>
+                <tr key={pair.join(":")}>
                   <th>{name}</th>
                   {fields.map((k) => {
                     const cell = cells[k];
