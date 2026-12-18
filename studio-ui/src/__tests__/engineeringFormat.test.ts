@@ -35,6 +35,29 @@ it.each([
   ["fs.S.split_fraction[0.0,purge]", "Purge Split Fraction"],
   ["ECON.h2_loss", "Hydrogen Purge Loss"],
   ["fs.C.work[0.0]", "Shaft Work"],
+  [
+    "fs.feed.properties[0.0].flow_mass_phase_comp[Liq,H2O]",
+    "Liquid H₂O Mass Flow",
+  ],
+  ["fs.RO.A_comp[0.0,H2O]", "H₂O Water Permeability"],
+  ["fs.RO.B_comp[0.0,NaCl]", "NaCl Salt Permeability"],
+  ["fs.RO.feed_side.velocity[0.0,0.0]", "Feed Side Inlet Velocity"],
+  ["fs.RO.feed_side.velocity[0.0,1.0]", "Feed Side Outlet Velocity"],
+  ["fs.RO.feed_side.velocity[0.0,0.5]", "Feed Side x = 0.5 Velocity"],
+  [
+    "fs.RO.feed_side.properties_interface[0.0,0.0].conc_mass_phase_comp[Liq,NaCl]",
+    "Feed Side Interface Inlet Liquid NaCl Concentration",
+  ],
+  [
+    "fs.RO.feed_side.properties_interface[0.0,1.0].conc_mass_phase_comp[Liq,NaCl]",
+    "Feed Side Interface Outlet Liquid NaCl Concentration",
+  ],
+  ["fs.col.tray[3].heat_duty[0.0]", "Tray 3 Heat Duty"],
+  ["fs.col.tray[4].heat_duty[0.0]", "Tray 4 Heat Duty"],
+  ["fs.SX.aqueous[0.0,1].flow_vol", "Aqueous 1 Volumetric Flow"],
+  ["fs.SX.aqueous[0.0,2].flow_vol", "Aqueous 2 Volumetric Flow"],
+  ["fs.SX.aqueous[0.0,1].conc_mass_comp[Ce]", "Aqueous 1 Ce Concentration"],
+  ["mass_frac_phase_comp[Liq,NaCl]", "Liquid NaCl Mass Fraction"],
 ])("labels %s", (path, name) => expect(label(path)).toBe(name));
 it("identifies package and internal properties", () => {
   for (const path of [

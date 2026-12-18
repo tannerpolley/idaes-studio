@@ -73,3 +73,65 @@ def test_history(project, monkeypatch):
         check(9, 2, 0)
         post(client, "reload")
         check(9, 0, 0)
+
+
+@pytest.mark.component
+def test_solver_config_published_and_preserved(project):
+    with client_for(project) as client:
+        model = client.get("/api/model").json()
+        assert model["topology"]["solver"] == {}
+        rev = model["rev"]
+        post(
+            client,
+            "patch",
+            expected_rev=rev,
+            ops=[
+                dict(
+                    op="update_solver_config",
+                    config={
+                        "name": "ipopt",
+                        "options": {
+                            "tol": 1e-10,
+                            "bound_relax_factor": 1e-10,
+                            "max_iter": 200,
+                        },
+                    },
+                )
+            ],
+        )
+        solver = client.get("/api/model").json()["topology"]["solver"]
+        assert solver == {
+            "name": "ipopt",
+            "options": {
+                "tol": 1e-10,
+                "bound_relax_factor": 1e-10,
+                "max_iter": 200,
+            },
+        }
+        rev = client.get("/api/status").json()["rev"]
+        post(
+            client,
+            "patch",
+            expected_rev=rev,
+            ops=[
+                dict(
+                    op="update_solver_config",
+                    config={
+                        "options": {
+                            **solver["options"],
+                            "max_iter": 500,
+                            "tol": 1e-8,
+                        }
+                    },
+                )
+            ],
+        )
+        updated = client.get("/api/model").json()["topology"]["solver"]
+        assert updated == {
+            "name": "ipopt",
+            "options": {
+                "tol": 1e-8,
+                "bound_relax_factor": 1e-10,
+                "max_iter": 500,
+            },
+        }

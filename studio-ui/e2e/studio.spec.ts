@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
@@ -63,6 +63,17 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
     page.on("pageerror", (e) => errors.push(e.message));
     const token = (await readFile(tokenFile, "utf8")).trim();
     await page.goto(url + "/#token=" + token);
+
+    // History edits start a fresh kernel and restore the checkpoint before
+    // the browser can refresh the canvas. Check that transaction separately.
+    async function historyEdit(action: "undo" | "redo", button: Locator) {
+      const [response] = await Promise.all([
+        page.waitForResponse(url + "/api/" + action, { timeout: 60_000 }),
+        button.click(),
+      ]);
+      expect(response.ok()).toBe(true);
+      expect(await response.json()).toMatchObject({ ok: true });
+    }
 
     const units = page.locator("article.unit");
     await expect(units).toHaveCount(13);
@@ -170,7 +181,10 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       path: join(screenshotDir, "studio-bw-specflip.png"),
     });
 
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await historyEdit(
+      "undo",
+      page.getByRole("button", { name: "Undo", exact: true }),
+    );
     await expect(page.locator(".dof")).toHaveText(
       "Degrees of Freedom: 0 (Ready)",
     );
@@ -323,15 +337,18 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
       path: join(screenshotDir, "studio-ws-build-done.png"),
     });
 
-    await aiDrawer.getByRole("button", { name: "Undo Build" }).click();
+    await historyEdit(
+      "undo",
+      aiDrawer.getByRole("button", { name: "Undo Build" }),
+    );
     await expect(units).toHaveCount(13, { timeout: 15_000 });
 
     await page.getByRole("menuitem", { name: "Edit" }).click();
-    await page.getByRole("menuitem", { name: "Redo" }).click();
+    await historyEdit("redo", page.getByRole("menuitem", { name: "Redo" }));
     await expect(units).toHaveCount(14, { timeout: 15_000 });
 
     await page.getByRole("menuitem", { name: "Edit" }).click();
-    await page.getByRole("menuitem", { name: "Undo" }).click();
+    await historyEdit("undo", page.getByRole("menuitem", { name: "Undo" }));
     await expect(units).toHaveCount(13, { timeout: 15_000 });
 
     // Close AI drawer before responsive layout checks
