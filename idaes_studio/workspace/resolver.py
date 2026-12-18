@@ -68,6 +68,10 @@ def _checked_ref(obj):
 
 
 def resolve_ref(ref: str, project_dir=None):
+    if ref == "distillation:TrayColumn":
+        from ..distillation.model import StudioTrayColumn
+
+        return StudioTrayColumn
     module, attr = split_ref(ref)
     if project_dir is not None and module.split(".")[0] == "custom":
         obj = load_custom_module(module, project_dir)
