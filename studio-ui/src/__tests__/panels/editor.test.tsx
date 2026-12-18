@@ -164,7 +164,14 @@ it("connects an open inlet to a free outlet using an unused stream name", () => 
     selectedUnitId: "H101",
     projection: {
       ...projection,
-      topology: { ...projection.topology, arcs: [] },
+      topology: {
+        ...projection.topology,
+        arcs: Array.from({ length: 13 }, (_, i) => ({
+          name: "a" + String(i + 1).padStart(2, "0"),
+          source: "feed" + i + ".outlet",
+          destination: "product" + i + ".inlet",
+        })),
+      },
     },
   });
   render(<editor.Connections />);
@@ -174,7 +181,7 @@ it("connects an open inlet to a free outlet using an unused stream name", () => 
     ops: [
       {
         op: "add_arc",
-        name: "stream_1",
+        name: "S14",
         source: arc.source,
         destination: arc.destination,
       },

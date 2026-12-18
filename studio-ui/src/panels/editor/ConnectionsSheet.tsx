@@ -3,6 +3,7 @@ import { useState } from "react";
 import { endpoint, type Arc } from "../../canvas/graph";
 import {
   formatStreamName,
+  nextStreamName,
   formatUnitName,
   label,
 } from "../../utils/engineeringFormat";
@@ -94,12 +95,9 @@ export default function ConnectionsSheet() {
                     const other = String(
                       new FormData(ev.currentTarget).get("port"),
                     );
-                    let n = 1;
-                    while (graph.arcs.some((a) => a.name === "stream_" + n))
-                      n++;
                     void patch({
                       op: "add_arc",
-                      name: "stream_" + n,
+                      name: nextStreamName(graph.arcs),
                       source: out ? p.path : other,
                       destination: out ? other : p.path,
                     }).catch(showError);

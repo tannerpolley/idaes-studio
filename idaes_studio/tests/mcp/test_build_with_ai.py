@@ -129,8 +129,14 @@ def test_atomic_build(tmp_path, monkeypatch):
         assert (
             stale.status_code == 409 and stale.json()["error"]["code"] == "REV_CONFLICT"
         )
-        post(client, "undo")
+        assert "cooler_1" in client.get("/api/model").json()["topology"]["units"]
+        undone = post(client, "undo")
+        restored = client.get("/api/model").json()
+        assert restored["rev"] == undone["rev"] == 2
+        assert restored["state_seq"] == undone["state_seq"]
+        assert restored["topology"]["units"] == view.topology["units"]
         assert len(service.document.units) == 13
+        assert client.get("/api/status").json()["redo_depth"] == 1
 
         class Fake:
             async def stream(self, messages, tools):

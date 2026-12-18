@@ -1,3 +1,4 @@
+import type { JsonValue } from "../api/contracts";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -46,6 +47,10 @@ export function Ribbon() {
   const s = useStudioStore(),
     { activeRibbonTab: tab, ribbonCollapsed } = s;
   const busy = locked(s);
+  const solver = s.projection?.topology?.solver as
+    Record<string, JsonValue> | undefined;
+  const options = (solver?.options ?? solver) as
+    Record<string, JsonValue> | undefined;
   const [settings, edit] = useState(false);
   function tool(
     title: string,
@@ -181,7 +186,7 @@ export function Ribbon() {
                 <span className="group-label">Configuration</span>
               </div>
               <div>
-                {tool("Run Sweep", ChartScatter, optimization)}
+                {tool("Sweep Setup…", ChartScatter, optimization)}
                 <span className="group-label">Studies</span>
               </div>
             </>
@@ -239,18 +244,21 @@ export function Ribbon() {
           }}
         >
           <form
+            key={s.rev}
             onSubmit={async (e) => {
               e.preventDefault();
+              if (!options) return;
               const data = new FormData(e.currentTarget);
               try {
+                const changes = {
+                  max_iter: Number(data.get("iterations")),
+                  tol: Number(data.get("tolerance")),
+                };
                 await patch({
                   op: "update_solver_config",
-                  config: {
-                    options: {
-                      max_iter: Number(data.get("iterations")),
-                      tol: Number(data.get("tolerance")),
-                    },
-                  },
+                  config: solver?.options
+                    ? { options: { ...options, ...changes } }
+                    : changes,
                 });
                 edit(false);
               } catch (error) {
@@ -259,10 +267,9 @@ export function Ribbon() {
             }}
           >
             <h3>Solver Settings</h3>
-            <p>
-              Applying replaces the current solver options with these two
-              settings.
-            </p>
+            {!options && (
+              <p role="alert">Current solver settings are unavailable.</p>
+            )}
             <label>
               Max Iterations
               <input
@@ -270,6 +277,7 @@ export function Ribbon() {
                 type="number"
                 min="1"
                 name="iterations"
+                defaultValue={String(options?.max_iter ?? "")}
                 required
               />
             </label>
@@ -280,10 +288,11 @@ export function Ribbon() {
                 min="1e-300"
                 step="any"
                 name="tolerance"
+                defaultValue={String(options?.tol ?? "")}
                 required
               />
             </label>
-            <button disabled={busy}>Apply</button>
+            <button disabled={busy || !options}>Apply</button>
             <button type="button" onClick={() => edit(false)}>
               Cancel
             </button>

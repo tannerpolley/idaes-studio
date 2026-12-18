@@ -107,6 +107,7 @@ class StudioService:
         self.document = document
         view.topology["optimization"] = document.optimization.model_dump(mode="json")
         view.topology["canvas"] = document.canvas
+        view.topology["solver"] = document.solver
         self._cache = view.model_dump_json()
         self.hub.rev, self.hub.state_seq = view.rev, view.state_seq
         self._status = dict(
