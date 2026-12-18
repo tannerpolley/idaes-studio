@@ -23,6 +23,8 @@ import pytest
 from idaes_studio.adapters.pipeline import run_solve_pipeline
 from idaes_studio.kernel.checkpoint import restore_checkpoint
 from idaes_studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.recovery.solve import solve_stage
+from idaes_studio.recovery.verify import verify
 from idaes_studio.tests.recovery.test_benchmarks import cold_hda, report, solve, values
 
 
@@ -141,3 +143,37 @@ def test_options_are_private_and_hook_falls_back(tmp_path):
         run_solve_pipeline(m, rt, pipeline="direct", options=opts).status == "converged"
     )
     assert "studio_recovery" in opts
+
+
+@pytest.mark.unit
+def test_failed_polish_preserves_primary_solution():
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=0)
+    m.eq = pyo.Constraint(expr=m.x == 2)
+    calls = []
+
+    def primary(model, *, options, **kwargs):
+        calls.append(options["tol"])
+        polish = len(calls) == 2
+        assert model.x.value == (2 if polish else 0)
+        model.x.set_value(9 if polish else 2)
+        rt.iterations = 20 if polish else 4
+        rt.restoration_rows = 3 if polish else 0
+        rt.iterate_recovered = polish
+        rt.termination = "maxIterations" if polish else "optimal"
+        rt.last_row = SimpleNamespace(
+            inf_pr=7 if polish else 0, inf_du=1 if polish else 0
+        )
+        return "failed" if polish else "converged"
+
+    rt = SimpleNamespace(primary=primary)
+    solve, change = solve_stage(m, rt, options={}, tol=1e-8, max_iter=20, scaled=False)
+    assert calls == [1e-8, 1e-10] and m.x.value == 2
+    assert (
+        solve.status == "converged" and solve.termination == rt.termination == "optimal"
+    )
+    assert solve.iterations == rt.iterations == 4
+    assert solve.final_inf_pr == solve.final_inf_du == 0
+    assert not solve.restoration_entered and not solve.iterate_recovered
+    checked = verify(m, 1e-8, solve=solve, change=change)
+    assert checked.passed and checked.tight_tol_max_rel_change is None

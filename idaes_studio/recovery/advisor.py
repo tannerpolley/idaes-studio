@@ -346,9 +346,11 @@ def build_advice(report, projection, document, latest_recovery, depth):
         )
 
     latest = None
-    if latest_recovery and (latest_recovery.rev, latest_recovery.state_seq) == (
-        rev,
-        seq,
+    # Publishing a completed job advances the sequence after the report is written.
+    if (
+        latest_recovery
+        and latest_recovery.rev == rev
+        and seq in (latest_recovery.state_seq, latest_recovery.state_seq + 1)
     ):
         latest = latest_recovery.job_id
         for stage in latest_recovery.stages:
