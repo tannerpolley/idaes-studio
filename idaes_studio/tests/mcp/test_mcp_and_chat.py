@@ -49,7 +49,15 @@ from idaes_studio.workspace import (
 )
 
 PATCH = dict(expected_rev=0, ops=[dict(op="set_spec", target="x", value=9)])
+RECOVERY_TOOLS = {
+    "recovery_run",
+    "recovery_report",
+    "convergence_advice",
+    "apply_remediation",
+    "rollback_remediation",
+}
 TOOLS = {
+    *RECOVERY_TOOLS,
     "catalog_search",
     "apply_flowsheet_patch",
     "inspect_model",
@@ -150,7 +158,9 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
             app.state.server_info["mcp_url"], project
         ) as client:
             tools = await client.list_tools()
-            assert {t.name for t in tools} == TOOLS == TOOL_MODELS.keys()
+            assert {t.name for t in tools} == TOOLS
+            tools = [t for t in tools if t.name not in RECOVERY_TOOLS]
+            assert {t.name for t in tools} == TOOL_MODELS.keys()
             assert len(tools) == 11
             serialized = json.dumps(
                 [t.model_dump(mode="json", by_alias=True) for t in tools]
