@@ -41,6 +41,7 @@ from idaes_studio.cli import main
 from idaes_studio.contracts.mcp_io import ChatEvent, TOOL_MODELS, tool_input_schema
 from idaes_studio.mcp.stdio_bridge import discover
 from idaes_studio.mcp.tools_databank import DATABANK_TOOLS
+from idaes_studio.mcp.tools_dynamics import DYNAMICS_TOOLS
 from idaes_studio.server import create_app, get_token
 from idaes_studio.server.security import StudioGuard
 from idaes_studio.workspace import (
@@ -59,6 +60,7 @@ RECOVERY_TOOLS = {
 }
 TOOLS = {
     *RECOVERY_TOOLS,
+    *DYNAMICS_TOOLS,
     "catalog_search",
     "apply_flowsheet_patch",
     "inspect_model",
@@ -160,8 +162,31 @@ def test_mounted_contracts_and_solve(project, monkeypatch):
         ) as client:
             tools = await client.list_tools()
             assert {t.name for t in tools} == TOOLS | DATABANK_TOOLS
-            assert TOOLS - RECOVERY_TOOLS == TOOL_MODELS.keys()
-            tools = [t for t in tools if t.name not in RECOVERY_TOOLS]
+            assert TOOLS - RECOVERY_TOOLS - DYNAMICS_TOOLS == TOOL_MODELS.keys()
+            trial = {"rev", "state_seq", "snapshot", "dynamic"}
+            required = {"rev", "state_seq"}
+            schemas = {
+                "dynamics_config": (set(), set()),
+                "dynamics_seed": (trial, required),
+                "dynamics_run": (trial | {"wait"}, required),
+                "dynamics_step_test": (trial | {"wait", "step"}, required | {"step"}),
+                "dynamics_trajectory": ({"run_id"}, {"run_id"}),
+            }
+            assert DYNAMICS_TOOLS == schemas.keys()
+            for tool in tools:
+                if tool.name in schemas:
+                    schema = tool.input_schema
+                    fields, mandatory = schemas[tool.name]
+                    assert set(schema["properties"]) == fields
+                    assert set(schema.get("required", [])) == mandatory
+                    assert schema["additionalProperties"] is False
+                    if "wait" in fields:
+                        assert schema["properties"]["wait"]["default"] is True
+            tools = [
+                t
+                for t in tools
+                if t.name not in RECOVERY_TOOLS and t.name not in DYNAMICS_TOOLS
+            ]
             assert len(tools) == 14
             serialized = json.dumps(
                 [t.model_dump(mode="json", by_alias=True) for t in tools],

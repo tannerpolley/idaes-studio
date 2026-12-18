@@ -17,12 +17,14 @@ from fastapi.responses import FileResponse
 
 from idaes_studio.contracts import LoadExampleInput, PatchRequest
 from idaes_studio.contracts import mcp_io as io
+from .routes_dynamics import create_dynamics_router
 from .routes_recovery import create_recovery_router
 from idaes_studio.server.routes_databank import create_databank_router
 
 
 def create_router(service, *, connect=True, chat=True):
     router = APIRouter()
+    router.include_router(create_dynamics_router(service))
     router.include_router(create_recovery_router(service))
     router.include_router(create_databank_router(service))
     router.get("/api/examples")(service.list_examples)
