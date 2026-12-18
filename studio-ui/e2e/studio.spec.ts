@@ -693,7 +693,9 @@ test("HDA marquee, persistent group drag and recycle layout", async ({
   // Wait for React Flow to apply the final pointer move before releasing.
   await expect(page.locator(".react-flow__node.selected")).toHaveCount(2);
   await page.mouse.up();
-  await expect(inspector.locator("header")).toHaveText("3 items selected");
+  await expect(inspector.locator("header")).toHaveText(
+    "2 Equipment · 1 Stream Selected",
+  );
   for (const name of ["Toluene Feed", "Feed Mixer", "Stream 1"])
     await expect(inspector.getByText(name, { exact: true })).toBeVisible();
   await assertNoBannedText(page);
