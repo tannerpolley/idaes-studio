@@ -6,6 +6,7 @@ export type SlotName =
   | "Specifications"
   | "Streams"
   | "Equations"
+  | "Variables"
   | "Diagnostics"
   | "Optimization"
   | "Solver"

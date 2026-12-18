@@ -827,7 +827,9 @@ export interface EquationInfo {
   scaling_factor?: number | null;
   source?: string | null;
   ub?: number | null;
+  unit?: string | null;
   units?: string | null;
+  variables?: string[] | null;
 }
 export interface StreamInfo {
   destination: string;
@@ -842,6 +844,7 @@ export interface StreamInfo {
 }
 export interface VariableInfo {
   active_bound?: ("lb" | "ub" | "both") | null;
+  equations?: string[] | null;
   fixed: boolean;
   lb?: number | null;
   name: string;
@@ -849,6 +852,7 @@ export interface VariableInfo {
   scaling_factor?: number | null;
   source?: string | null;
   ub?: number | null;
+  unit?: string | null;
   units?: string | null;
   value: number | null;
 }

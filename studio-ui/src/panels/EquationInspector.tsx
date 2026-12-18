@@ -1,8 +1,9 @@
+import { showVariable } from "../state/commands";
+import "./equations.css";
 import {
-  label,
   qualified,
   unitName,
-  measurement,
+  formatUnitName,
 } from "../utils/engineeringFormat";
 import { useEffect, useState } from "react";
 import katex from "katex";
@@ -17,6 +18,7 @@ import {
   useStudioStore,
   visibleProjection,
   showError,
+  setStudio,
 } from "../state/studioStore";
 import { SourceLink } from "./ProjectFilesPanel";
 
@@ -65,7 +67,11 @@ function expression(e: EquationInfo, paths: boolean) {
   }
 }
 const limit = 15;
-function extra(model: ModelProjection | null, key: string, name: string) {
+export function extra(
+  model: ModelProjection | null,
+  key: string,
+  name: string,
+) {
   const map = model?.topology?.[key];
   return map && typeof map === "object" && !Array.isArray(map)
     ? map[name]
@@ -94,28 +100,44 @@ export function Binding({
   );
   return atBound ? <span className="dual">Active bound</span> : null;
 }
-export default function EquationInspector() {
-  const unit = useStudioStore((s) => s.selectedUnitId),
-    model = useStudioStore(visibleProjection);
-  return <Page key={JSON.stringify([unit, model?.rev, model?.state_seq])} />;
-}
-function Page() {
-  const unit = useStudioStore((s) => s.selectedUnitId),
-    model = useStudioStore(visibleProjection),
-    preview = useStudioStore((s) => s.paretoPreviewSnapshot);
+type Target = "variables" | "equations";
+const statuses = ["All", "Specified", "Calculated", "At a Limit"] as const;
+
+export function useInspection(target: Target) {
+  const unit = useStudioStore((s) => s.selectedUnitId);
+  const focus = useStudioStore((s) =>
+    target === "variables" ? s.variableFocus : s.equationFocus,
+  );
+  const model = useStudioStore(visibleProjection);
+  const cached = useStudioStore((s) =>
+    Boolean(s.paretoPreviewSnapshot || s.activeJob || s.staleWhileRunning),
+  );
   const [paths, toggle] = useState(false);
-  const [target, choose] = useState<"variables" | "equations">("equations"),
-    [offset, move] = useState(0),
-    [result, set] = useState<InspectModelOutput>();
+  const [query, search] = useState("");
+  const [sort, order] = useState(false);
+  const [status, choose] = useState<(typeof statuses)[number]>("All");
+  const [offset, move] = useState(0);
+  const [result, set] = useState<InspectModelOutput>();
   useEffect(() => {
     set(undefined);
-    if (!model || preview) return;
+    if (!model || cached) return;
     let current = true;
     api
       .inspect({
         target,
         detail_level: "full",
-        filters: unit ? { unit } : {},
+        filters: focus
+          ? { names: [focus] }
+          : {
+              ...(unit && { unit }),
+              ...(query && { query }),
+              ...(sort && { sort: "residual" }),
+              ...(status === "At a Limit"
+                ? { at_bound: true }
+                : status !== "All"
+                  ? { fixed: status === "Specified" }
+                  : {}),
+            },
         offset,
         limit,
       })
@@ -128,103 +150,187 @@ function Page() {
     return () => {
       current = false;
     };
-  }, [target, offset, unit, model, preview]);
-  const data = result?.projection ?? model;
-  const matches = ({ name }: { name: string }) =>
-    !unit || name.startsWith("fs." + unit + ".");
-  const total = result?.total ?? model?.[target]?.filter(matches).length ?? 0;
-  const start = result ? 0 : offset;
-  return (
-    <div className="sp">
+  }, [target, model, cached, focus, unit, query, sort, status, offset]);
+  const data = cached ? model : result?.projection;
+  function matches({ name }: { name: string }) {
+    return focus
+      ? name === focus
+      : (!unit || name.startsWith("fs." + unit + ".")) &&
+          name.toLowerCase().includes(query.toLowerCase());
+  }
+  let equations = data?.equations ?? [],
+    variables = data?.variables ?? [];
+  if (cached) {
+    equations = equations.filter(matches);
+    if (sort)
+      equations.sort(
+        (a, b) =>
+          Math.abs(b.residual ?? 0) - Math.abs(a.residual ?? 0) ||
+          Number(a.residual == null) - Number(b.residual == null),
+      );
+    variables = variables.filter(
+      (v) =>
+        matches(v) &&
+        (focus ||
+          status === "All" ||
+          (status === "At a Limit"
+            ? !!v.active_bound
+            : v.fixed === (status === "Specified"))),
+    );
+  }
+  const total = cached
+    ? (target === "variables" ? variables : equations).length
+    : (result?.total ?? 0);
+  const controls = (
+    <div className="inspection-controls">
+      {focus ? (
+        <button
+          onClick={() =>
+            setStudio(
+              target === "variables"
+                ? { variableFocus: null }
+                : { equationFocus: null },
+            )
+          }
+        >
+          Show All
+        </button>
+      ) : (
+        <>
+          {unit && <strong>{formatUnitName(unit)}</strong>}
+          <input
+            type="search"
+            aria-label={"Search " + target}
+            placeholder={"Search " + target}
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              move(0);
+            }}
+          />
+          {target === "variables" ? (
+            <div className="inspection-options">
+              {statuses.map((s) => (
+                <button
+                  key={s}
+                  aria-pressed={status === s}
+                  onClick={() => {
+                    choose(s);
+                    move(0);
+                  }}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <label>
+              <input
+                type="checkbox"
+                checked={sort}
+                onChange={(e) => {
+                  order(e.target.checked);
+                  move(0);
+                }}
+              />{" "}
+              Largest Residuals First
+            </label>
+          )}
+          <div className="line">
+            <button disabled={!offset} onClick={() => move(offset - limit)}>
+              Previous
+            </button>
+            {total ? offset + 1 : 0}–{Math.min(offset + limit, total)} of{" "}
+            {total}
+            <button
+              disabled={offset + limit >= total}
+              onClick={() => move(offset + limit)}
+            >
+              Next
+            </button>
+          </div>
+        </>
+      )}
       <label>
         <input
           type="checkbox"
           checked={paths}
           onChange={(e) => toggle(e.target.checked)}
-        />
+        />{" "}
         Show technical paths
       </label>
-      <div className="line">
-        {(["equations", "variables"] as const).map((t) => (
-          <button
-            key={label(t)}
-            aria-pressed={target === t}
-            onClick={() => {
-              if (t === target && offset === 0) return;
-              set(undefined);
-              choose(t);
-              move(0);
-            }}
-          >
-            {label(t)}
-          </button>
-        ))}
-      </div>
-      <div className="line">
-        <button disabled={!offset} onClick={() => move(offset - limit)}>
-          Previous
+      {data && !total && <p>No matching {target}</p>}
+    </div>
+  );
+  return {
+    controls,
+    paths,
+    focus,
+    data,
+    equations: cached ? equations.slice(offset, offset + limit) : equations,
+    variables: cached ? variables.slice(offset, offset + limit) : variables,
+  };
+}
+
+export function useInspectionKey(target: Target) {
+  const model = useStudioStore(visibleProjection);
+  return useStudioStore((s) =>
+    JSON.stringify([
+      s.selectedUnitId,
+      target === "variables" ? s.variableFocus : s.equationFocus,
+      model?.rev,
+      model?.state_seq,
+    ]),
+  );
+}
+export default function EquationInspector() {
+  return <Page key={useInspectionKey("equations")} />;
+}
+function Page() {
+  const { controls, paths, data, equations } = useInspection("equations");
+  return (
+    <div className="sp inspection">
+      {controls}
+      {equations.map((e) => {
+        const body = extra(data ?? null, "equation_bodies", e.name);
+        return (
+          <details key={e.name} className="entry" open>
+            <summary>
+              <strong>{paths ? e.name : qualified(e.name)}</strong>{" "}
+              {!e.active && "Inactive"}{" "}
+              <span>
+                │Residual│{" "}
+                {e.residual == null
+                  ? "—"
+                  : Math.abs(e.residual).toExponential(3)}{" "}
+                {unitName(e.units)}
+              </span>
+            </summary>
+            {paths && <SourceLink {...e} />}
+            {expression(e, paths)}
+            {paths && (!e.latex || e.latex_truncated) && body != null && (
+              <code>Body {String(body)}</code>
+            )}
+            <Binding equation={e} model={data ?? null} /> <Dual {...e} />
+            <VariableChips names={e.variables ?? []} paths={paths} />
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+function VariableChips({ names, paths }: { names: string[]; paths: boolean }) {
+  const [all, expand] = useState(false);
+  return (
+    <div className="inspection-links">
+      {(all ? names : names.slice(0, 12)).map((name) => (
+        <button key={name} onClick={() => showVariable(name)}>
+          {paths ? name : qualified(name)}
         </button>
-        {total ? offset + 1 : 0}–{Math.min(offset + limit, total)} of {total}
-        <button
-          disabled={offset + limit >= total}
-          onClick={() => move(offset + limit)}
-        >
-          Next
-        </button>
-      </div>
-      {target === "equations"
-        ? data?.equations
-            ?.filter(matches)
-            .slice(start, start + limit)
-            .map((e) => {
-              const body = extra(data, "equation_bodies", e.name);
-              return (
-                <div className="entry" key={e.name}>
-                  <strong>{paths ? e.name : qualified(e.name)}</strong>{" "}
-                  {!e.active && "Inactive"}
-                  {paths && <SourceLink {...e} />}
-                  {expression(e, paths)}
-                  {paths && (!e.latex || e.latex_truncated) && body != null && (
-                    <code>Body {String(body)}</code>
-                  )}
-                  <p>
-                    │Residual│{" "}
-                    {e.residual == null
-                      ? "—"
-                      : Math.abs(e.residual).toExponential(3)}{" "}
-                    {unitName(e.units)}
-                  </p>
-                  <Binding equation={e} model={data} /> <Dual {...e} />
-                </div>
-              );
-            })
-        : data?.variables
-            ?.filter(matches)
-            .slice(start, start + limit)
-            .map((v) => {
-              const dual = extra(data, "variable_duals", v.name);
-              return (
-                <div className="entry" key={v.name}>
-                  <strong>{paths ? v.name : qualified(v.name)}</strong>
-                  {paths && <SourceLink {...v} />}
-                  <p>
-                    {measurement(v.value, v.units)} · [
-                    {v.lb == null ? "−∞" : measurement(v.lb, v.units)},{" "}
-                    {v.ub == null ? "∞" : measurement(v.ub, v.units)}]{" "}
-                    {v.fixed && "fixed"}
-                  </p>
-                  {v.active_bound && (
-                    <span className="dual">
-                      Active bound · {v.active_bound}
-                    </span>
-                  )}{" "}
-                  <Dual
-                    dual={typeof dual === "number" ? dual : null}
-                    units={v.units}
-                  />
-                </div>
-              );
-            })}
+      ))}
+      {!all && names.length > 12 && (
+        <button onClick={() => expand(true)}>+{names.length - 12} more</button>
+      )}
     </div>
   );
 }
