@@ -1,9 +1,9 @@
-import { Blocks, Files, History, X } from "lucide-react";
+import { Activity, Blocks, Files, History, X } from "lucide-react";
 import { leftTabs, setStudio, useStudioStore } from "../state/studioStore";
 import { Slot, type Panels } from "./slots";
 const icons = [Blocks, Files, History];
 export function LeftRail({ panels }: { panels: Panels }) {
-  const { leftRailTab, leftRailOpen } = useStudioStore();
+  const { leftRailTab, leftRailOpen, activeCenterTab } = useStudioStore();
   return (
     <aside className="rail">
       <nav>
@@ -26,6 +26,14 @@ export function LeftRail({ panels }: { panels: Panels }) {
             </button>
           );
         })}
+        <button
+          title="Dynamics"
+          aria-label="Dynamics"
+          aria-pressed={activeCenterTab === "Dynamics"}
+          onClick={() => setStudio({ activeCenterTab: "Dynamics" })}
+        >
+          <Activity />
+        </button>
       </nav>
       {leftRailOpen && (
         <section>

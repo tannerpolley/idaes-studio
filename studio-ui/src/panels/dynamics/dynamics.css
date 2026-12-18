@@ -1,0 +1,113 @@
+.dynamics {
+  overflow: auto;
+  container-type: inline-size;
+  flex: 1;
+}
+.dynamics .dy-row,
+.dy-fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dynamics .dy-row {
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.dynamics .dy-tools {
+  margin-top: 0;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+.dy-tools select {
+  flex: 1 1 165px;
+  max-width: 280px;
+}
+.workspace .dynamics button.dy-primary {
+  color: var(--ink);
+  background: var(--accent);
+}
+.dy-fields {
+  align-items: flex-end;
+}
+.dynamics label {
+  min-width: 0;
+  margin: 3px 0;
+}
+.dynamics label select {
+  margin: 3px 0;
+}
+.dy-editor {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.dy-editor:empty {
+  display: none;
+}
+.dy-editor section,
+.dy-strip {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.dynamics h3 {
+  margin: 10px 0 5px;
+}
+.dynamics [data-check],
+.dy-strip span {
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.dynamics [data-check="pass"] {
+  color: var(--ok);
+}
+.dynamics [data-check="fail"],
+.dynamics [role="alert"] {
+  color: var(--danger);
+}
+.dy-strip output {
+  margin-left: auto;
+  font-family: var(--mono);
+}
+.dy-strip .dy-guide {
+  color: var(--heat);
+}
+.dy-plot {
+  height: 152px;
+  min-width: 0;
+}
+.dy-scroll {
+  overflow: auto;
+  max-height: 220px;
+}
+.dy-scroll table {
+  width: 100%;
+  text-align: right;
+}
+.dynamics a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+@container (min-width: 640px) {
+  .dy-editor {
+    float: left;
+    width: 255px;
+    border-right: 1px solid var(--border);
+    padding-right: 12px;
+    margin-right: 12px;
+  }
+  .dy-results {
+    display: flow-root;
+  }
+}
+@container (max-width: 639px) {
+  .dynamics:has(.dy-strip) .dy-editor {
+    max-height: 200px;
+    overflow: auto;
+    border-bottom: 1px solid var(--border);
+  }
+}

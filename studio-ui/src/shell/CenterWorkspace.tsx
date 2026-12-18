@@ -1,3 +1,4 @@
+import { DynamicsPanel } from "../panels/dynamics/DynamicsPanel";
 import type { ReactNode } from "react";
 import {
   centerTabs,
@@ -14,21 +15,31 @@ export function CenterWorkspace({
   children: ReactNode;
   panels: Panels;
 }) {
-  const { activeCenterTab: tab, activeResultSection: section } =
-    useStudioStore();
+  const {
+    activeCenterTab: tab,
+    activeResultSection: section,
+    projection,
+  } = useStudioStore();
   return (
     <main className="center">
       <nav role="tablist" aria-label="Workspace">
-        {centerTabs.map((name) => (
-          <button
-            key={name}
-            role="tab"
-            aria-selected={name === tab}
-            onClick={() => setStudio({ activeCenterTab: name })}
-          >
-            {name}
-          </button>
-        ))}
+        {centerTabs
+          .filter(
+            (name) =>
+              name !== "Dynamics" ||
+              projection?.mode === "simulate" ||
+              tab === "Dynamics",
+          )
+          .map((name) => (
+            <button
+              key={name}
+              role="tab"
+              aria-selected={name === tab}
+              onClick={() => setStudio({ activeCenterTab: name })}
+            >
+              {name}
+            </button>
+          ))}
       </nav>
       <div
         className="center-panel"
@@ -40,7 +51,9 @@ export function CenterWorkspace({
       </div>
       {tab !== "Flowsheet" && (
         <div className="center-panel" role="tabpanel" aria-label={tab}>
-          {tab === "Results & Reports" ? (
+          {tab === "Dynamics" ? (
+            <DynamicsPanel />
+          ) : tab === "Results & Reports" ? (
             <>
               <nav aria-label="Results sections">
                 {resultSections.map((name) => (
