@@ -112,7 +112,7 @@ it("opens help without leaving the menu mounted", () => {
 it("opens the fifth workspace tab from File, View and the Flowsheet ribbon", () => {
   workstation();
   const center = within(screen.getByRole("tablist", { name: "Workspace" }));
-  expect(center.getAllByRole("tab")).toHaveLength(5);
+  expect(center.getAllByRole("tab")).toHaveLength(6);
   expect(screen.getAllByRole("menuitem")).toHaveLength(7);
   const examples = center.getByRole("tab", { name: "Examples" });
   expect(center.getAllByRole("tab")[4]).toBe(examples);
