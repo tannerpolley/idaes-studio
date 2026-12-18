@@ -31,6 +31,7 @@ include = ["idaes_studio*"]
 
 [tool.setuptools.package-data]
 idaes_studio = [
+    "databank/data/*.json", "databank/data/ATTRIBUTION.md",
     "icon_map.yaml", "static/*", "static/assets/*",
     "examples/hda_membrane/*.md", "examples/hda_membrane/*.yaml",
     "examples/hda_membrane/*.json", "examples/hda_membrane/*.py",
