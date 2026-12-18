@@ -46,6 +46,14 @@ it("links sample readouts, horizontal range and reset across live plots", async 
   const panel = render(<StripCharts run={run} />);
   await waitFor(() => expect(plots).toHaveLength(2));
   const [a, b] = plots;
+  expect(a.options.axes![0].label).toBe("Time (s)");
+  expect(screen.getByText("┆ Disturbance")).toBeTruthy();
+  panel.rerender(
+    <StripCharts
+      run={{ ...run, dynamic: { ...run.dynamic, disturbances: [] } }}
+    />,
+  );
+  expect(screen.queryByText("┆ Disturbance")).toBeNull();
   expect(a.setData).toHaveBeenCalledWith([
     run.time,
     run.series[0].values,
@@ -93,4 +101,57 @@ it("links sample readouts, horizontal range and reset across live plots", async 
   panel.unmount();
   expect(disconnect).toHaveBeenCalledTimes(2);
   for (const p of plots) expect(p.destroy).toHaveBeenCalledOnce();
+});
+
+it("preserves formulas and formats concentration units across strip readouts and tables", () => {
+  const { container } = render(
+    <StripCharts
+      run={{
+        ...run,
+        series: [
+          {
+            ...run.series[0],
+            label: "Inlet conc_mol_comp (NaOH)",
+            units: "mol/m**3",
+          },
+          ...["NaOH", "H2O", "NaCl", "HCl", "Energy"].map((label) => ({
+            ...run.series[1],
+            id: label,
+            kind: "holdup" as const,
+            label,
+            units: label === "Energy" ? "J" : "mol",
+          })),
+        ],
+        metrics: [
+          {
+            controller_id: "pid",
+            peak_deviation: 1,
+            overshoot: 2,
+            settling_time: null,
+          },
+        ],
+      }}
+    />,
+  );
+  for (const label of [
+    "NaOH",
+    "H2O",
+    "NaCl",
+    "HCl",
+    "Inlet Concentration (NaOH)",
+  ])
+    expect(
+      screen.getByText("Tank · " + label, { selector: "strong" }),
+    ).toBeTruthy();
+  for (const text of [
+    "308.2 mol/m³",
+    "┅ Setpoint 308.15 mol/m³",
+    "Peak deviation 1 mol/m³",
+    "Overshoot 2 mol/m³",
+    "Value (mol/m³)",
+    "Value (J)",
+  ])
+    expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.getAllByText("Value (mol)")).toHaveLength(4);
+  expect(container.textContent).not.toMatch(/Na Oh|m\*\*3/);
 });

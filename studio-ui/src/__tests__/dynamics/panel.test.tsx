@@ -1,3 +1,4 @@
+import { explain } from "../../panels/dynamics/model";
 import { CenterWorkspace } from "../../shell/CenterWorkspace";
 import { LeftRail } from "../../shell/LeftRail";
 import {
@@ -186,4 +187,53 @@ it("reports the intermediate degrees of freedom and distinguishes missing measur
   expect(screen.getByText(/DOF 0 → 6 → 8 → 0/).dataset.check).toBe("pass");
   expect(screen.getByText(/Material balance/).dataset.check).toBe("pending");
   expect(screen.getByText(/Energy balance/).dataset.check).toBe("fail");
+});
+
+it("retries dropped connections but stops on a rejected run and keeps samples", async () => {
+  vi.useFakeTimers();
+  const error = {
+    code: "VALIDATION_ERROR",
+    message: "Unknown run",
+    details: {},
+  };
+  const poll = vi
+    .spyOn(dynamics, "trajectory")
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockRejectedValue(error);
+  setStudio({ dynamics: { run } });
+  render(<DynamicsPanel />);
+  const tick = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  await tick(300);
+  expect(screen.getByRole("alert").textContent).toMatch(/Retrying/);
+  expect((screen.getByText("Run Dynamics") as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  await tick(300);
+  expect(screen.getByRole("alert").textContent).toBe("Unknown run");
+  expect(useStudioStore.getState().dynamics.run).toEqual({
+    ...run,
+    status: "failed",
+    error,
+  });
+  expect(screen.getByText("308.6")).toBeTruthy();
+  for (const action of ["Run Dynamics", "Preview Seed", "Step Test"])
+    expect((screen.getByText(action) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  await tick(1500);
+  expect(poll).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  "fs.tank.control_volume.properties_out[20.0].conc_mol_comp[NaOH]",
+  "fs.T_FEED.properties[0.0].temperature",
+  "properties[0.0]",
+  "tank_unit",
+])("keeps internal paths out of errors for %s", (path) => {
+  const text = explain({ code: "BUILD_ERROR", message: "Invalid " + path });
+  expect(text).toMatch(/Check the steady state/);
+  expect(text).not.toMatch(/properties\[0|conc_mol_comp|Na Oh|fs\.|_unit/);
 });

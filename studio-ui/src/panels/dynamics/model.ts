@@ -30,7 +30,7 @@ export function explain(error: unknown) {
   if (
     !problem?.code ||
     !reason ||
-    /traceback|exception|\w+Error:|\b(?:API|MCP|JSON|schema|endpoint|patch|op)\b|idaes\.|m\.dual/i.test(
+    /traceback|exception|\w+Error:|\b(?:API|MCP|JSON|schema|endpoint|patch|op)\b|idaes\.|m\.dual|properties\[0|_unit\b|\bfs\.[\w.]+\[[^\]]*\]\./i.test(
       reason,
     )
   )
@@ -142,8 +142,23 @@ export function useDynamics() {
           update({ run, error: undefined });
           if (run.status !== "running") return;
         }
-      } catch {
-        if (signal.aborted) return;
+      } catch (error) {
+        const run = useStudioStore.getState().dynamics.run;
+        if (
+          signal.aborted ||
+          !run ||
+          run.run_id !== id ||
+          run.status !== "running"
+        )
+          return;
+        const problem = error as Problem;
+        if (problem?.code) {
+          update({
+            run: { ...run, status: "failed", error: problem },
+            error: explain(problem),
+          });
+          return;
+        }
         update({
           error: "Connection interrupted. Retrying the latest results…",
         });

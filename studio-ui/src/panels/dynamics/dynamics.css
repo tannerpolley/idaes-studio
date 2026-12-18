@@ -76,6 +76,13 @@
 .dy-strip .dy-guide {
   color: var(--heat);
 }
+.dy-time {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 2;
+  padding: 5px 0;
+}
 .dy-plot {
   height: 152px;
   min-width: 0;

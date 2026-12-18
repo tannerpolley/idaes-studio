@@ -7,6 +7,7 @@ import "./dynamics.css";
 export function DynamicsPanel() {
   const { view, config, names, issue, retry, stale } = useDynamics();
   const { seed, run, pending, trial, snapshot, error } = view;
+  const runError = run?.error && explain(run.error);
   const spec = trial ?? config?.dynamic;
   const busy = !!pending || run?.status === "running";
   const incompatible =
@@ -153,7 +154,7 @@ export function DynamicsPanel() {
               {stale(run) && <strong>Stale · Project changed</strong>}
               <span>{run.snapshot ?? "Current steady state"}</span>
             </div>
-            {run.error && <p role="alert">{explain(run.error)}</p>}
+            {runError && runError !== error && <p role="alert">{runError}</p>}
             <Verification run={run} />
             <StripCharts key={run.run_id} run={run} />
           </>

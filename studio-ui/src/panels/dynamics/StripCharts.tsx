@@ -3,7 +3,7 @@ import type uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import type { Run, Trace } from "../../api/dynamics";
 import { useStudioStore } from "../../state/studioStore";
-import { formatUnitName, message } from "../../utils/engineeringFormat";
+import { formatUnitName, unitName } from "../../utils/engineeringFormat";
 
 const kinds = {
   cv: "Controlled variable",
@@ -32,7 +32,7 @@ export function StripCharts({ run }: { run: Run }) {
   const layout = JSON.stringify(
     run.series.map((t) => [t.id, t.setpoint, t.lower, t.upper]),
   );
-  const timeUnits = run.dynamic.time_units;
+  const timeUnits = unitName(run.dynamic.time_units);
   function scale(range: Range | null) {
     zoom.current = range;
     const { time } = latest.current;
@@ -100,7 +100,13 @@ export function StripCharts({ run }: { run: Run }) {
               legend: { show: false },
               scales: { x: { time: false } },
               axes: [
-                { ...axis, size: 23 },
+                {
+                  ...axis,
+                  size: 21,
+                  label: `Time (${timeUnits})`,
+                  labelSize: 16,
+                  labelFont: "11px sans-serif",
+                },
                 {
                   ...axis,
                   size: 78,
@@ -205,17 +211,18 @@ export function StripCharts({ run }: { run: Run }) {
       closed = true;
       dispose();
     };
-  }, [layout, theme, raw, ready]);
+  }, [layout, theme, raw, ready, timeUnits]);
   if (!ready || !run.series.length)
     return <p>No solved samples available yet.</p>;
   const idx =
     hover != null && hover < run.time.length ? hover : run.time.length - 1;
   return (
     <>
-      <div className="dy-row">
+      <div className="dy-row dy-time">
         <strong>
           Time · {fmt(run.time[idx])} {timeUnits}
         </strong>
+        {run.dynamic.disturbances.length > 0 && <span>┆ Disturbance</span>}
         {!raw && <button onClick={() => scale(null)}>Reset Zoom</button>}
         {!fallback && (
           <button aria-pressed={table} onClick={() => toggle(!table)}>
@@ -224,7 +231,13 @@ export function StripCharts({ run }: { run: Run }) {
         )}
       </div>
       {run.series.map((t) => {
-        const name = formatUnitName(t.unit) + " · " + message(t.label);
+        const label = t.label
+          .replace(/\bconc[ _]mol[ _]comp\b/i, "Concentration")
+          .replace(/\bflow[ _]mol[ _]comp\b/i, "Molar Flow")
+          .replace(/\bmole[ _]frac[ _]comp\b/i, "Mole Fraction")
+          .replaceAll("_", " ");
+        const name = formatUnitName(t.unit) + " · " + label;
+        const units = unitName(t.units);
         const metric =
           t.kind === "cv" &&
           run.metrics.find((m) => m.controller_id === t.controller_id);
@@ -234,13 +247,13 @@ export function StripCharts({ run }: { run: Run }) {
             <div className="dy-row">
               <strong>{name}</strong>
               <output>
-                {fmt(t.values[idx])} {t.units}
+                {fmt(t.values[idx])} {units}
               </output>
             </div>
             <div className="dy-row">
               {overlays(t).map(([key, v]) => (
                 <span className="dy-guide" key={key}>
-                  ┅ {guides[key]} {fmt(v)} {t.units}
+                  ┅ {guides[key]} {fmt(v)} {units}
                 </span>
               ))}
             </div>
@@ -251,7 +264,7 @@ export function StripCharts({ run }: { run: Run }) {
                   <thead>
                     <tr>
                       <th>Time ({timeUnits})</th>
-                      <th>Value ({t.units})</th>
+                      <th>Value ({units})</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -277,10 +290,10 @@ export function StripCharts({ run }: { run: Run }) {
             {metric && (
               <div className="dy-row">
                 <span>
-                  Peak deviation {fmt(metric.peak_deviation)} {t.units}
+                  Peak deviation {fmt(metric.peak_deviation)} {units}
                 </span>
                 <span>
-                  Overshoot {fmt(metric.overshoot)} {t.units}
+                  Overshoot {fmt(metric.overshoot)} {units}
                 </span>
                 <span>
                   {metric.settling_time === null
