@@ -803,8 +803,38 @@ details button {
   padding: 0;
   background: var(--raised);
 }
+.selection-summary {
+  text-wrap: balance;
+}
+.selection-total {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.selection-list {
+  padding: 8px;
+}
+.selection-list button {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  padding: 6px;
+}
+.selection-list small {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--muted);
+  background: var(--raised);
+}
 .inspector nav button {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   min-width: 0;
   white-space: nowrap;
   padding-inline: 3px;

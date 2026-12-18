@@ -102,6 +102,9 @@
 .sp .catalog-item[draggable="true"] {
   cursor: grab;
 }
+.sp .scroll {
+  border-inline-end: 1px solid var(--border);
+}
 .sp .scroll,
 .sp pre,
 .code-view {

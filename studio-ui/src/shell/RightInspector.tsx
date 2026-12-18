@@ -17,28 +17,29 @@ export function RightInspector({ panels }: { panels: Panels }) {
   } = useStudioStore();
   if (multiSelection) {
     const { units, arcs, energy } = multiSelection;
+    const summary = [
+      units.length && `${units.length} Equipment`,
+      arcs.length && `${arcs.length} Stream${arcs.length === 1 ? "" : "s"}`,
+      energy.length && `${energy.length} Energy`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const duties = manifest?.units?.flatMap((u) => u.energy ?? []) ?? [];
     const locked = !!activeJob || staleWhileRunning || !!paretoPreviewSnapshot;
     return (
       <aside className="inspector">
-        <header>
+        <header className="selection-summary">{summary} Selected</header>
+        <span className="selection-total" role="status">
           {units.length + arcs.length + energy.length} items selected
-        </header>
-        <div
-          className="slot"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: 8,
-          }}
-        >
+        </span>
+        <div className="slot selection-list">
           {units.map((id) => (
             <button
               key={"unit:" + id}
               onClick={() => setStudio({ selectedUnitId: id })}
             >
               {formatUnitName(id)}
+              <small aria-hidden="true">Equipment</small>
             </button>
           ))}
           {arcs.map((id) => (
@@ -52,6 +53,7 @@ export function RightInspector({ panels }: { panels: Panels }) {
               }
             >
               {formatStreamName(id)}
+              <small aria-hidden="true">Stream</small>
             </button>
           ))}
           {energy.map((id) => {
@@ -69,6 +71,7 @@ export function RightInspector({ panels }: { panels: Panels }) {
                 {duty
                   ? formatUnitName(duty.unit) + " · " + energyName(duty)
                   : "Energy Stream"}
+                <small aria-hidden="true">Energy</small>
               </button>
             );
           })}

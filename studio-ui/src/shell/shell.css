@@ -216,6 +216,21 @@
   justify-content: center;
   gap: 0;
 }
+.ribbon .init-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 11px;
+}
+.ribbon .init-metric strong {
+  color: var(--text);
+}
 .ribbon .init-actions button {
   flex-direction: row;
   height: 24px;
