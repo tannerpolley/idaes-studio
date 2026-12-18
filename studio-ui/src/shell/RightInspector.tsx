@@ -1,3 +1,4 @@
+import { ColumnInspector, isTrayColumn } from "../panels/distillation/ColumnInspector";
 import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
 import { rightTabs, setStudio, useStudioStore } from "../state/studioStore";
 import { requestCanvas } from "../state/commands";
@@ -119,7 +120,9 @@ export function RightInspector({ panels }: { panels: Panels }) {
           </button>
         ))}
       </nav>
-      <Slot name={activeRightTab} panels={panels} />
+      {selectedUnitId && activeRightTab === "Thermal & Results" && isTrayColumn(manifest?.units?.find((u) => u.name === selectedUnitId)?.type_id) ? (
+        <ColumnInspector key={selectedUnitId} unitId={selectedUnitId} />
+      ) : <Slot name={activeRightTab} panels={panels} />}
     </aside>
   );
 }
