@@ -22,6 +22,7 @@ from idaes.core.scaling import (
     set_scaling_factor,
 )
 from idaes.core.scaling.util import jacobian_cond
+from pyomo.common.collections import ComponentSet
 from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.environ import Block, Constraint, Suffix, Var
 
@@ -78,6 +79,15 @@ def _ready(block):
     )
 
 
+def _unscaled_tiny(targets):
+    return ComponentSet(
+        v
+        for block in targets
+        for v in free_variables(block)
+        if (v.value is None or abs(v.value) < 1e-8) and get_scaling_factor(v) is None
+    )
+
+
 def _scale_target(block, info):
     auto = AutoScaler(
         zero_tolerance=1e-8,
@@ -87,22 +97,6 @@ def _scale_target(block, info):
         max_constraint_scaling_factor=1e8,
         overwrite=False,
     )
-    tiny = 0
-    for v in free_variables(block):
-        if get_scaling_factor(v) is None and (v.value is None or abs(v.value) < 1e-8):
-            factor = 1.0
-            if all(x and isfinite(x) for x in v.bounds):
-                factor = 1 / max(abs(x) for x in v.bounds)
-            set_scaling_factor(v, min(1e8, max(1e-8, factor)))
-            tiny += 1
-    if tiny:
-        info.hazards.append(
-            HazardItem(
-                code="tiny_reference_value",
-                count=tiny,
-                message="Used bounds or a unit factor for missing or tiny starting values.",
-            )
-        )
     auto.scale_variables_by_magnitude(block)
     constraints = list(block.component_data_objects(Constraint, active=True))
     if not constraints:
@@ -176,6 +170,10 @@ def apply_guarded_scaling(
         if _has_scaling(m):
             info.mechanism = "legacy_present"
     selected = [_component(m, name) for name in units] if units else _units(m)
+    targets = selected if units else [m]
+    # A unit scaler can supply a suitable factor for a zero start (e.g. heater
+    # duty). Keep that factor and still report the starting-value hazard.
+    tiny = _unscaled_tiny(targets)
     for unit in selected:
         uid = unit.name.removeprefix("fs.")
         count = _vapor_only(unit)
@@ -219,7 +217,21 @@ def apply_guarded_scaling(
                 info.units_scaled.append(uid)
                 if info.mechanism == "auto_only":
                     info.mechanism = "custom_scaler"
-    for block in selected if units else [m]:
+    for v in _unscaled_tiny(targets):
+        tiny.add(v)
+        factor = 1.0
+        if all(x and isfinite(x) for x in v.bounds):
+            factor = 1 / max(abs(x) for x in v.bounds)
+        set_scaling_factor(v, min(1e8, max(1e-8, factor)))
+    if tiny:
+        info.hazards.append(
+            HazardItem(
+                code="tiny_reference_value",
+                count=len(tiny),
+                message="Scaled missing or tiny starting values using unit factors or bounds.",
+            )
+        )
+    for block in targets:
         _scale_target(block, info)
         info.variables_scaled += sum(
             get_scaling_factor(v) is not None for v in block.component_data_objects(Var)
