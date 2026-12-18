@@ -660,6 +660,9 @@ test("HDA marquee, persistent group drag and recycle layout", async ({
   const theme = page.getByRole("button", { name: "Toggle theme" });
   await expect(page.locator("article.unit")).toHaveCount(13);
   await theme.click();
+  // The manifest adds six energy nodes in a second layout. During that
+  // relayout React Flow includes every unmeasured node in the marquee.
+  await expect(page.locator(".energy-stream")).toHaveCount(6);
   // Canvas resize schedules a second fit after 150 ms. Measuring sooner
   // can shift the selection by 20 px during the drag.
   await expect(feed).toBeInViewport({ ratio: 0.999 });
@@ -697,7 +700,9 @@ test("HDA marquee, persistent group drag and recycle layout", async ({
     "2 Equipment · 1 Stream Selected",
   );
   for (const name of ["Toluene Feed", "Feed Mixer", "Stream 1"])
-    await expect(inspector.getByText(name, { exact: true })).toBeVisible();
+    await expect(
+      inspector.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
   await assertNoBannedText(page);
   await page.screenshot({
     path: join(screenshotDir, "04-marquee-multiselect-dark.png"),
