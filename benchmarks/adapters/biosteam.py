@@ -98,4 +98,5 @@ if __name__ == "__main__":
             "column": "No matched rigorous tray model with both traffic ratios",
         },
         solve,
+        settings={"mixer-flash": {"solver": "System.simulate", "design_and_cost": False}},
     )

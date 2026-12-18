@@ -285,6 +285,9 @@ def run_cell(case, engine, out, spec, timeout=180):
                 proc.wait()
                 proc.stdout.close()
                 proc.stdin.close()
+    if not (out / logs[0]).stat().st_size:
+        (out / logs[0]).unlink()
+        cell.logs.remove(logs[0])
     return cell
 
 
@@ -335,6 +338,8 @@ def run(out, cases=CASE_IDS, engines=ENGINES, timeout=180):
                 for key in cases
             )
             continue
+        if engine == "dwsim" and spec["available"]:
+            settings["DWSIM_HOME"] = spec["cwd"]
         for case in cases:
             cells.append(run_cell(case, engine, out, spec, timeout))
     compare(cells)

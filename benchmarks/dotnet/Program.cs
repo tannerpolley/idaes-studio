@@ -78,13 +78,13 @@ static class Worker
                         case "prepare":
                             model = new Model(automation.CreateFlowsheet(), input.Clone());
                             reply = new { version = 1, op, status = "ok", basis = model.Basis,
-                                spec_echo = input.GetProperty("specs") };
+                                capabilities = model.Settings(), spec_echo = input.GetProperty("specs") };
                             break;
                         case "solve":
                             if (model == null) throw new InvalidOperationException("Prepare a case before solve");
                             // A new graph drops all cached output, tear and column state before timing.
                             if (force) model = new Model(automation.CreateFlowsheet(), model.Input);
-                            reply = model.Solve(automation);
+                            reply = model.Solve(automation, args is ["--refine"]);
                             break;
                         case "close":
                             reply = new { version = 1, op, status = "ok" };
@@ -359,8 +359,64 @@ sealed class Model(IFlowsheet sheet)
         }
     }
 
-    public object Solve(Automation3 automation)
+    public object Settings()
     {
+        var pp = (PropertyPackage)sheet.PropertyPackages.Values.Single();
+        var tear = sheet.SimulationObjects.Values.OfType<Recycle>().SingleOrDefault()?.ConvergenceParameters;
+        return new {
+            solver = "Automation3.CalculateFlowsheet4",
+            flash = pp.FlashSettings.Where(p => p.Key.ToString().EndsWith("_Loop_Tolerance"))
+                .ToDictionary(p => p.Key.ToString(), p => p.Value),
+            column_internal = column?.InternalLoopTolerance, column_external = column?.ExternalLoopTolerance,
+            recycle_mass = tear?.VazaoMassica, recycle_relative_mass = tear?.VazaoMassicaRelativa,
+            recycle_temperature = tear?.Temperatura
+        };
+    }
+
+    // Separate verification run only. Never change the timed cases or live imports.
+    void Refine()
+    {
+        var package = (PropertyPackage)sheet.PropertyPackages.Values.Single();
+        foreach (var key in package.FlashSettings.Keys.Where(k => k.ToString().EndsWith("_Loop_Tolerance")))
+            package.FlashSettings[key] = "1E-08";
+        if (column != null) column.InternalLoopTolerance = column.ExternalLoopTolerance = 1e-8;
+        foreach (var tear in sheet.SimulationObjects.Values.OfType<Recycle>())
+        {
+            tear.ConvergenceParameters.VazaoMassica = 1e-9;
+            tear.ConvergenceParameters.VazaoMassicaRelativa = 1e-9;
+            tear.ConvergenceParameters.Temperatura = 1e-7;
+        }
+    }
+
+    object Properties()
+    {
+        var feed = Materials.First(m => !m.GraphicObject.InputConnectors[0].IsAttached);
+        var pp = (PropertyPackage)feed.PropertyPackage;
+        pp.CurrentMaterialStream = feed;
+        var compounds = feed.Phases[0].Compounds.Values.Select(c => c.ConstantProperties).ToArray();
+        var mw = compounds.Select(c => c.Molar_Weight).ToArray();
+        double[] z = Id == "loop" ? [0.8, 0.2] : [0.5, 0.5];
+        double H(double t, double p, State phase) =>
+            pp.DW_CalcEnthalpy(z, t, p, phase) * z.Zip(mw, (x, m) => x * m).Sum();
+        if (Id == "loop")
+            return new { MW_g_mol = mw, delta_h_J_mol = H(360, 202650, State.Vapor) - H(300, 101325, State.Vapor) };
+        var liquid = pp.DW_CalcFugCoeff(z, 368, 101325, State.Liquid);
+        var vapor = pp.DW_CalcFugCoeff(z, 368, 101325, State.Vapor);
+        return new {
+            MW_g_mol = mw,
+            K = liquid.Zip(vapor, (l, v) => l / v),
+            stage_Psat_Pa = column == null ? null : Enumerable.Range(0, column.NumberOfStages)
+                .Select(i => compounds.Select(c => pp.AUX_PVAPi(c, column.Tf[i])).ToArray()).ToArray(),
+            Psat_Pa = new[] {355, 368, 377}.Select(t => compounds.Select(c => pp.AUX_PVAPi(c, t)).ToArray()).ToArray(),
+            liquid_rise_J_mol = Id == "flash" ? H(380, 202650, State.Liquid) - H(365, 101325, State.Liquid) :
+                H(340, 101325, State.Liquid) - H(300, 101325, State.Liquid),
+            delta_h_J_mol = H(368, 101325, State.Vapor) - H(368, 101325, State.Liquid)
+        };
+    }
+
+    public object Solve(Automation3 automation, bool refine)
+    {
+        if (refine) Refine();
         // Verify actual state transition on the newly built product streams.
         var products = Materials.Where(m => !m.GraphicObject.OutputConnectors[0].IsAttached).ToArray();
         bool fresh = products.Length > 0 && products.All(m => !m.Calculated);
@@ -369,7 +425,12 @@ sealed class Model(IFlowsheet sheet)
         var streams = Streams();
         var duties = Duties().ToArray();
         var stages = Stages().ToArray();
-        var residuals = new Dictionary<string, double>();
+        var residuals = new Dictionary<string, object>();
+        if (refine)
+        {
+            residuals["properties"] = Properties();
+            residuals["settings"] = Settings();
+        }
         double Flow(string tag) => Materials.Single(m => Key(m) == tag).GetMolarFlow();
         if (column != null)
         {

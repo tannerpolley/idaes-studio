@@ -157,3 +157,7 @@ def import_dwsim_command(file, project, **options):
         ]
         raise click.ClickException(errors[0] if errors else report.diagnostics[-1])
     click.echo(f"{report.status}: {project / 'import-report.json'}")
+
+
+if __name__ == "__main__":
+    main()

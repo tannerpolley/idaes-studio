@@ -138,3 +138,24 @@ def test_studio(tmp_path, case):
         if case == "mixer-flash":
             assert streams["mixed"].z["71-43-2"] == pytest.approx(0.5)
             assert streams["heated"].temperature_K == pytest.approx(368)
+
+
+@pytest.mark.unit
+def test_raoult_lever_rule_and_component_order():
+    from benchmarks.cases import CASES
+    from benchmarks.contracts import Stage
+    from benchmarks.verify import equilibrium_checks
+
+    # K = (2, 1/2) gives x = 1/3, y = 2/3, and an equimolar feed splits equally.
+    case = CASES["column"]
+    a, b = case.components
+    stage = Stage(
+        position=2, temperature_K=368, x={b: 2 / 3, a: 1 / 3}, y={b: 1 / 3, a: 2 / 3}
+    )
+    props = dict(K=[2, 0.5], stage_Psat_Pa=[[202650, 50662.5]])
+    result = equilibrium_checks(case, props, [stage])
+    assert result["feed_vapor_fraction"] == pytest.approx(0.5)
+    assert result["stage_residuals"][0]["y_minus_Kx"] == {a: 0, b: 0}
+    stage.y = stage.x
+    residual = equilibrium_checks(case, props, [stage])["stage_residuals"][0]
+    assert residual["y_minus_Kx"][a] == pytest.approx(-1 / 3)

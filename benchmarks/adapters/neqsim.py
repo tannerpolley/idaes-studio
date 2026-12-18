@@ -10,6 +10,7 @@ from time import perf_counter_ns
 from benchmarks.cases import CASES
 from benchmarks.contracts import Duty, Reply, Request, Stream
 
+FLOW_TOLERANCE = 1e-8
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -31,7 +32,7 @@ def get_worker_spec(config: dict[str, str | None]) -> dict:
     return python_spec("neqsim", config)
 
 
-def serve(probe, unsupported, solve):
+def serve(probe, unsupported, solve, settings=None):
     # Redirect fd 1 before loading native libraries, including Java System.out.
     output = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)
@@ -79,6 +80,7 @@ def serve(probe, unsupported, solve):
                                 components=case.components,
                             ),
                             spec_echo=case.specs,
+                            capabilities=(settings or {}).get(case.id, {}),
                         )
                 elif prepared is None:
                     reply = Reply(
@@ -114,7 +116,7 @@ def probe():
     )
 
 
-def solve(case):
+def solve(case, *, flow_tolerance=FLOW_TOLERANCE):
     from neqsim import jneqsim as j
 
     e = j.process.equipment
@@ -158,7 +160,7 @@ def solve(case):
         recycle.addStream(valve.getOutletStream())
         recycle.setOutletStream(tear)
         # The default 0.01 kg/s accepts a 3.125% product flow error here.
-        recycle.setFlowTolerance(1e-8)
+        recycle.setFlowTolerance(flow_tolerance)
         for unit in (mixer, compressor, cooler, splitter, valve, recycle):
             process.add(unit)
         streams.update(
@@ -228,4 +230,8 @@ if __name__ == "__main__":
             "mixer-flash": "PR does not match the required ideal Raoult VLE",
         },
         solve,
+        settings={
+            "flash": {"solver": "ProcessSystem defaults"},
+            "loop": {"solver": "ProcessSystem", "recycle_flow_tolerance": FLOW_TOLERANCE},
+        },
     )

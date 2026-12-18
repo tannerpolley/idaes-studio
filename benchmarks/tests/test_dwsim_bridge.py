@@ -291,3 +291,37 @@ def test_live_reference(worker, tmp_path, number):
         assert streams["Product"].flow_kg_s == pytest.approx(1.000972, abs=0.0000005)
         assert streams["Recycle"].flow_kg_s == pytest.approx(3 / 7, rel=0.001)
         assert streams["Recycle-Return"].flow_kg_s == streams["Recycle"].flow_kg_s
+
+        # Exercise the actual module entrypoint and both joins on the same solve.
+        project = tmp_path / "converted"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "idaes_studio.cli",
+                "import-dwsim",
+                str(source),
+                "--project",
+                str(project),
+                "--validate",
+                "--allow-if97-to-iapws95",
+                "--reference",
+                str(output),
+            ],
+            check=True,
+        )
+        report = json.loads((project / "import-report.json").read_text())
+        assert report["status"] == "validated"
+        saved, live = report["comparisons"]
+        for row, kind, residual, verdict in (
+            (saved, "saved", -0.00324, "target_miss"),
+            (live, "live", -0.000972, "within_target"),
+        ):
+            assert row["reference_kind"] == kind
+            assert row["reference_closure"]["mass_residual_kg_s"] == pytest.approx(
+                residual
+            )
+            product = row["predictions"][streams["Product"].source_id]
+            field = product["fields"]["flow_kg_s"]
+            assert field["signed_delta"] == pytest.approx(residual)
+            assert field["verdict"] == verdict
