@@ -123,12 +123,8 @@ def _optimization(opt):
     yield f"m.objective = pyo.Objective(expr={expr}, sense=pyo.{sense})"
 
 
-def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
-    """Render an executable script. The path to optional project code is relative."""
-    # Callers may have edited a mutable model since it was loaded.
-    doc = FlowsheetDocument.model_validate(doc.model_dump())
-    expr = _Expressions()
-    body = ["m = pyo.ConcreteModel()", "m.fs = fs = FlowsheetBlock(dynamic=False)"]
+def _topology(doc, expr):
+    body = []
     for section in (doc.property_packages, doc.reaction_packages, doc.units):
         for name, block in section.items():
             cls = expr.reference(block.type_id)
@@ -139,6 +135,20 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
             f"fs.{name} = Arc(source={_target(arc.source)}, "
             f"destination={_target(arc.destination)})"
         )
+    return body
+
+
+def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
+    """Render an executable script. The path to optional project code is relative."""
+    # Callers may have edited a mutable model since it was loaded.
+    doc = FlowsheetDocument.model_validate(doc.model_dump())
+    if doc.dynamic is not None:
+        from ..dynamics.codegen import generate_dynamic_python
+
+        return generate_dynamic_python(doc, project_root)
+    expr = _Expressions()
+    body = ["m = pyo.ConcreteModel()", "m.fs = fs = FlowsheetBlock(dynamic=False)"]
+    body.extend(_topology(doc, expr))
     body.extend(
         [
             'pyo.TransformationFactory("network.expand_arcs").apply_to(m)',
