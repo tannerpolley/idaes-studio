@@ -23,6 +23,27 @@ const registry = import.meta.glob<Panels>("./panels/index.{ts,tsx}", {
   eager: true,
   import: "default",
 });
+function readSavedBool(key: string): boolean | null {
+  try {
+    const value = localStorage.getItem(key);
+    if (value === "true" || value === "1") return true;
+    if (value === "false" || value === "0") return false;
+  } catch {
+    // Ignore storage failures.
+  }
+  return null;
+}
+
+function readSavedTheme(): "light" | "dark" | null {
+  try {
+    const value = localStorage.getItem("studio.theme");
+    if (value === "light" || value === "dark") return value;
+  } catch {
+    // Ignore storage failures.
+  }
+  return null;
+}
+
 export default function App({
   panels = Object.values(registry)[0],
 }: {
@@ -33,7 +54,16 @@ export default function App({
     if (hash != null) void refreshManifest().catch(showError);
   }, [hash]);
   useEffect(() => {
-    setStudio({ leftRailOpen: window.innerWidth >= 1280 });
+    const savedTheme = readSavedTheme();
+    const savedLeft = readSavedBool("studio.leftRailOpen");
+    const savedRibbon = readSavedBool("studio.ribbonCollapsed");
+    const savedInspector = readSavedBool("studio.inspectorOpen");
+    setStudio({
+      ...(savedTheme ? { theme: savedTheme } : {}),
+      leftRailOpen: savedLeft ?? window.innerWidth >= 1600,
+      ribbonCollapsed: savedRibbon ?? window.innerWidth < 1600,
+      ...(savedInspector != null ? { inspectorOpen: savedInspector } : {}),
+    });
     let timer: number, highlightTimer: number;
     const sync = async () => {
       await refreshModel();

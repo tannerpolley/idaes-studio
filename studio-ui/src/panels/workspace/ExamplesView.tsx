@@ -1,13 +1,7 @@
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
 import type { ExampleSummary } from "../../api/contracts";
 import { api } from "../../api/http";
-import { refreshManifest, requestCanvas } from "../../state/commands";
-import {
-  refreshModel,
-  refreshStatus,
-  setStudio,
-} from "../../state/studioStore";
+import { loadExample } from "../../state/examples";
 import { message } from "../../utils/engineeringFormat";
 import "./workspace.css";
 
@@ -80,23 +74,7 @@ export default function ExamplesView() {
     setError("");
     setLoading(id);
     try {
-      const result = await api.loadExample(id);
-      await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
-      // Commit the new flowsheet and consume layout before fit replaces it.
-      flushSync(() => {
-        setStudio({
-          activeCenterTab: "Flowsheet",
-          selectedUnitId: null,
-          selectedArcId: null,
-          selectedEnergyId: null,
-          paretoPreviewSnapshot: null,
-          iterations: [],
-          error: null,
-          solveStatus: result.solved ? "converged" : null,
-        });
-        if (result.needs_layout) requestCanvas("layout");
-      });
-      requestCanvas("fit");
+      await loadExample(id);
     } catch (e) {
       setError(errorText(e));
     } finally {

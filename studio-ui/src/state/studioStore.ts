@@ -12,6 +12,8 @@ import type {
   FlowsheetOp,
 } from "../api/contracts";
 import { api } from "../api/http";
+import { message } from "../utils/engineeringFormat";
+import { parseError } from "../utils/errors";
 export const menus = [
   "File",
   "Edit",
@@ -57,6 +59,31 @@ export const bottomTabs = ["Solver", "Activity"] as const;
 export const leftTabs = ["Palette", "Project Files", "Snapshots"] as const;
 export type UnitSystem = "SI" | "Metric" | "Field";
 
+export type NoticeAction =
+  | "diagnostics"
+  | "thermodynamics"
+  | "files"
+  | "reload";
+
+export type Notice = { text: string; action?: NoticeAction };
+
+export type SpecDraft = {
+  fixed: boolean;
+  value: string;
+  lb: string;
+  ub: string;
+};
+
+export type LastSolve = {
+  kind: "solve" | "initialize";
+  status: SolveFinished["status"];
+  rev: number;
+  iterations: number | null;
+  maxResidual: number | null;
+  seconds: number | null;
+  message: string | null;
+};
+
 export type MultiSelection = {
   units: string[];
   arcs: string[];
@@ -69,8 +96,7 @@ export interface StudioState {
   openMenu: (typeof menus)[number] | null;
   activeRibbonTab: (typeof ribbonTabs)[number];
   ribbonCollapsed: boolean;
-  activeCenterTab: (typeof centerTabs)[number]
-    | "economics";
+  activeCenterTab: (typeof centerTabs)[number] | "economics";
   activeResultSection: (typeof resultSections)[number];
   unitSystem: UnitSystem;
   aiDrawerOpen: boolean;
@@ -95,8 +121,16 @@ export interface StudioState {
   staleWhileRunning: boolean;
   diagnostics: DiagnosticsReport | null;
   activeJob: JobProgress | null;
+  activeJobKind: "solve" | "initialize" | null;
   iterations: IpoptIterationRow[];
   solveStatus: SolveFinished["status"] | null;
+  solveStartedAt: string | null;
+  lastSolve: LastSolve | null;
+  resultsRev: number | null;
+  specDrafts: Record<string, SpecDraft>;
+  displayUnits: Record<string, string>;
+  activePackage: string | null;
+  inspectorOpen: boolean;
   selectedUnitId: string | null;
   selectedArcId: string | null;
   activeRightTab: (typeof rightTabs)[number];
@@ -111,6 +145,10 @@ export interface StudioState {
   mcpClient: string | null;
   connectOpen: boolean;
   error: string | null;
+  errorAction: NoticeAction | null;
+  notice: Notice | null;
+  pendingAction: string | null;
+  projectName: string | null;
   connected: boolean;
 }
 export const initialState: StudioState = {
@@ -144,8 +182,16 @@ export const initialState: StudioState = {
   staleWhileRunning: false,
   diagnostics: null,
   activeJob: null,
+  activeJobKind: null,
   iterations: [],
   solveStatus: null,
+  solveStartedAt: null,
+  lastSolve: null,
+  resultsRev: null,
+  specDrafts: {},
+  displayUnits: {},
+  activePackage: null,
+  inspectorOpen: true,
   selectedUnitId: null,
   selectedArcId: null,
   activeRightTab: "Calculation Parameters",
@@ -160,8 +206,35 @@ export const initialState: StudioState = {
   mcpClient: null,
   connectOpen: false,
   error: null,
+  errorAction: null,
+  notice: null,
+  pendingAction: null,
+  projectName: null,
   connected: false,
 };
+
+export const isStale = (s: StudioState) =>
+  s.resultsRev != null && s.rev > s.resultsRev;
+
+export const isLocked = (s: StudioState) =>
+  !!(
+    s.activeJob ||
+    s.staleWhileRunning ||
+    s.paretoPreviewSnapshot ||
+    s.pendingAction ||
+    !s.projection
+  );
+
+export function isEmptyFlowsheet(
+  m: ModelProjection | null | undefined,
+): boolean {
+  const units = m?.topology?.units;
+  if (units == null) return false;
+  if (Array.isArray(units)) return units.length === 0;
+  if (typeof units === "object") return Object.keys(units).length === 0;
+  return false;
+}
+
 export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
   if (e.seq <= s.lastEventSeq && e.type !== "resync_required") return s;
   const next = {
@@ -219,6 +292,7 @@ export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
       next.staleWhileRunning = true;
       next.iterations = [];
       next.solveStatus = null;
+      next.solveStartedAt = e.timestamp || s.solveStartedAt || new Date().toISOString();
       break;
     case "solve_stage_changed":
       next.activeJob = { job_id: e.job_id, stage: e.stage };
@@ -227,19 +301,64 @@ export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
       if (!s.activeJob || s.activeJob.job_id === e.job_id)
         next.iterations = [...s.iterations, ...e.iterations].slice(-2000);
       break;
-    case "solve_finished":
+    case "solve_finished": {
       next.activeJob = null;
       next.staleWhileRunning = false;
       next.solveStatus = e.status;
       next.needsResync = true;
-      next.error = e.error?.message ?? null;
+
+      const lastRow = s.iterations.at(-1);
+      const startMs = s.solveStartedAt ? Date.parse(s.solveStartedAt) : NaN;
+      const endMs = e.timestamp ? Date.parse(e.timestamp) : NaN;
+      const seconds =
+        Number.isFinite(startMs) &&
+        Number.isFinite(endMs) &&
+        endMs >= startMs
+          ? (endMs - startMs) / 1000
+          : null;
+      const parsedError = e.error ? parseError(e.error) : null;
+
+      next.lastSolve = {
+        kind: s.activeJobKind ?? "solve",
+        status: e.status,
+        rev: e.rev,
+        iterations: lastRow ? lastRow.iter : null,
+        maxResidual: lastRow ? lastRow.inf_pr : null,
+        seconds,
+        message: parsedError?.text ?? null,
+      };
+      next.solveStartedAt = null;
+      next.activeJobKind = null;
+
+      if (e.status === "converged") {
+        next.resultsRev = e.rev;
+        next.error = null;
+        next.errorAction = null;
+      } else if (e.status === "failed" || e.status === "infeasible") {
+        next.resultsRev = null;
+        next.error = parsedError?.text ?? null;
+        next.errorAction = "diagnostics";
+      } else {
+        // cancelled or timeout: kernel restores previous values
+        next.resultsRev = s.resultsRev;
+        next.error = parsedError?.text ?? null;
+        next.errorAction = null;
+        next.notice = {
+          text:
+            e.status === "timeout"
+              ? "Solver timed out; previous values were restored"
+              : "Run stopped; previous values were restored",
+        };
+      }
       break;
+    }
   }
   return next;
 }
 export const useStudioStore = create<StudioState>(() => initialState);
 type Update =
-  Partial<StudioState> | ((state: StudioState) => Partial<StudioState>);
+  | Partial<StudioState>
+  | ((state: StudioState) => Partial<StudioState>);
 export function setStudio(update: StudioState, replace: true): void;
 export function setStudio(update: Update): void;
 export function setStudio(update: Update, replace = false) {
@@ -247,6 +366,14 @@ export function setStudio(update: Update, replace = false) {
     const change = typeof update === "function" ? update(state) : update;
     if (change === state) return state;
     const next = { ...(replace ? initialState : state), ...change };
+    if (
+      !replace &&
+      "error" in change &&
+      change.error !== state.error &&
+      !("errorAction" in change)
+    ) {
+      next.errorAction = null;
+    }
     if (
       change.multiSelection != null &&
       change.multiSelection !== state.multiSelection
@@ -281,23 +408,84 @@ export function previewSnapshot(model: ModelProjection | null) {
   setStudio({ paretoPreviewSnapshot: model && structuredClone(model) });
 }
 export function showError(error: unknown) {
-  setStudio({ error: error instanceof Error ? error.message : String(error) });
+  const parsed = parseError(error);
+  setStudio({
+    error: parsed.text,
+    errorAction: parsed.action ?? null,
+  });
+  if (parsed.code === "REV_CONFLICT") {
+    void refreshModel().catch(() => {});
+  }
+}
+export function setSpecDraft(name: string, draft: SpecDraft) {
+  setStudio((s) => ({
+    specDrafts: { ...s.specDrafts, [name]: draft },
+  }));
+}
+export function clearSpecDraft(name: string) {
+  setStudio((s) => {
+    if (!Object.hasOwn(s.specDrafts, name)) return s;
+    const next = { ...s.specDrafts };
+    delete next[name];
+    return { specDrafts: next };
+  });
+}
+export function clearSpecDrafts() {
+  setStudio({ specDrafts: {} });
+}
+export function setDisplayUnit(name: string, unit: string) {
+  setStudio((s) => ({
+    displayUnits: { ...s.displayUnits, [name]: unit },
+  }));
+}
+export function setActivePackage(activePackage: string | null) {
+  setStudio({ activePackage });
+}
+export function setNotice(notice: Notice | null) {
+  setStudio({ notice });
+}
+export function clearNotice() {
+  setStudio({ notice: null });
+}
+export function setInspectorOpen(inspectorOpen: boolean) {
+  try {
+    localStorage.setItem("studio.inspectorOpen", String(inspectorOpen));
+  } catch {
+    // Ignore storage failures.
+  }
+  setStudio({ inspectorOpen });
+}
+export function setTheme(theme: "light" | "dark") {
+  try {
+    localStorage.setItem("studio.theme", theme);
+  } catch {
+    // Ignore storage failures.
+  }
+  setStudio({ theme });
 }
 export async function refreshModel() {
   const model = await api.model();
-  setStudio((s) =>
-    model.rev < s.rev || model.state_seq < s.stateSeq
-      ? s
-      : {
-          projection: model,
-          rev: model.rev,
-          stateSeq: model.state_seq,
-          staleWhileRunning: !!model.stale_while_running,
-          diagnostics:
-            model.diagnostics ?? (model.rev === s.rev ? s.diagnostics : null),
-          needsResync: false,
-        },
-  );
+  setStudio((s) => {
+    if (model.rev < s.rev || model.state_seq < s.stateSeq) return s;
+    let specDrafts = s.specDrafts;
+    if (Array.isArray(model.variables) && Object.keys(s.specDrafts).length > 0) {
+      const names = new Set(model.variables.map((v) => v.name));
+      const kept = Object.entries(s.specDrafts).filter(([k]) => names.has(k));
+      if (kept.length !== Object.keys(s.specDrafts).length) {
+        specDrafts = Object.fromEntries(kept);
+      }
+    }
+    return {
+      projection: model,
+      rev: model.rev,
+      stateSeq: model.state_seq,
+      staleWhileRunning: !!model.stale_while_running,
+      diagnostics:
+        model.diagnostics ?? (model.rev === s.rev ? s.diagnostics : null),
+      needsResync: false,
+      specDrafts,
+    };
+  });
 }
 export async function patch(...ops: [FlowsheetOp, ...FlowsheetOp[]]) {
   const s = useStudioStore.getState();
@@ -306,6 +494,14 @@ export async function patch(...ops: [FlowsheetOp, ...FlowsheetOp[]]) {
   const result = await api.patch({ expected_rev: s.rev, ops });
   if (!result.ok)
     throw new Error(result.errors?.[0]?.message ?? "Edit rejected");
+  const warnings = (result.warnings ?? []).filter(
+    (w) => !/degrees?\s+of\s+freedom/i.test(w),
+  );
+  if (warnings.length > 0) {
+    setStudio({
+      notice: { text: warnings.map((w) => message(w)).join(" · ") },
+    });
+  }
   if (result.dof_after !== undefined) {
     setStudio((cur) =>
       cur.projection
@@ -343,6 +539,8 @@ export async function refreshStatus() {
       : {
           undoDepth: status.undo_depth,
           redoDepth: status.redo_depth,
+          projectName:
+            status.project === undefined ? s.projectName : status.project,
           activeJob:
             status.active_job === undefined ? s.activeJob : status.active_job,
           mcpClient:
