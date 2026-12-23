@@ -81,6 +81,18 @@ class ScalingSummary(Contract):
     large_residuals: list[ScaledItem] = []
 
 
+class PropertyCheck(Contract):
+    """A solved property against an independent native calculation."""
+
+    state: str
+    quantity: str
+    value: float | None
+    reference: float | None
+    units: str
+    status: Literal["agrees", "differs", "undecided"]
+    message: str | None = None
+
+
 class DiagnosticsReport(Contract):
     dof: int
     dm: DmPartitionSummary | None = None
@@ -93,6 +105,7 @@ class DiagnosticsReport(Contract):
     degeneracy_sets: list[DegeneracySet] = []
     jacobian: JacobianConditionSummary | None = None
     scaling: ScalingSummary | None = None
+    property_checks: list[PropertyCheck] = []
 
 
 class _Component(Contract):

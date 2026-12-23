@@ -21,11 +21,15 @@ from idaes.core import FlowsheetBlock, ProcessBlock
 from idaes_studio.workspace import load_hooks, resolve_config, resolve_ref
 
 from .origin import OriginTracker
+from .own_scaling import add_record
 from .specs import apply_specs, find_target
 
 
-def build_model(doc, project_dir, *, hooks=None):
-    """Build once, including arcs that introduce equations on the parent block."""
+def build_structure(doc, project_dir, *, hooks=None):
+    """Build the components, including arcs that add equations to the parent block.
+
+    The specifications do not apply yet.
+    """
     hooks = hooks if hooks is not None else load_hooks(project_dir)
     tracker = OriginTracker(project_dir)
     if hooks.build_model is not None:
@@ -58,15 +62,19 @@ def build_model(doc, project_dir, *, hooks=None):
     }
     for group in (doc.property_packages, doc.reaction_packages, doc.units):
         for name, block in group.items():
-            cls = resolve_ref(block.type_id, project_dir)
-            if not isinstance(cls, type) or not issubclass(cls, ProcessBlock):
-                raise TypeError(f"Expected an IDAES ProcessBlock for {name}")
-            config = resolve_config(block.config, project_dir, bindings=bindings)
-            if cls.__module__.startswith("custom."):
-                with tracker.track(model):
+            try:
+                cls = resolve_ref(block.type_id, project_dir)
+                if not isinstance(cls, type) or not issubclass(cls, ProcessBlock):
+                    raise TypeError(f"Expected an IDAES ProcessBlock for {name}")
+                config = resolve_config(block.config, project_dir, bindings=bindings)
+                if cls.__module__.startswith("custom."):
+                    with tracker.track(model):
+                        fs.add_component(name, cls(**config))
+                else:
                     fs.add_component(name, cls(**config))
-            else:
-                fs.add_component(name, cls(**config))
+            except Exception as exc:
+                exc.failed_block = name
+                raise
             bindings[name] = fs.component(name)
 
     for name, arc in doc.arcs.items():
@@ -80,5 +88,14 @@ def build_model(doc, project_dir, *, hooks=None):
         if next(model.component_data_objects(Arc, active=True), None) is not None:
             TransformationFactory("network.expand_arcs").apply_to(model)
     tracker.run(model, model._studio_hooks.custom_constraints)
+    return model
+
+
+def build_model(doc, project_dir, *, hooks=None):
+    """Build the components and apply the specifications."""
+    model = build_structure(doc, project_dir, hooks=hooks)
     apply_specs(model, doc, initial=True)
+    add_record(model)
+    # Whether the values come from an earlier solution.
+    model._studio_solved = False
     return model

@@ -136,6 +136,7 @@ class SolveRunRecord(Contract):
     pareto: list[ParetoPoint] = []
     error: ErrorDetail | None = None
     failure_fingerprint: str | None = None
+    property_engines: dict[str, str] = {}
 
 
 class SolveFlowsheetOutput(_JobOutput):

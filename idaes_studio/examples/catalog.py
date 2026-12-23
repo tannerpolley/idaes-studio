@@ -64,6 +64,16 @@ CORE = (
         verified=True,
     ),
     Recipe(
+        "epcsaft_flash",
+        "1-Propanol–benzene flash with ePC-SAFT",
+        "Mix, heat and separate 1-propanol and benzene with the ePC-SAFT Engine.",
+        "Chemical Processes",
+        "IDAES",
+        "epcsaft",
+        workspace="epcsaft_flash",
+        verified=True,
+    ),
+    Recipe(
         "supercritical_steam_cycle",
         "Supercritical steam cycle",
         "Expand steam through turbines and recover heat in feedwater heaters.",
@@ -153,8 +163,16 @@ def recipes():
     return (*CORE, *ECOSYSTEM)
 
 
+def _installed(package):
+    if package == "epcsaft":
+        from idaes_studio.databank.epcsaft_store import capability
+
+        return capability().usable
+    return find_spec(package) is not None
+
+
 def available():
-    return [r for r in recipes() if r.verified and find_spec(r.package) is not None]
+    return [r for r in recipes() if r.verified and _installed(r.package)]
 
 
 def _resolve(ref):

@@ -47,7 +47,7 @@ _SPEC_SCHEMA = {
             "items": {
                 "type": "object",
                 "required": ["pair"],
-                "description": "pair [i,j] with kij (cubic) or a_ij, a_ji, b_ij, b_ji and optional alpha (NRTL only)",
+                "description": "pair [i,j] with kij (cubic, ePC-SAFT) or a_ij, a_ji, b_ij, b_ji and optional alpha (NRTL only)",
             },
         },
         "version": {"type": ["string", "null"]},

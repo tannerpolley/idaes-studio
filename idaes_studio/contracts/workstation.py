@@ -34,6 +34,17 @@ class PhaseInfo(Contract):
     ) = None
 
 
+class PropertySource(Contract):
+    id: str
+    title: str
+    fingerprint: str
+
+
+class PropertyProvenance(Contract):
+    engine: str
+    sources: list[PropertySource]
+
+
 class PropertyPackageInfo(Contract):
     name: str
     type_id: str
@@ -41,6 +52,7 @@ class PropertyPackageInfo(Contract):
     phases: list[PhaseInfo]
     state_definition: str | None = None
     used_by: list[str] = []
+    provenance: PropertyProvenance | None = None
 
 
 class ReactionInfo(Contract):
@@ -144,10 +156,6 @@ Ecosystem = Literal["IDAES", "IDAES Examples", "WaterTAP", "PrOMMiS"]
 
 
 class ExampleSummary(Contract):
-    # sync-contracts removes every "title" key, including real properties.
-    # Preserve the required field for its TypeScript compiler.
-    model_config = {"json_schema_extra": {"allOf": [{"tsType": "{ title: string }"}]}}
-
     id: Name
     title: str
     description: str

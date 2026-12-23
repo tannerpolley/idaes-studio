@@ -44,6 +44,7 @@ from idaes_studio.contracts.diagnostics import (
     DmPartitionSummary,
     JacobianConditionSummary,
     KnownBenignItem,
+    PropertyCheck,
     ScaledItem,
     ScalingSummary,
     SvdSummary,
@@ -51,6 +52,8 @@ from idaes_studio.contracts.diagnostics import (
     UnsupportedBlockItem,
     WarningItem,
 )
+from idaes_studio.databank.epcsaft_store import evaluation_error
+
 from .introspect import active_bound, equality_incidence, equation_values, model_dof
 
 _DERIVATIVE_CHECKS = {
@@ -428,8 +431,12 @@ def run_diagnostics(
     )
     if "structural" in checks or "dm" in checks or "dm_partition" in checks:
         report.dm = dm_partition(model)
+    # PyNumero ends the process when a property function fails.
+    failure = evaluation_error(model, derivatives=True)
     undefined = (
-        _undefined_equations(model) if _DERIVATIVE_CHECKS.intersection(checks) else None
+        _undefined_equations(model)
+        if not failure and _DERIVATIVE_CHECKS.intersection(checks)
+        else None
     )
     if undefined:
         names, complete = undefined
@@ -448,7 +455,11 @@ def run_diagnostics(
         )
     for check in checks:
         try:
-            if undefined and check in _DERIVATIVE_CHECKS:
+            if failure and check in _DERIVATIVE_CHECKS:
+                report.warnings.append(
+                    WarningItem(code=f"{check}_failed", message=failure)
+                )
+            elif undefined and check in _DERIVATIVE_CHECKS:
                 _without_derivatives(check, model, toolbox, report)
             elif check == "structural":
                 warnings, _ = toolbox._collect_structural_warnings()
@@ -465,6 +476,21 @@ def run_diagnostics(
                 report.jacobian = _jacobian(model, options.get("scaled", True))
             elif check in ("degeneracy", "degeneracy_hunter"):
                 report.degeneracy_sets.extend(_degeneracy(model))
+            elif check == "property_reference":
+                from idaes_studio.databank.epcsaft_store import check_states
+
+                report.property_checks = [
+                    PropertyCheck(**row) for row in check_states(model)
+                ]
+                if not report.property_checks:
+                    report.warnings.append(
+                        WarningItem(
+                            code="property_reference",
+                            message="No equipment uses an ePC-SAFT package yet. "
+                            "Edit the package that your equipment uses and "
+                            "choose ePC-SAFT.",
+                        )
+                    )
             elif check not in ("dm", "dm_partition"):
                 raise ValueError(f"Unknown check {check!r}")
         except Exception as error:
