@@ -129,13 +129,17 @@ undecided. The check does not compare duty, enthalpy or density.
   package can heat these feeds, but a flash needs both phases.
 - A pure compound cannot boil or condense in a package with both phases,
   because temperature and pressure do not fix the vapor fraction.
-- Close to an azeotrope the equations hardly determine the vapor fraction of a
-  liquid stream. They have a solution only if the stream boils over a range of at
-  least 0.0001 times its distance below the bubble point. The second feed of the
-  example has 0.019 K at 3 bar and needs 0.007 K. At 2.5 bar it has 0.002 K and
-  needs 0.006 K. There, **Run** and an exported script can converge to a wrong
-  duty. Use **Check against Engine** in Studio for such streams, although it does
-  not find every error in the duty.
+- Close to an azeotrope a stream boils over a very small temperature range. The
+  smoothed equations move its equilibrium temperature by up to 0.0005 K. If the
+  range is not much wider, **Run** and an exported script can converge to a wrong
+  vapor fraction and duty. For example, 1-propanol and toluene with a 1-propanol
+  mole fraction of 0.7 at 1 atm boil over 0.0005 K. At 368.956 K Studio gives a
+  vapor fraction of 1.00 and a duty of 48.8 kW. The Engine alone gives 0.61 and
+  33.6 kW. **Check against Engine** in Studio reports the heated streams as
+  different.
+- A liquid stream needs a boiling range of at least 0.0001 times its distance
+  below the bubble point. With less, a solve can fail. The second feed of the
+  example has 0.019 K at 3 bar and needs 0.007 K.
 - A first solve cannot initialize some compounds in traces, such as a mole
   fraction of 1e-9. Use **Recover & Solve** for the first solve.
 - Temperatures must stay within the heat capacity data of every compound. The

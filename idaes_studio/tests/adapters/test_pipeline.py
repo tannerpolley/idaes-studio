@@ -12,6 +12,7 @@
 #################################################################################
 """Staged initialization, scaling guard, real continuation and epsilon sweeps."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 import shutil
 
@@ -414,3 +415,24 @@ def test_auto_solves_connected_flash(connected_flash, runtime):
     else:
         assert stages[-1] == "skip_jacobian_inequalities"
         assert get_scaling_factor(fs.limit) is get_scaling_factor(balance) is None
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_peng_robinson_factors_are_not_adjusted(connected_flash, runtime, monkeypatch):
+    """The rows have the names that adjusted_factors changes for ePC-SAFT."""
+    m = connected_flash
+    assert run_solve_pipeline(m, runtime).status == "converged"
+
+    def factors():
+        for suffix in m.component_objects(pyo.Suffix):
+            suffix.clear()
+        _record_scale(m)
+        parts = m.component_data_objects((pyo.Var, pyo.Constraint))
+        return {c.name: get_scaling_factor(c) for c in parts}
+
+    scaled = factors()
+    balance = "fs.HEATER.control_volume.enthalpy_balances[0.0]"
+    assert scaled[balance] and any("_teq_constraint" in name for name in scaled)
+    monkeypatch.setattr(pipeline, "adjusted_factors", lambda m: nullcontext())
+    assert scaled == factors()
