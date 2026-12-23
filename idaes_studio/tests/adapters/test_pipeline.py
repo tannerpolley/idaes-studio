@@ -19,6 +19,9 @@ import pyomo.environ as pyo
 import pytest
 
 pytest.importorskip("fastapi")
+from idaes.core.scaling import AutoScaler, get_scaling_factor, set_scaling_factor
+
+from idaes_studio.adapters import pipeline
 from idaes_studio.adapters.pipeline import (
     initialize_flowsheet,
     run_pareto_sweep,
@@ -62,19 +65,146 @@ def test_precheck(tmp_path):
     assert "1 degrees of freedom" in run.error.message
 
 
+def _native_mixed_scaling():
+    """Classify the build independently of the production probe."""
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=1)
+    m.limit = pyo.Constraint(expr=1e4 * m.x <= 1e5)
+    m.eq = pyo.Constraint(expr=1e-2 * m.x == 1e-2)
+    AutoScaler().scale_constraints_by_jacobian_norm(m)
+    return get_scaling_factor(m.limit) == pytest.approx(1e-4) and get_scaling_factor(
+        m.eq
+    ) == pytest.approx(100)
+
+
+def _record_scale(m):
+    stages = []
+    pipeline._scale(m, None, SimpleNamespace(stage=stages.append))
+    return stages
+
+
+def _mixed_model():
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=2)
+    m.y = pyo.Var(initialize=3)
+    m.limit = pyo.Constraint(expr=100 * m.x <= 300)
+    m.off = pyo.Constraint(expr=m.x >= -1)
+    m.off.deactivate()
+    m.a = pyo.Constraint(expr=3e3 * m.x + 4e3 * m.y == 1.8e4)
+    m.preset = pyo.Constraint(expr=5 * m.y == 15)
+    set_scaling_factor(m.preset, 7)
+    m.b = pyo.Constraint(expr=0.02 * m.y == 0.06)
+    return m
+
+
 @pytest.mark.component
-def test_mixed_guard_and_dual(runtime):
+def test_capability_matches_build():
+    pipeline._probe_mixed_jacobian.cache_clear()
+    assert pipeline.supports_mixed_jacobian_scaling() is _native_mixed_scaling()
+
+
+@pytest.mark.component
+def test_capability_cache_and_failures(monkeypatch):
+    supported = pipeline.supports_mixed_jacobian_scaling()
+    pipeline._probe_mixed_jacobian.cache_clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(pipeline.AmplInterface, "available", lambda *a, **k: False)
+        assert not pipeline.supports_mixed_jacobian_scaling()
+        assert pipeline._probe_mixed_jacobian.cache_info().currsize == 0
+    assert pipeline.supports_mixed_jacobian_scaling() is supported
+
+    calls = []
+
+    def broken(self, blk, **kwargs):
+        calls.append(blk)
+        raise RuntimeError("no Jacobian")
+
+    def equalities_only(self, blk, **kwargs):
+        # Correct equation factors alone do not establish mixed support.
+        for name, factor in (("small", 20), ("large", 2e-4)):
+            set_scaling_factor(blk.component(name), factor)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AutoScaler, "scale_constraints_by_jacobian_norm", broken)
+        assert not pipeline.supports_mixed_jacobian_scaling()
+        assert not pipeline.supports_mixed_jacobian_scaling()
+        assert len(calls) == 1
+        patch.setattr(AutoScaler, "scale_constraints_by_jacobian_norm", equalities_only)
+        assert not pipeline.supports_mixed_jacobian_scaling()
+    assert pipeline.supports_mixed_jacobian_scaling() is supported
+
+
+@pytest.mark.component
+def test_mixed_scaling_order():
+    m = _mixed_model()
+    stages = _record_scale(m)
+    factors = [get_scaling_factor(c) for c in (m.limit, m.a, m.b)]
+    if _native_mixed_scaling():
+        assert stages == ["scaling"]
+        # Row norms include the 1/|value| variable factors.
+        assert factors == pytest.approx([1 / 200, 1 / (6e3 * 5**0.5), 1 / 0.06])
+    else:
+        assert stages == ["scaling", "skip_jacobian_inequalities"]
+        assert factors == [None, None, None]
+    assert get_scaling_factor(m.preset) == 7
+    assert get_scaling_factor(m.off) is None and not m.off.active
+    assert all(c.active for c in (m.limit, m.a, m.b, m.preset))
+
+
+@pytest.mark.component
+def test_equalities_always_scaled():
+    m = _mixed_model()
+    m.limit.deactivate()
+    assert _record_scale(m) == ["scaling"]
+    assert get_scaling_factor(m.a) == pytest.approx(1 / (6e3 * 5**0.5))
+    assert get_scaling_factor(m.b) == pytest.approx(1 / 0.06)
+    assert get_scaling_factor(m.preset) == 7
+    assert not m.limit.active and get_scaling_factor(m.limit) is None
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("missing", ["value", "library"])
+def test_scaling_readiness(monkeypatch, missing):
+    m = _mixed_model()
+    if missing == "value":
+        m.z = pyo.Var()
+    else:
+        monkeypatch.setattr(
+            pipeline.AmplInterface, "available", lambda *a, **k: False
+        )
+    monkeypatch.setattr(
+        AutoScaler,
+        "scale_constraints_by_jacobian_norm",
+        lambda *a, **k: pytest.fail("Jacobian scaling ran without its inputs"),
+    )
+    assert _record_scale(m) == ["scaling"]
+    assert all(get_scaling_factor(c) is None for c in (m.limit, m.a, m.b))
+    assert m.limit.active and get_scaling_factor(m.preset) == 7
+
+
+@pytest.mark.component
+def test_mixed_optimization_and_duals(runtime):
     m = pyo.ConcreteModel()
     m.x = pyo.Var(initialize=3)
     m.y = pyo.Var(initialize=0.5)
-    m.limit = pyo.Constraint(expr=100 * m.y <= 500)
-    m.eq = pyo.Constraint(expr=m.x == 2)
+    m.limit = pyo.Constraint(expr=100 * m.y <= 50)
+    m.eq = pyo.Constraint(expr=1e3 * m.x == 2e3)
     m.obj = pyo.Objective(expr=m.x**2 + (m.y - 1) ** 2)
     run = run_solve_pipeline(m, runtime, mode="optimize")
     assert run.status == "converged", run
-    assert "skip_jacobian_inequalities" in run.stages
-    assert m.eq not in m.scaling_factor
-    assert m.dual[m.eq] == pytest.approx(4)
+    factors = [get_scaling_factor(c) for c in (m.limit, m.eq)]
+    if _native_mixed_scaling():
+        assert "skip_jacobian_inequalities" not in run.stages
+        assert factors == pytest.approx([1 / 50, 1 / 3e3])
+    else:
+        assert "skip_jacobian_inequalities" in run.stages
+        assert factors == [None, None]
+    assert m.limit.active and m.eq.active
+    assert [m.x.value, m.y.value] == pytest.approx([2, 0.5], abs=1e-6)
+    assert pyo.value(m.obj) == pytest.approx(4.25, abs=1e-6)
+    # Active limit: 2 (y - 1) = 100 * dual; equation: 2 x = 1000 * dual.
+    assert m.dual[m.eq] == pytest.approx(4e-3, rel=1e-5)
+    assert m.dual[m.limit] == pytest.approx(-0.01, rel=1e-5)
     metrics = runtime.store.load_metrics(run.job_id)
     assert metrics["inf_pr"] < 1e-7 and metrics["inf_du"] < 1e-7
 

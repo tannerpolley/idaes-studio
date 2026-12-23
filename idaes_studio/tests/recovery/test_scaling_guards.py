@@ -12,18 +12,23 @@
 #################################################################################
 """Physical and numerical guardrails on the guided scaling stage."""
 
+import shutil
+
 import pyomo.environ as pyo
 import pytest
 from idaes.core import FlowsheetBlock
-from idaes.core.scaling import get_scaling_factor, set_scaling_factor
+from idaes.core.scaling import AutoScaler, get_scaling_factor, set_scaling_factor
 from idaes.models.flowsheets.demo_flowsheet import build_flowsheet, set_dof
 from idaes.models.properties.modular_properties.base.generic_property import (
     GenericParameterBlock,
 )
 from idaes.models.unit_models import Feed
 
+from idaes_studio.adapters.pipeline import run_solve_pipeline
 from idaes_studio.examples.hda_membrane.custom import gas
+from idaes_studio.kernel.solver_runtime import SolverRuntime
 from idaes_studio.recovery import scaling
+from idaes_studio.recovery.contracts import RecoveryReport
 from idaes_studio.recovery.verify import verify
 
 pytestmark = pytest.mark.component
@@ -60,20 +65,107 @@ def test_non_modular_btx_vle_runs_unit_scalers():
     assert {"M01", "H02", "F03"} <= set(result.units_scaled)
 
 
-def test_inequality_first():
+def _native_mixed_scaling():
+    """Classify the build independently of the production probe."""
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=1)
+    m.limit = pyo.Constraint(expr=1e4 * m.x <= 1e5)
+    m.eq = pyo.Constraint(expr=1e-2 * m.x == 1e-2)
+    AutoScaler().scale_constraints_by_jacobian_norm(m)
+    return get_scaling_factor(m.limit) == pytest.approx(1e-4) and get_scaling_factor(
+        m.eq
+    ) == pytest.approx(100)
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+def test_inequality_first(monkeypatch, fallback):
+    native = _native_mixed_scaling() and not fallback
+    if fallback:
+        # Exercise the safe path on fixed builds too.
+        monkeypatch.setattr(scaling, "supports_mixed_jacobian_scaling", lambda: False)
     m = pyo.ConcreteModel()
     m.x = pyo.Var(initialize=2)
     m.y = pyo.Var(initialize=3)
-    m.limit = pyo.Constraint(expr=100 * m.x <= 300)
-    m.a = pyo.Constraint(expr=3 * m.x + 4 * m.y == 18)
-    m.b = pyo.Constraint(expr=2 * m.y == 6)
-    result = scaling.apply_guarded_scaling(m, None)
-    assert m.limit.active and get_scaling_factor(m.limit) > 0
-    assert any(h.code == "mixed_inequality_jacobian" for h in result.hazards)
-    assert get_scaling_factor(m.a) == pytest.approx(
-        1 / ((3 * 2) ** 2 + (4 * 3) ** 2) ** 0.5
+    m.limit = pyo.Constraint(expr=100 * m.x + 100 * m.y <= 900)
+    m.off = pyo.Constraint(expr=m.x >= -1)
+    m.off.deactivate()
+    m.kept = pyo.Constraint(expr=m.y <= 50)
+    set_scaling_factor(m.kept, 5)
+    m.a = pyo.Constraint(expr=3e3 * m.x + 4e3 * m.y == 1.8e4)
+    m.preset = pyo.Constraint(expr=5 * m.y == 15)
+    set_scaling_factor(m.preset, 7)
+    m.b = pyo.Constraint(expr=0.02 * m.y == 0.06)
+    calls = []
+    original = AutoScaler.scale_constraints_by_jacobian_norm
+
+    def record(self, block, *args, **kwargs):
+        if block is m:
+            calls.append((m.limit.active, m.kept.active, m.a.active))
+        return original(self, block, *args, **kwargs)
+
+    monkeypatch.setattr(AutoScaler, "scale_constraints_by_jacobian_norm", record)
+    info = scaling.ScalingTelemetry(mechanism="auto_only")
+    scaling._scale_target(m, info)
+    # Native scaling sees the real model; the fallback sees equations only.
+    assert calls == [(native, native, True)]
+    assert [(h.code, h.count) for h in info.hazards] == (
+        [] if native else [("mixed_inequality_jacobian", 2)]
     )
-    assert get_scaling_factor(m.b) == pytest.approx(1 / 6)
+    assert get_scaling_factor(m.limit) == pytest.approx(
+        1 / (200**2 + 300**2) ** 0.5 if native else 1 / 900
+    )
+    assert get_scaling_factor(m.a) == pytest.approx(1 / (6e3**2 + 12e3**2) ** 0.5)
+    assert get_scaling_factor(m.b) == pytest.approx(1 / 0.06)
+    assert get_scaling_factor(m.kept) == 5 and get_scaling_factor(m.preset) == 7
+    assert get_scaling_factor(m.off) is None and not m.off.active
+    assert all(c.active for c in (m.limit, m.kept, m.a, m.preset, m.b))
+
+
+@pytest.mark.parametrize("missing", ["value", "library"])
+def test_mixed_readiness(monkeypatch, missing):
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=None if missing == "value" else 2)
+    m.limit = pyo.Constraint(expr=100 * m.x <= 300)
+    m.eq = pyo.Constraint(expr=m.x == 2)
+    if missing == "library":
+        monkeypatch.setattr(scaling.AmplInterface, "available", lambda *a, **k: False)
+    result = scaling.apply_guarded_scaling(m, None)
+    codes = [h.code for h in result.hazards]
+    assert "jacobian_unavailable" in codes
+    assert "mixed_inequality_jacobian" not in codes
+    assert m.limit.active and m.eq.active
+    assert get_scaling_factor(m.limit) is None and get_scaling_factor(m.eq) is None
+
+
+def test_guided_mixed_optimization(tmp_path):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=3)
+    m.y = pyo.Var(initialize=0.5)
+    m.limit = pyo.Constraint(expr=100 * m.y <= 50)
+    m.eq = pyo.Constraint(expr=1e3 * m.x == 2e3)
+    m.obj = pyo.Objective(expr=m.x**2 + (m.y - 1) ** 2)
+    runtime = SolverRuntime(tmp_path)
+    run = run_solve_pipeline(m, runtime, mode="optimize", pipeline="guided")
+    assert run.status == "converged", run
+    report = RecoveryReport.model_validate_json(
+        (runtime.job_dir / "recovery/report.json").read_bytes()
+    )
+    telemetry = next(s.scaling for s in report.stages if s.scaling)
+    assert not telemetry.reverted
+    assert any(h.code == "mixed_inequality_jacobian" for h in telemetry.hazards) is (
+        not _native_mixed_scaling()
+    )
+    # One-variable rows: both methods give 1/50 here, and 1/3000 for the equation.
+    assert get_scaling_factor(m.limit) == pytest.approx(1 / 50)
+    assert get_scaling_factor(m.eq) == pytest.approx(1 / 3e3)
+    assert [m.x.value, m.y.value] == pytest.approx([2, 0.5], abs=1e-6)
+    assert pyo.value(m.obj) == pytest.approx(4.25, abs=1e-6)
+    assert m.dual[m.eq] == pytest.approx(4e-3, rel=1e-5)
+    assert m.dual[m.limit] == pytest.approx(-0.01, rel=1e-5)
+    metrics = runtime.store.load_metrics(run.job_id)
+    assert metrics["inf_pr"] < 1e-7 and metrics["inf_du"] < 1e-7
 
 
 def test_missing_tiny_and_existing():

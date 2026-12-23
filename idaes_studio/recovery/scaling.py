@@ -26,7 +26,11 @@ from pyomo.common.collections import ComponentSet
 from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.environ import Block, Constraint, Suffix, Var
 
-from idaes_studio.adapters.pipeline import _component, _units
+from idaes_studio.adapters.pipeline import (
+    _component,
+    _units,
+    supports_mixed_jacobian_scaling,
+)
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 
 from .contracts import HazardItem, ScalingTelemetry, SkipItem
@@ -110,7 +114,10 @@ def _scale_target(block, info):
         )
         return
     inequalities = [c for c in constraints if not c.equality]
-    if inequalities and len(inequalities) < len(constraints):
+    if not inequalities or supports_mixed_jacobian_scaling():
+        auto.scale_constraints_by_jacobian_norm(block)
+        return
+    if len(inequalities) < len(constraints):
         info.hazards.append(
             HazardItem(
                 code="mixed_inequality_jacobian",

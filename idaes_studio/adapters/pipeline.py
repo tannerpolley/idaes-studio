@@ -12,9 +12,13 @@
 #################################################################################
 """Staged initialization, scaling, continuation and epsilon-constraint studies."""
 
+from functools import lru_cache
+from math import isclose
+
 from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.environ import (
     Block,
+    ConcreteModel,
     Constraint,
     Objective,
     TerminationCondition,
@@ -26,7 +30,12 @@ from pyomo.network import SequentialDecomposition
 
 from idaes.core import UnitModelBlockData
 from idaes.core.initialization import BlockTriangularizationInitializer
-from idaes.core.scaling import AutoScaler, CustomScalerBase
+from idaes.core.scaling import (
+    AutoScaler,
+    CustomScalerBase,
+    get_scaling_factor,
+    set_scaling_factor,
+)
 from idaes.core.solvers.homotopy import homotopy as continue_solution
 from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
@@ -100,6 +109,45 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
     return [strategy]
 
 
+@lru_cache(maxsize=None)
+def _probe_mixed_jacobian(scaler, _method):
+    """Scale a throwaway model; the method is only a cache key."""
+    try:
+        m = ConcreteModel()
+        m.x = Var(initialize=2)
+        m.y = Var(initialize=3)
+        m.limit = Constraint(expr=30 * m.x + 40 * m.y <= 1e3)
+        m.off = Constraint(expr=7 * m.x == 14)
+        m.off.deactivate()
+        m.small = Constraint(expr=0.03 * m.x + 0.04 * m.y == 0.18)
+        m.preset = Constraint(expr=5 * m.y == 15)
+        set_scaling_factor(m.preset, 7)
+        m.large = Constraint(expr=3e3 * m.x + 4e3 * m.y == 1.8e4)
+        scaler(overwrite=False).scale_constraints_by_jacobian_norm(m)
+        expected = ((m.limit, 1 / 50), (m.small, 20), (m.preset, 7), (m.large, 2e-4))
+        return (
+            not m.off.active
+            and get_scaling_factor(m.off) is None
+            and all(
+                c.active and isclose(get_scaling_factor(c), sf, rel_tol=1e-6)
+                for c, sf in expected
+            )
+        )
+    except Exception:  # Any failure means native mixed scaling is not usable.
+        return False
+
+
+def supports_mixed_jacobian_scaling():
+    """Whether AutoScaler gives inequalities and equalities their own row norms.
+
+    Affected IDAES builds look up full-Jacobian rows by equality-only position,
+    so an earlier inequality silently assigns the wrong norm.
+    """
+    return AmplInterface.available() and _probe_mixed_jacobian(
+        AutoScaler, AutoScaler.scale_constraints_by_jacobian_norm
+    )
+
+
 def _scale(m, hooks, runtime):
     runtime.stage("scaling")
     hook = getattr(hooks, "custom_scaling", None)
@@ -116,17 +164,20 @@ def _scale(m, hooks, runtime):
                 runtime.stage(f"skip_scaler_{unit.local_name}")
     auto = AutoScaler(overwrite=False)
     auto.scale_variables_by_magnitude(m)
-    # AutoScaler indexes a full Jacobian by position in its equality-only
-    # list. An earlier inequality silently assigns the wrong row norm.
     constraints = list(m.component_data_objects(Constraint, active=True))
-    if any(not c.equality for c in constraints):
-        runtime.stage("skip_jacobian_inequalities")
-    elif (
-        constraints
-        and AmplInterface.available()
-        and all(v.value is not None for v in m.component_data_objects(Var, active=True))
+    if (
+        not constraints
+        or not AmplInterface.available()
+        or any(v.value is None for v in m.component_data_objects(Var, active=True))
     ):
-        auto.scale_constraints_by_jacobian_norm(m)
+        return
+    if (
+        any(not c.equality for c in constraints)
+        and not supports_mixed_jacobian_scaling()
+    ):
+        runtime.stage("skip_jacobian_inequalities")
+        return
+    auto.scale_constraints_by_jacobian_norm(m)
 
 
 def _precheck(m, mode):
