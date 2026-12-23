@@ -290,6 +290,8 @@ class SolverRuntime:
                     restore_checkpoint(m, before)
             except Exception as exc:
                 status = "failed"
+                # An earlier solve in this run did not end it.
+                self.termination = None
                 error = ErrorDetail(
                     code="SOLVE_FAILED", message=str(exc) or type(exc).__name__
                 )

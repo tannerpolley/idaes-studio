@@ -21,6 +21,7 @@ from idaes.core import FlowsheetBlock, ProcessBlock
 from idaes_studio.workspace import load_hooks, resolve_config, resolve_ref
 
 from .origin import OriginTracker
+from .own_scaling import add_record
 from .specs import apply_specs, find_target
 
 
@@ -81,6 +82,7 @@ def build_model(doc, project_dir, *, hooks=None):
             TransformationFactory("network.expand_arcs").apply_to(model)
     tracker.run(model, model._studio_hooks.custom_constraints)
     apply_specs(model, doc, initial=True)
+    add_record(model)
     # Whether the values come from an earlier solution.
     model._studio_solved = False
     return model

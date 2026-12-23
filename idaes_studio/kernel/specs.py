@@ -24,6 +24,8 @@ from idaes.core.scaling import (
 )
 from idaes_studio.workspace import parse_units
 
+from .own_scaling import drop_own_scaling
+
 
 def find_target(model, path):
     obj = model.fs.find_component(path.removeprefix("fs."))
@@ -97,6 +99,7 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
     for spec in doc.specs:
         if spec.op == "scale_spec":
             obj = find_target(model, spec.target)
+            drop_own_scaling(model, obj)
             state.defaults.setdefault((obj.name, "scale"), get_scaling_factor(obj))
             set_scaling_factor(obj, spec.factor, overwrite=True)
             continue

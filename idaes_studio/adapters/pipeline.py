@@ -12,11 +12,9 @@
 #################################################################################
 """Staged initialization, scaling, continuation and epsilon-constraint studies."""
 
-from contextlib import contextmanager
 from functools import lru_cache
 from math import isclose
 
-from pyomo.common.collections import ComponentMap
 from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.contrib.solver.common.util import NoSolutionError
 from pyomo.environ import (
@@ -24,7 +22,6 @@ from pyomo.environ import (
     ConcreteModel,
     Constraint,
     Objective,
-    Suffix,
     TerminationCondition,
     Var,
     units as pyo_units,
@@ -48,12 +45,14 @@ from idaes_studio.databank.epcsaft_store import (
     depends_on_start,
     evaluation_error,
     solve_error,
+    uses_engine,
 )
 from idaes_studio.kernel.checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
     restore_checkpoint,
 )
+from idaes_studio.kernel.own_scaling import own_scaling
 from idaes_studio.workspace.schema import is_acyclic
 
 
@@ -195,49 +194,11 @@ def supports_mixed_jacobian_scaling():
     )
 
 
-# An absent phase has a flow near 1e-10. Scaling it to one leaves equations that
-# double precision cannot solve to the solver tolerance.
-SCALING_LIMITS = dict(
-    zero_tolerance=1e-8,
-    min_variable_scaling_factor=1e-8,
-    max_variable_scaling_factor=1e8,
-    min_constraint_scaling_factor=1e-8,
-    max_constraint_scaling_factor=1e8,
-)
-
-
-def _scaling_factors(m):
-    return ComponentMap(
-        item
-        for suffix in m.component_objects(Suffix)
-        if suffix.local_name == "scaling_factor"
-        for item in suffix.items()
-    )
-
-
-@contextmanager
-def own_scaling(m):
-    """Remember which scaling factors a Studio run adds to the model."""
-    existing = _scaling_factors(m)
-    try:
-        yield
-    finally:
-        own = getattr(m, "_studio_scaling", ComponentMap())
-        for component, factor in _scaling_factors(m).items():
-            if component not in existing:
-                # A restored snapshot can bring back a factor of an earlier run.
-                own.setdefault(component, set()).add(factor)
-        m._studio_scaling = own
-
-
-def drop_own_scaling(m):
-    """Remove factors left by an earlier Studio run, unless they changed since."""
-    own = getattr(m, "_studio_scaling", ComponentMap())
-    for suffix in m.component_objects(Suffix):
-        if suffix.local_name == "scaling_factor":
-            for component, factor in list(suffix.items()):
-                if factor in own.get(component, ()):
-                    del suffix[component]
+# A trace of vapor can have a flow near 1e-10. Rounding a flow of 1 mol/s gives an error
+# of 2e-16, and a factor above 1e7 lifts that to the solver tolerance of 1e-8. Variables
+# keep the default limits: a tiny variable without its own factor would hide the error in
+# its equations.
+SCALING_LIMITS = dict(max_constraint_scaling_factor=1e7)
 
 
 def _scale(m, hooks, runtime):
@@ -245,6 +206,11 @@ def _scale(m, hooks, runtime):
     hook = getattr(hooks, "custom_scaling", None)
     if hook:
         hook(m)
+    with own_scaling(m):
+        _add_scaling(m, runtime)
+
+
+def _add_scaling(m, runtime):
     for unit in _units(m):
         scaler = getattr(unit, "default_scaler", None)
         if isinstance(scaler, type) and issubclass(scaler, CustomScalerBase):
@@ -254,7 +220,8 @@ def _scale(m, hooks, runtime):
                 # Upstream IDAES generic property scalers can raise TypeError when
                 # vapor-only components have phase_equilibrium_form=None.
                 runtime.stage(f"skip_scaler_{unit.local_name}")
-    auto = AutoScaler(overwrite=False, **SCALING_LIMITS)
+    limits = SCALING_LIMITS if uses_engine(m) else {}
+    auto = AutoScaler(overwrite=False, **limits)
     auto.scale_variables_by_magnitude(m)
     constraints = list(m.component_data_objects(Constraint, active=True))
     if (
@@ -288,7 +255,7 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     """
 
     def attempt(**kwargs):
-        rt.property_error = rt.termination = None
+        rt.property_error = rt.termination = rt.last_row = rt.iterations = None
         offset = rt.log_offset()
         try:
             prepare(**kwargs)
@@ -304,24 +271,26 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     if status not in _FAILED:
         return status
     restore_checkpoint(m, rt.checkpoint)
-    first = status, rt.termination, rt.property_error
-    if rt.property_error is not None:
-        if not depends_on_start(m, rt.property_error):
+    first = rt.termination, rt.last_row, rt.iterations
+    cause = rt.property_error
+    if cause is not None:
+        if not depends_on_start(m, cause):
             return status
-        first = *first[:2], rt.property_error.without_state()
+        cause = cause.without_state()
     rt.stage(f"restart_{status}" + (f"_{rt.termination}" if rt.termination else ""))
     rt.stage("reinitialize")
-    drop_own_scaling(m)
-    status, retry_error = attempt(force=True)
-    if status not in _FAILED:
-        return status
+    retried, retry_error = attempt(force=True)
+    if retried not in _FAILED:
+        return retried
     restore_checkpoint(m, rt.checkpoint)
-    if retry_error is not None and rt.property_error is None:
-        # An initializer that fails without a cause says less than the first failure.
-        rt.stage("reinitialize_failed")
-        if error is not None and first[2] is None:
-            raise retry_error
-        status, rt.termination, rt.property_error = first
+    if retry_error is None or rt.property_error is not None:
+        return retried
+    # An initializer that fails without a cause says less than the first failure.
+    rt.stage("reinitialize_failed")
+    if error is not None and cause is None:
+        raise retry_error
+    rt.property_error = cause
+    rt.termination, rt.last_row, rt.iterations = first
     return status
 
 
@@ -407,8 +376,7 @@ def run_solve_pipeline(
                         **(initialize if isinstance(initialize, dict) else {}),
                     )
             if pipeline == "auto":
-                with own_scaling(m):
-                    _scale(m, hooks, rt)
+                _scale(m, hooks, rt)
 
         def solve():
             return rt.primary(

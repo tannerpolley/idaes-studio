@@ -411,6 +411,32 @@ def test_finish_event_omits_facts_that_do_not_describe_the_solve():
     assert facts["iterations"] == 7 and not facts["iterate_recovered"]
 
 
+@pytest.mark.unit
+def test_finish_event_keeps_the_termination_that_an_error_explains():
+    run = SolveRunRecord(
+        job_id="j",
+        rev=1,
+        state_seq=1,
+        struct_hash="x",
+        actor="human",
+        mode="simulate",
+        status="failed",
+        started_at="2026-01-01T00:00:00Z",
+        finished_at="2026-01-01T00:00:01Z",
+        stages=["precheck", "scaling", "primary"],
+        termination_condition="propertyEvaluationError",
+        iterations=7,
+        max_residual=1e-12,
+        error=dict(code="SOLVE_FAILED", message="No heat capacity at 1050 K."),
+    )
+    assert _solve_facts(run) == dict(
+        termination_condition="propertyEvaluationError",
+        iterations=7,
+        primal_infeasibility=1e-12,
+        iterate_recovered=False,
+    )
+
+
 @pytest.mark.integration
 def test_live_cancel_and_cached_reads(project, monkeypatch):
     if not shutil.which("ipopt"):

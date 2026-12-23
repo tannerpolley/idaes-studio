@@ -22,10 +22,12 @@ from itertools import combinations
 import pytest
 
 from idaes_studio.adapters.snapshots import SnapshotStore
+from idaes_studio.contracts.mcp_io import SolveRunRecord
 from idaes_studio.databank import epcsaft_store, store, validate_package
 from idaes_studio.databank.contracts import PackageSpec
 from idaes_studio.databank.expand import default_bounds
 from idaes_studio.kernel.ipc import KernelClient
+from idaes_studio.server.service import _solve_facts
 from idaes_studio.workspace import (
     FlowsheetDocument,
     export_python,
@@ -69,7 +71,7 @@ class Native:
             epcsaft.Parameters.from_packets(
                 epcsaft.installed_packet_root(),
                 list(selection.items()),
-                k_ij={tuple(labels.values()): kij} if len(keys) > 1 else {},
+                k_ij={pair: kij for pair in combinations(labels.values(), 2)},
             )
         )
         self.keys, self.labels = keys, labels
@@ -111,8 +113,9 @@ class Native:
         )
         assert result.success, result.message
         x = result.mole_fractions
-        back = [self.order.index(i) for i in range(2)]
-        return result.amounts[1], [x[i] for i in back], [x[2 + i] for i in back]
+        n = len(self.keys)
+        back = [self.order.index(i) for i in range(n)]
+        return result.amounts[1], [x[i] for i in back], [x[n + i] for i in back]
 
 
 def block(kind, **config):
@@ -537,6 +540,14 @@ def test_unavailable_property_never_converges(path, studio_project_dir):
         result = run_path(call, path)
         assert result["status"] == "failed"
         assert result["error"]["message"] == AT_1050
+        if path != "initialize":
+            facts = _solve_facts(SolveRunRecord.model_validate(result["run"]))
+            # Ipopt's success is not the outcome of the run. In Guided, Ipopt stops
+            # with an error, and only Guided saves the final iterate.
+            assert facts["termination_condition"] == (
+                "error" if path == "guided" else "propertyEvaluationError"
+            )
+            assert facts["iterate_recovered"] == (path == "guided")
         duty = "result = fs.heater.heat_duty[0].value"
         # The value before the run, not the energy balance without its outlet.
         assert call("exec_kernel_python", code=duty)["result"] == 0
@@ -646,12 +657,38 @@ def test_one_run_after_the_vapor_disappears(name, T, pressure, studio_project_di
         result = call("solve", pipeline="auto")
         assert result["status"] == "converged", result["error"]
         assert result["run"]["stages"].count("reinitialize") == 1
-        code = """result = [
-    fs.flash.control_volume.properties_out[0].phase_frac["Vap"].value,
-    fs.heater.heat_duty[0].value]"""
-        vapor, duty = call("exec_kernel_python", code=code)["result"]
+        code = READ + """
+mixer, heater = fs.mixer, fs.heater.control_volume
+result["vapor"] = [
+    v(s.phase_frac["Vap"])
+    for s in (*feeds, mixer.a_state[0], mixer.b_state[0], out)
+]
+duty = v(fs.heater.heat_duty[0])
+result["energy"] = [
+    (energy(mixer.a_state[0]) + energy(mixer.b_state[0]) - energy(mixer.mixed_state[0]))
+    / duty,
+    (energy(heater.properties_in[0]) + duty - energy(heater.properties_out[0])) / duty,
+]
+"""
+        result = call("exec_kernel_python", code=code)["result"]
         rows = call("run_diagnostics", checks=["property_reference"])["report"]
         assert {r["status"] for r in rows["property_checks"]} == {"agrees"}
+    assert result["material"] == pytest.approx([0, 0], abs=1e-9)
+    assert result["energy"] == pytest.approx([0, 0], abs=1e-8)
+    # The smoothed equilibrium leaves a little vapor in a liquid. Each stream may
+    # contain this fraction, and the duty may be off by what evaporating it takes.
+    # A vapor of the same composition always exists at 1 kPa.
+    limit = 2e-5
+    assert max(result["vapor"]) < limit
+    native, expected, tolerance = Native(keys, kij), 0, 0
+    streams = [(-0.5, Ti, x) for x, Ti in FEEDS] + [(1, T, 0.5)]
+    for flow, Ti, x in streams:
+        liquid = native.enthalpy(Ti, (x, 1 - x), "liquid", pressure)
+        evaporation = native.enthalpy(Ti, (x, 1 - x), "vapor", 1e3) - liquid
+        expected += flow * liquid
+        tolerance += abs(flow) * limit * evaporation
+    print(name, T, pressure, result["vapor"], result["duty"], expected, tolerance)
+    assert result["duty"] == pytest.approx(expected, abs=tolerance)
     export_python(studio_project_dir)
     export = subprocess.run(
         [sys.executable, str(studio_project_dir / "export_flowsheet.py")],
@@ -662,13 +699,43 @@ def test_one_run_after_the_vapor_disappears(name, T, pressure, studio_project_di
     assert not export.returncode, export.stderr
     name = "fs.heater.control_volume.heat[0.0] "
     line = next(x for x in export.stdout.splitlines() if x.startswith(name))
-    assert float(line.removeprefix(name)) == pytest.approx(duty, rel=5e-5)
-    native = Native(keys, kij)
-    enthalpy = native.enthalpy(T, (0.5, 0.5), "liquid", pressure) - sum(
-        0.5 * native.enthalpy(Ti, (x, 1 - x), "liquid", pressure) for x, Ti in FEEDS
-    )
-    # The smoothed equilibrium leaves up to 1e-5 of vapor in a liquid.
-    assert vapor < 2e-5 and duty == pytest.approx(enthalpy, rel=5e-5)
+    duty = float(line.removeprefix(name))
+    assert duty == pytest.approx(expected, abs=tolerance)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+@pytest.mark.parametrize("trace", ["n_butane", "c_1_propanol"])
+def test_trace_compound(trace, studio_project_dir):
+    """Scaling must not hide an error in the balance or equilibrium of a trace."""
+    z, keys = 1e-9, ["benzene", "toluene", trace]
+    doc = flowsheet(keys[:2], 368, 0).model_dump()
+    config = doc["property_packages"]["thermo"]["config"]["$databank"]
+    config["components"] = keys
+    config["bips"] = [dict(pair=[*pair], kij=0) for pair in combinations(keys, 2)]
+    for spec in doc["specs"]:
+        if "mole_frac_comp" in spec["target"]:
+            spec["value"] *= 1 - z
+    doc["specs"] += [
+        fix(f"{f}.outlet.mole_frac_comp[0,{trace}]", z) for f in ("f1", "f2")
+    ]
+    save_flowsheet_atomic(studio_project_dir, FlowsheetDocument.model_validate(doc))
+    native = Native(keys, 0.0)
+    feed = [0.5 * (1 - z), 0.5 * (1 - z), z]
+    with kernel(studio_project_dir) as call:
+        # IDAES cannot initialize the trace from its own starting values.
+        for pipeline, T in (("guided", 368), ("auto", 369), ("auto", 368)):
+            edit = dict(op="set_spec", target="heater.outlet.temperature[0]", value=T)
+            call("apply_patch", expected_rev=call("status")["rev"], ops=[edit])
+            solved = call("solve", pipeline=pipeline)
+            assert solved["status"] == "converged", solved["error"]
+            result = read(call)
+            vapor, x, y = native.flash(result["Teq"], result["P"], feed)
+            assert result["split"] == pytest.approx([vapor, *x, *y], rel=1e-7, abs=0)
+            assert [b / f for b, f in zip(result["material"], feed)] == pytest.approx(
+                [0, 0, 0], abs=1e-8
+            )
+            assert abs(result["energy"]) < 1e-8
 
 
 @pytest.mark.integration

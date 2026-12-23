@@ -13,24 +13,27 @@
 """Physical and numerical guardrails on the guided scaling stage."""
 
 import shutil
+from types import SimpleNamespace
 
 import pyomo.environ as pyo
 import pytest
 from idaes.core import FlowsheetBlock
 from idaes.core.scaling import AutoScaler, get_scaling_factor, set_scaling_factor
-from idaes.core.util.math import smooth_min
 from idaes.models.flowsheets.demo_flowsheet import build_flowsheet, set_dof
 from idaes.models.properties.modular_properties.base.generic_property import (
     GenericParameterBlock,
 )
 from idaes.models.unit_models import Feed
 
+from idaes_studio.adapters import pipeline
 from idaes_studio.adapters.pipeline import run_solve_pipeline
 from idaes_studio.examples.hda_membrane.custom import gas
+from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.kernel.specs import apply_specs
 from idaes_studio.recovery import scaling
 from idaes_studio.recovery.contracts import RecoveryReport
-from idaes_studio.recovery.verify import verify
+from idaes_studio.recovery.verify import boundary_closure, verify
 
 pytestmark = pytest.mark.component
 
@@ -217,8 +220,6 @@ def test_relative_gate_and_bounds():
 
 
 def test_hook_preserves_existing_and_unit_filter():
-    from types import SimpleNamespace
-
     m = pyo.ConcreteModel()
     m.a = pyo.Block()
     m.b = pyo.Block()
@@ -240,32 +241,143 @@ def test_hook_preserves_existing_and_unit_filter():
 
 
 def test_rounding_error_is_not_a_residual():
-    """A subcooled liquid leaves about 5e-11 mol/s of vapor in its smoothed split."""
     m = pyo.ConcreteModel()
-    m.s = pyo.Var(initialize=51.6071)
-    m.vapor = pyo.Var(initialize=1e-8 / (4 * 51.6071))
-    m.split = pyo.Constraint(expr=smooth_min(m.s, m.vapor, 1e-4) == 0)
-    set_scaling_factor(m.split, 9e9)
+    m.x = pyo.Var(initialize=0.1)
+    m.y = pyo.Var(initialize=0.2)
+    m.total = pyo.Constraint(expr=m.x + m.y == 0.3)
+    set_scaling_factor(m.total, 1e9)
+    # In double precision, 0.1 + 0.2 is 0.3 + 5.6e-17.
+    assert pyo.value(m.total.body) != 0.3
+    assert 1e9 * abs(pyo.value(m.total.body) - 0.3) > 1e-8
     check = verify(m, 1e-8)
     assert check.passed, check
-    # An error of one percent in the vapor flow is well above rounding.
-    m.vapor.set_value(m.vapor.value * 1.01)
+    # Twenty times that error is not rounding.
+    m.y.set_value(0.2 + 1e-15)
     check = verify(m, 1e-8)
-    assert not check.passed and check.worst_equation == "split"
+    assert not check.passed and check.worst_equation == "total"
+
+
+def _sum_and_difference(size=10.0):
+    m = pyo.ConcreteModel()
+    m.fs = pyo.Block()
+    m.fs.x = pyo.Var()
+    m.fs.y = pyo.Var()
+    m.fs.total = pyo.Constraint(pyo.Any)
+    m.fs.difference = pyo.Constraint(pyo.Any)
+    _resize(m, size)
+    return m
+
+
+def _resize(m, size):
+    m.fs.x.set_value(size)
+    m.fs.y.set_value(2 * size)
+    m.fs.total[0] = m.fs.x + m.fs.y == 3 * size
+    m.fs.difference[0] = m.fs.x - m.fs.y == -size
+
+
+def _runs(tmp_path, hooks=None):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    runtime = SolverRuntime(tmp_path)
+
+    def run(m, name, **recovery):
+        options = {"studio_recovery": recovery} if recovery else None
+        result = run_solve_pipeline(
+            m, runtime, pipeline=name, options=options, hooks=hooks
+        )
+        assert result.status == "converged", result
+
+    return run
+
+
+def test_guided_replaces_factors_of_every_earlier_run(tmp_path):
+    run, m = _runs(tmp_path), _sum_and_difference(10)
+    run(m, "auto")
+    assert get_scaling_factor(m.fs.x) == pytest.approx(1 / 10)
+    for size in (1e3, 1e5, 10):
+        _resize(m, size)
+        run(m, "guided")
+        assert get_scaling_factor(m.fs.x) == pytest.approx(1 / size)
+        assert get_scaling_factor(m.fs.total[0]) == pytest.approx(1 / (5**0.5 * size))
+    # A snapshot and a copy keep the record of whose factors they hold.
+    saved = capture_checkpoint(m)
+    _resize(m, 1e3)
+    run(m, "guided")
+    restore_checkpoint(m, saved)
+    copy = m.clone()
+    for model in (m, copy):
+        _resize(model, 1e5)
+        run(model, "guided")
+        assert get_scaling_factor(model.fs.x) == pytest.approx(1e-5)
+
+
+def test_specified_factor_stays(tmp_path):
+    """Even with the value that Studio had chosen."""
+    run, m = _runs(tmp_path), _sum_and_difference(10)
+    run(m, "auto")
+
+    def specify(*specs):
+        apply_specs(m, SimpleNamespace(specs=specs, mode="simulate"))
+
+    factor = get_scaling_factor(m.fs.x)
+    specify(SimpleNamespace(op="scale_spec", target="x", factor=factor))
+    _resize(m, 30)
+    run(m, "guided")
+    assert get_scaling_factor(m.fs.x) == factor
+    assert get_scaling_factor(m.fs.y) == pytest.approx(1 / 60)
+    # Without the specification, Studio chooses the factor again.
+    specify()
+    run(m, "guided")
+    assert get_scaling_factor(m.fs.x) == pytest.approx(1 / 30)
+
+
+def test_hook_factor_stays(tmp_path):
+    hooks = SimpleNamespace(custom_scaling=lambda m: set_scaling_factor(m.fs.x, 7))
+    run, m = _runs(tmp_path, hooks), _sum_and_difference(10)
+    run(m, "auto")
+    run(m, "guided", use_hooks=False)
+    assert get_scaling_factor(m.fs.x) == 7
+    assert get_scaling_factor(m.fs.y) == pytest.approx(1 / 20)
+
+
+@pytest.mark.parametrize("engine", [False, True])
+@pytest.mark.parametrize("size", [1e-8, 1e-9, 1e-11])
+def test_tiny_variable_does_not_hide_an_error(engine, size, tmp_path, monkeypatch):
+    """Without its own factor, a small x gives a small row, which hides an error."""
+    runs = ["auto"]
+    if engine:
+        # The limits for ePC-SAFT models, in every pipeline that applies them.
+        monkeypatch.setattr(pipeline, "uses_engine", lambda m: True)
+        monkeypatch.setattr(scaling, "uses_engine", lambda m: True)
+        runs.append("guided")
+    for name in runs:
+        m = pyo.ConcreteModel()
+        m.x = pyo.Var(initialize=size, bounds=(0, 1))
+        m.y = pyo.Var(initialize=1 / size, bounds=(0, 1e16))
+        m.sum = pyo.Constraint(expr=m.x / size + size * m.y == 3)
+        m.product = pyo.Constraint(expr=m.x * m.y == 2)
+        _runs(tmp_path)(m, name)
+        assert pyo.value(m.x * m.y) == pytest.approx(2, rel=1e-8)
+        assert pyo.value(m.x / size + size * m.y) == pytest.approx(3, rel=1e-8)
 
 
 @pytest.mark.solver
 def test_guided_after_auto(connected_flash, tmp_path):
-    if not shutil.which("ipopt"):
-        pytest.skip("Requires IPOPT")
-    m, runtime = connected_flash, SolverRuntime(tmp_path)
+    """Peng–Robinson: the vapor disappears between the two Guided runs."""
+    run, m = _runs(tmp_path), connected_flash
     duty = m.fs.HEATER.heat_duty[0]
     set_scaling_factor(duty, 7e-5)
-    runs = []
-    for pipeline in ("auto", "guided"):
-        run = run_solve_pipeline(m, runtime, pipeline=pipeline)
-        assert run.status == "converged", run
-        runs.append(duty.value)
-    assert runs[1] == pytest.approx(runs[0], rel=1e-8)
-    # The factor set before both runs stays.
+    run(m, "auto")
+    first = duty.value
+    run(m, "guided")
+    assert duty.value == pytest.approx(first, rel=1e-8)
+    for feed in (m.fs.FEED_1, m.fs.FEED_2):
+        feed.pressure[0].fix(3e5)
+    run(m, "guided")
+    out = m.fs.FLASH.control_volume.properties_out[0]
+    assert out.phase_frac["Vap"].value < 1e-6
+    feeds = [m.fs.FEED_1.properties[0], m.fs.FEED_2.properties[0]]
+    mass, energy = boundary_closure(feeds, [out], [duty])
+    assert mass < 1e-9 and energy < 1e-8
+    # The factor set before every run stays.
     assert get_scaling_factor(duty) == 7e-5

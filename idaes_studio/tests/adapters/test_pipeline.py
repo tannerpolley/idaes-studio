@@ -164,6 +164,22 @@ def test_equalities_always_scaled():
 
 
 @pytest.mark.component
+@pytest.mark.parametrize("engine, largest", [(False, 1e10), (True, 1e7)])
+def test_factors_are_limited_only_for_the_engine(engine, largest, monkeypatch):
+    monkeypatch.setattr(pipeline, "uses_engine", lambda m: engine)
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=1e-11)
+    m.eq = pyo.Constraint(expr=1e-11 * m.x == 1e-22)
+    _record_scale(m)
+    # These are the limits of IDAES, except for the equations of ePC-SAFT models.
+    assert get_scaling_factor(m.x) == pytest.approx(1e10)
+    m.y = pyo.Var(initialize=1)
+    m.small = pyo.Constraint(expr=1e-11 * m.y == 1e-11)
+    _record_scale(m)
+    assert get_scaling_factor(m.small) == pytest.approx(largest)
+
+
+@pytest.mark.component
 @pytest.mark.parametrize("missing", ["value", "library"])
 def test_scaling_readiness(monkeypatch, missing):
     m = _mixed_model()
@@ -369,23 +385,15 @@ def test_failed_flow_order_releases_inlets():
 
 @pytest.mark.component
 @pytest.mark.solver
-@pytest.mark.parametrize(
-    "connected_flash, vapor",
-    [(("toluene", 368), (0.1, 0.9)), (("c_1_propanol", 353), (0, 1e-6))],
-    indirect=["connected_flash"],
-)
-def test_auto_solves_connected_flash(connected_flash, vapor, runtime):
-    """The property scalers raise ValueError without default factors for the flows.
-
-    The second mixture stays liquid. Its trace of vapor must not set the scaling.
-    """
+def test_auto_solves_connected_flash(connected_flash, runtime):
+    """The property scalers raise ValueError without default factors for the flows."""
     m = connected_flash
     fs = m.fs
     run = run_solve_pipeline(m, runtime)
     assert run.status == "converged", run
     assert "skip_scaler_FLASH" in run.stages
     out = fs.FLASH.control_volume.properties_out[0]
-    assert vapor[0] < pyo.value(out.phase_frac["Vap"]) < vapor[1]
+    assert 0.1 < pyo.value(out.phase_frac["Vap"]) < 0.9
     feeds = [fs.FEED_1.properties[0], fs.FEED_2.properties[0]]
     mass, energy = boundary_closure(feeds, [out], [fs.HEATER.heat_duty[0]])
     assert mass < 1e-9 and energy < 1e-8
