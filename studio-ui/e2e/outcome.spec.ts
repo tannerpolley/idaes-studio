@@ -141,6 +141,69 @@ test("a solve outcome survives a page reload and goes stale after an edit", asyn
     await solveWith({ pipeline: "direct", timeout_s: 0.001 });
     await expect(strip).toHaveText("Timed out: earlier values were restored");
     await shot("timeout");
+
+    // A stopped run restores values that may already be out of date.
+    const reloaded = async (state: string, text: string | RegExp) => {
+      for (const [theme, width] of [
+        ["light", 1440],
+        ["dark", 900],
+      ] as const) {
+        const view = (name: string) =>
+          page.screenshot({
+            path: join(shots, `outcome-${state}-${name}-${theme}-${width}.png`),
+          });
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((t) => localStorage.setItem("studio.theme", t), theme);
+        await page.reload();
+        await expect(page.locator(".workspace")).toHaveAttribute(
+          "data-theme",
+          theme,
+        );
+        await expect(strip).toHaveText(text);
+        await openSolver();
+        await expect(summary).toContainText("Timed out");
+        await expect(summary.getByText("Results out of date")).toHaveCount(
+          text === stale ? 1 : 0,
+        );
+        await expect(page.locator("article.unit")).toBeInViewport();
+        await view("solver");
+        for (const [tab, section] of [
+          ["Stream Table", null],
+          ["Results & Reports", "Summary Report"],
+        ] as const) {
+          await page.getByRole("tab", { name: tab, exact: true }).click();
+          if (section)
+            await page
+              .getByRole("navigation", { name: "Results sections" })
+              .getByRole("button", { name: section, exact: true })
+              .click();
+          await expect(page.locator(".results-note")).toHaveText(
+            text === stale ? [stale] : [],
+          );
+          await view(section ? "summary" : "streams");
+        }
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.reload();
+    };
+    const timeOut = () => solveWith({ pipeline: "direct", timeout_s: 0.001 });
+    await setX(9);
+    await solve(page);
+    await expect(strip).toHaveText(converged, { timeout: 60_000 });
+    await timeOut();
+    await expect(strip).toHaveText("Timed out: earlier values were restored");
+    await reloaded("unchanged", "Timed out: earlier values were restored");
+    await setX(16);
+    await expect(strip).toHaveText(stale);
+    await timeOut();
+    await expect(strip).toHaveText(stale);
+    await reloaded("outdated", stale);
+
+    await solve(page);
+    await expect(strip).toHaveText(converged, { timeout: 60_000 });
+    await page.reload();
+    await expect(strip).toHaveText(/Converged · \d+ iterations?/);
+    await expect(page.locator("body")).not.toContainText("out of date");
   } finally {
     await srv.stop();
     await rm(project, { recursive: true, force: true });
