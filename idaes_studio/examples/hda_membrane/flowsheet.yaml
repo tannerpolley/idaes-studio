@@ -133,8 +133,13 @@ canvas:
     S101: {x: 1000, y: 200}
     C101: {x: 600, y: 160}
     MEM101: {x: 1200, y: 200}
-    C102: {x: 400, y: 0}
+    C102: {x: 400, y: 40}
     FUEL: {x: 1400, y: 200}
-    F102: {x: 1000, y: 520}
-    BENZ: {x: 1200, y: 420}
-    TOL_BOT: {x: 1200, y: 620}
+    F102: {x: 1040, y: 520}
+    BENZ: {x: 1240, y: 420}
+    TOL_BOT: {x: 1240, y: 620}
+  # Drawn only. hooks.post_build owns the equations that move this liquid.
+  transfers:
+    - source: F101.liq_outlet
+      destination: F102.inlet
+      note: Liquid leaves the High-Pressure Flash package and enters the Benzene Flash package. Set in model code.

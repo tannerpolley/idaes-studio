@@ -15,7 +15,9 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
     return null;
   },
   useReactFlow: () => ({ screenToFlowPosition: (p: unknown) => p }),
-  BaseEdge: () => null,
+  BaseEdge: ({ path }: { path?: string }) => (
+    <path className="react-flow__edge-path" d={path} />
+  ),
   EdgeLabelRenderer: () => null,
 }));
 afterEach(() => {
@@ -113,6 +115,10 @@ it("drags a straight pipe into an orthogonal bypass and saves on release", () =>
   const props = {
     id: "S1",
     selected: true,
+    sourceX: 0,
+    sourceY: 10,
+    targetX: 160,
+    targetY: 10,
     data: {
       route: [
         { x: 0, y: 10 },
@@ -139,7 +145,10 @@ it("drags a straight pipe into an orthogonal bypass and saves on release", () =>
     { x: 136, y: 10 },
     { x: 160, y: 10 },
   ];
-  expect(move).toHaveBeenCalledWith(route, false);
+  expect(move).not.toHaveBeenCalled();
+  expect(
+    container.querySelector(".react-flow__edge-path")?.getAttribute("d"),
+  ).toBe("M0,10 L24,10 L24,50 L136,50 L136,10 L160,10");
   fireEvent.pointerUp(group, { pointerId: 1, clientX: 90, clientY: 50 });
   expect(move).toHaveBeenLastCalledWith(route, true);
 });

@@ -65,6 +65,13 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       );
     }
   }, [svg]);
+  const readings = Object.entries(u.kpis ?? {})
+    .slice(0, 2)
+    .map(([k, v]) =>
+      typeof v === "number"
+        ? label(k) + " " + Number(v.toPrecision(4))
+        : (v ?? "—"),
+    );
   const bottom = u.ports.some((p) => p.side === "bottom");
   return (
     <article
@@ -120,19 +127,17 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
             {u.converged && <i className="dot" title="Converged" />}
           </b>
         </header>
-        <footer>
-          {Object.entries(u.kpis ?? {})
-            .slice(0, 2)
-            .map(([k, v], i) => (
-              <Fragment key={k}>
-                {i > 0 && " · "}
-                <span>
-                  {typeof v === "number"
-                    ? label(k) + " " + Number(v.toPrecision(4))
-                    : (v ?? "—")}
-                </span>
-              </Fragment>
-            ))}
+        <footer
+          style={
+            { "--characters": readings.join(" · ").length } as CSSProperties
+          }
+        >
+          {readings.map((reading, i) => (
+            <Fragment key={i}>
+              {i > 0 && " · "}
+              <span>{reading}</span>
+            </Fragment>
+          ))}
         </footer>
       </div>
       <div className="badges">
@@ -166,7 +171,9 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
             id={p.name}
             title={label(p.name)}
             className={[
-              u.connected?.includes(p.name) ? "attached" : "port-arrow",
+              u.connected?.includes(p.name) || u.transferred?.includes(p.name)
+                ? "attached"
+                : "port-arrow",
               u.targets &&
                 (u.targets.includes(p.name) ? "compatible" : "incompatible"),
             ]
