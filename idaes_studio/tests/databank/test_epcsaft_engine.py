@@ -404,7 +404,7 @@ def test_example_solves_by_default(tmp_path, monkeypatch):
     project = tmp_path / "project"
     catalog.stage(recipe, project)
     # Match the unit names that the shared reader uses.
-    names = dict(FEED_1="f1", FEED_2="f2", M101="mixer", H101="heater", F101="flash")
+    names = dict(FEED_1="f1", FEED_2="f2", MIXER="mixer", HEATER="heater", FLASH="flash")
     code = READ
     for name, short in names.items():
         code = code.replace(f"fs.{short}.", f"fs.{name}.")

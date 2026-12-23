@@ -383,24 +383,24 @@ def test_auto_solves_connected_flash(connected_flash, vapor, runtime):
     fs = m.fs
     run = run_solve_pipeline(m, runtime)
     assert run.status == "converged", run
-    assert "skip_scaler_F101" in run.stages
-    out = fs.F101.control_volume.properties_out[0]
+    assert "skip_scaler_FLASH" in run.stages
+    out = fs.FLASH.control_volume.properties_out[0]
     assert vapor[0] < pyo.value(out.phase_frac["Vap"]) < vapor[1]
     feeds = [fs.FEED_1.properties[0], fs.FEED_2.properties[0]]
-    mass, energy = boundary_closure(feeds, [out], [fs.H101.heat_duty[0]])
+    mass, energy = boundary_closure(feeds, [out], [fs.HEATER.heat_duty[0]])
     assert mass < 1e-9 and energy < 1e-8
     # A skipped unit scaler does not change how inequalities are handled.
     for suffix in m.component_objects(pyo.Suffix):
         suffix.clear()
-    fs.limit = pyo.Constraint(expr=1e-3 * fs.H101.heat_duty[0] <= 1e3)
+    fs.limit = pyo.Constraint(expr=1e-3 * fs.HEATER.heat_duty[0] <= 1e3)
     stages = _record_scale(m)
-    balance = fs.H101.control_volume.enthalpy_balances[0]
-    assert "skip_scaler_F101" in stages and fs.limit.active
+    balance = fs.HEATER.control_volume.enthalpy_balances[0]
+    assert "skip_scaler_FLASH" in stages and fs.limit.active
     if _native_mixed_scaling():
         assert "skip_jacobian_inequalities" not in stages
         # One row entry, 1e-3 times the duty that scales the variable.
         assert get_scaling_factor(fs.limit) == pytest.approx(
-            1e3 / fs.H101.heat_duty[0].value
+            1e3 / fs.HEATER.heat_duty[0].value
         )
         assert get_scaling_factor(balance) is not None
     else:

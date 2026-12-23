@@ -13,16 +13,16 @@ units:
     type_id: &feed idaes.models.unit_models.feed:Feed
     config: &thermo {property_package: {$ref: thermo}}
   FEED_2: {type_id: *feed, config: *thermo}
-  M101:
+  MIXER:
     type_id: idaes.models.unit_models.mixer:Mixer
     config: {property_package: {$ref: thermo}, inlet_list: [feed_1, feed_2]}
-  H101: {type_id: 'idaes.models.unit_models.heater:Heater', config: *thermo}
-  F101: {type_id: 'idaes.models.unit_models.flash:Flash', config: *thermo}
+  HEATER: {type_id: 'idaes.models.unit_models.heater:Heater', config: *thermo}
+  FLASH: {type_id: 'idaes.models.unit_models.flash:Flash', config: *thermo}
 arcs:
-  s01: {source: FEED_1.outlet, destination: M101.feed_1}
-  s02: {source: FEED_2.outlet, destination: M101.feed_2}
-  s03: {source: M101.outlet, destination: H101.inlet}
-  s04: {source: H101.outlet, destination: F101.inlet}
+  s01: {source: FEED_1.outlet, destination: MIXER.feed_1}
+  s02: {source: FEED_2.outlet, destination: MIXER.feed_2}
+  s03: {source: MIXER.outlet, destination: HEATER.inlet}
+  s04: {source: HEATER.outlet, destination: FLASH.inlet}
 specs:
   - {target: 'FEED_1.temperature[0]', value: 310, units: K}
   - {target: 'FEED_1.pressure[0]', value: 101325, units: Pa}
@@ -34,13 +34,13 @@ specs:
   - {target: 'FEED_2.flow_mol[0]', value: 0.5, units: mol/s}
   - {target: 'FEED_2.mole_frac_comp[0,c_1_propanol]', value: 0.3}
   - {target: 'FEED_2.mole_frac_comp[0,benzene]', value: 0.7}
-  - {target: 'H101.outlet.temperature[0]', value: 353, units: K}
-  - {target: 'F101.heat_duty[0]', value: 0, units: W}
-  - {target: 'F101.deltaP[0]', value: 0, units: Pa}
+  - {target: 'HEATER.outlet.temperature[0]', value: 353, units: K}
+  - {target: 'FLASH.heat_duty[0]', value: 0, units: W}
+  - {target: 'FLASH.deltaP[0]', value: 0, units: Pa}
 canvas:
   positions:
     FEED_1: {x: 0, y: 0}
     FEED_2: {x: 0, y: 220}
-    M101: {x: 220, y: 110}
-    H101: {x: 440, y: 110}
-    F101: {x: 660, y: 110}
+    MIXER: {x: 220, y: 110}
+    HEATER: {x: 440, y: 110}
+    FLASH: {x: 660, y: 110}

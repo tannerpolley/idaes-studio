@@ -293,7 +293,9 @@ class SolverRuntime:
             if status in ("failed", "infeasible"):
                 message = self.property_error
                 if message is None and property_engines:
-                    message = solve_error(self._log_text(), m)
+                    message = solve_error(
+                        self._log_text(), m, error.message if error else ""
+                    )
                 if message:
                     details = {"solver": error.message} if error else {}
                     error = ErrorDetail(

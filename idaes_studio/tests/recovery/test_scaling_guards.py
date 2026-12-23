@@ -259,7 +259,7 @@ def test_guided_after_auto(connected_flash, tmp_path):
     if not shutil.which("ipopt"):
         pytest.skip("Requires IPOPT")
     m, runtime = connected_flash, SolverRuntime(tmp_path)
-    duty = m.fs.H101.heat_duty[0]
+    duty = m.fs.HEATER.heat_duty[0]
     set_scaling_factor(duty, 7e-5)
     runs = []
     for pipeline in ("auto", "guided"):

@@ -301,9 +301,13 @@ def test_solve_error(ending, expected):
     else:
         assert message == (
             "The Engine found no distinct vapor at 299.78 K and 3000000 Pa. "
-            "Check for a component above its critical temperature."
+            "Check the stream conditions, and for a component above its critical "
+            "temperature."
         )
     assert epcsaft_store.solve_error("EXIT: Restoration Failed!") is None
+    # An initializer raises the message, and the log ends with an earlier success.
+    raised = epcsaft_store.solve_error("EXIT: Optimal Solution Found.", raised=line)
+    assert raised.startswith("The Engine found no distinct vapor at 299.78 K")
     assert "heat capacity" in epcsaft_store.solve_error(
         "epcsaft_property:OutsideInterval:2:1: thermochemistry interval at T=1010 K"
     )

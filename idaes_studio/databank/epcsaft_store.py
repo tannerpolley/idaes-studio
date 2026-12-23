@@ -292,13 +292,17 @@ def _at_heat_capacity_limit(model):
     return False
 
 
-def solve_error(log, model=None):
+def solve_error(log, model=None, raised=""):
     """Explain a solve that stopped on an Engine evaluation.
+
+    An initializer that evaluates a property itself raises the Engine's message.
 
     Ipopt recovers from failed trial points, and its own conclusion then stands.
     The Engine is the cause if the last step failed, or if the solver stopped at
     the limit that it had tried to cross.
     """
+    if _FAILURE.search(raised):
+        return _explain(raised)
     last_run = log[log.rfind("This program contains Ipopt") + 1 :]
     failure = None
     for failure in _FAILURE.finditer(last_run):
@@ -325,7 +329,8 @@ def _explain(text):
     phase = {"1": "vapor", "2": "liquid"}.get(failure["phase"], "phase")
     return (
         f"The Engine found no distinct {phase} at {float(failure['T']):.2f} K and "
-        f"{float(failure['P']):.0f} Pa. Check for a component above its critical temperature."
+        f"{float(failure['P']):.0f} Pa. Check the stream conditions, and for a component "
+        "above its critical temperature."
     )
 
 
