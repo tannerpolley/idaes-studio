@@ -1,3 +1,4 @@
+import type { PropertyPackageInfo } from "../../api/contracts";
 import type { MethodId, SourceInfo } from "../../api/databank";
 import { eosLabel } from "../../utils/engineeringFormat";
 export const methods: Record<MethodId, string> = {
@@ -25,6 +26,18 @@ export function equationLabel(code: string) {
   return key === "nrtl" || key === "uniquac" || key === "epc_saft"
     ? methods[key]
     : eosLabel(code);
+}
+/** The models of a package's phases. Phases of some methods only say "other". */
+export function phaseEquationLabel(
+  pkg: PropertyPackageInfo,
+  code: string,
+  method?: MethodId,
+) {
+  if (code !== "other") return equationLabel(code);
+  if (method === "nrtl" || method === "uniquac") return equationLabel(method);
+  return equationLabel(
+    method === "epc_saft" || pkg.provenance ? "epc_saft" : code,
+  );
 }
 
 export function sourceLabel(id: string | null, sources: SourceInfo[]) {

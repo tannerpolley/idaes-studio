@@ -52,6 +52,8 @@ test("solve the ePC-SAFT example and check it against the Engine", async ({
     await check.click();
     await expect(checks).toHaveText("9 checks · 9 undecided");
 
+    await expect(page.locator(".status-package")).toContainText("ePC-SAFT");
+
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.locator(".status-solve")).toHaveText(
       "Solver: Converged",

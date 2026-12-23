@@ -10,7 +10,7 @@ import {
 } from "../../api/databank";
 import { EngineVerification } from "../databank/EngineVerification";
 import { PackageEditor, type ExistingPackage } from "../databank/PackageEditor";
-import { equationLabel, states } from "../databank/labels";
+import { phaseEquationLabel, states } from "../databank/labels";
 import type { PropertyPackageInfo, ReactionInfo } from "../../api/contracts";
 import { useStudioStore } from "../../state/studioStore";
 import {
@@ -126,16 +126,14 @@ export default function CompoundsView() {
   );
   const nameOf = (id: string) => names.get(id) ?? componentLabel(id);
 
-  const displayEquation = (pkg: PropertyPackageInfo, code?: string | null) => {
-    const method = editable.find((item) => item.name === pkg.name)?.spec.method;
-    if (
-      code === "other" &&
-      (method === "nrtl" || method === "uniquac" || method === "epc_saft")
-    )
-      return equationLabel(method);
-    if (code === "other" && pkg.provenance) return equationLabel("epc_saft");
-    return code ? equationLabel(code) : "—";
-  };
+  const displayEquation = (pkg: PropertyPackageInfo, code?: string | null) =>
+    code
+      ? phaseEquationLabel(
+          pkg,
+          code,
+          editable.find((item) => item.name === pkg.name)?.spec.method,
+        )
+      : "—";
 
   const reactions = manifest?.reaction_packages ?? [];
   const equipment = (unitNames?: string[]) =>

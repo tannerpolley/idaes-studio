@@ -1,3 +1,4 @@
+import type { PropertyPackageInfo } from "../../api/contracts";
 import { api } from "../../api/http";
 import * as commands from "../../state/commands";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -129,6 +130,39 @@ it("formats thermodynamics and reaction chemistry", () => {
     /GenericParameterBlock|T_FEED|Vap:/,
   );
 });
+it.each([
+  ["peng_robinson", undefined, "Peng–Robinson"],
+  ["other", undefined, "Other"],
+  ["other", { engine: "epcsaft 0.2.2", sources: [] }, "ePC-SAFT"],
+])(
+  "names the model %s of the package in the status bar",
+  (eos, provenance, name) => {
+    const manifest = useStudioStore.getState().manifest!;
+    const phases = ["liquid", "vapor"].map((kind) => ({
+      kind,
+      name: kind,
+      eos,
+    }));
+    setStudio({
+      manifest: {
+        ...manifest,
+        property_packages: [
+          {
+            name: "thermo",
+            type_id: "generic",
+            components: [],
+            phases,
+            provenance,
+          } as PropertyPackageInfo,
+        ],
+      },
+    });
+    const { container } = render(<StatusBar />);
+    expect(container.querySelector(".status-package")?.textContent).toBe(
+      `Property Package: Thermo · ${name}`,
+    );
+  },
+);
 it("selects streams and exports the displayed field quantities", () => {
   render(
     <>
