@@ -1,15 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { useStudioStore } from "../state/studioStore";
 import type uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
+import { openResults } from "../state/commands";
+import { isStale, useStudioStore } from "../state/studioStore";
+import { solveSummary, stageLabel } from "../utils/solve";
+import "./diagnostics.css";
+
 export default function SolverChart() {
-  const rows = useStudioStore((s) => s.iterations),
-    theme = useStudioStore((s) => s.theme);
-  const [raw, toggle] = useState(false),
-    [fallback, fail] = useState(false);
-  const root = useRef<HTMLDivElement>(null),
-    plot = useRef<uPlot | null>(null);
+  const rows = useStudioStore((s) => s.iterations);
+  const theme = useStudioStore((s) => s.theme);
+  const solveStatus = useStudioStore((s) => s.solveStatus);
+  const lastSolve = useStudioStore((s) => s.lastSolve);
+  const activeJob = useStudioStore((s) => s.activeJob);
+  const error = useStudioStore((s) => s.error);
+  const stale = useStudioStore(isStale);
+
+  const [raw, toggle] = useState(false);
+  const [fallback, fail] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const plot = useRef<uPlot | null>(null);
   const hasRows = rows.length > 0;
+  const isFailed =
+    solveStatus === "failed" ||
+    solveStatus === "infeasible" ||
+    lastSolve?.status === "failed" ||
+    lastSolve?.status === "infeasible";
+
   useEffect(() => {
     const el = root.current;
     if (!el || !hasRows || raw || fallback) return;
@@ -111,18 +127,72 @@ export default function SolverChart() {
     ]);
   }
   useEffect(update, [rows]);
+
+  const summaryText = solveSummary(lastSolve);
+  const outcomeDetail =
+    lastSolve?.message ||
+    error ||
+    (lastSolve?.status === "converged"
+      ? "No solver iterations were recorded."
+      : "The solver stopped before recording iterations.");
+
   return (
     <div className="sp convergence">
       <div className="line">
         <span className="primal">━ Constraint error</span>
         <span className="dual">┅ Optimality error</span>
         <span className="uc">│ restoration</span>
-        <button aria-pressed={raw} onClick={() => toggle(!raw)}>
+        {activeJob && (
+          <span className="conv-stage">{stageLabel(activeJob.stage)}</span>
+        )}
+        <button
+          type="button"
+          aria-pressed={raw}
+          onClick={() => toggle(!raw)}
+        >
           Iteration details
         </button>
       </div>
+      {lastSolve && !activeJob && (
+        <div className="conv-summary" role="status">
+          <strong>{summaryText}</strong>
+          {stale && (
+            <span className="conv-stale">
+              Results out of date — edited since last solve
+            </span>
+          )}
+          {hasRows && isFailed && lastSolve.message && (
+            <span>{lastSolve.message}</span>
+          )}
+          {hasRows && isFailed && (
+            <button type="button" onClick={() => openResults("Diagnostics")}>
+              Open Diagnostics
+            </button>
+          )}
+        </div>
+      )}
       {!hasRows ? (
-        <p>Run the simulation to view convergence.</p>
+        activeJob ? (
+          <div className="conv-empty">
+            <p>{stageLabel(activeJob.stage)}…</p>
+          </div>
+        ) : isFailed || lastSolve ? (
+          <div className="conv-empty">
+            {!lastSolve && (
+              <strong>
+                {solveStatus === "infeasible"
+                  ? "Infeasible"
+                  : "Did not converge"}
+              </strong>
+            )}
+            <p>{outcomeDetail}</p>
+            <button type="button" onClick={() => openResults("Diagnostics")}>
+              Open Diagnostics
+            </button>
+          </div>
+        ) : (
+          <p>Run the simulation to view convergence.</p>
+        )
       ) : raw || fallback ? (
         <pre>
           {[
