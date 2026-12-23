@@ -21,10 +21,15 @@ pytest.importorskip("fastapi")
 
 from idaes_studio import databank
 from idaes_studio.contracts.kernel_msgs import KernelRequest
+from idaes_studio.contracts.mcp_io import SolveFlowsheetInput
 from idaes_studio.kernel import KernelClient
 from idaes_studio.kernel.session import KernelSession
 from idaes_studio.kernel.specs import apply_specs
-from idaes_studio.workspace import FlowsheetDocument, save_flowsheet_atomic
+from idaes_studio.workspace import (
+    FlowsheetDocument,
+    load_flowsheet,
+    save_flowsheet_atomic,
+)
 
 HOOKS = """import pyomo.environ as pyo
 def post_build(m):
@@ -124,6 +129,48 @@ def test_patch_atomicity(project, monkeypatch):
     assert layout.ok and session.rev == 1 and session.state_seq == 1
     assert session.document.canvas == {"x": 2}
     assert session.model is model
+
+
+@pytest.mark.component
+def test_solver_edits_reach_the_pipeline(project, monkeypatch):
+    """A flat edit of a mixed document wins, and a run override is not saved."""
+    solver = {"bound_relax_factor": 0, "tol": 1e-4, "options": {"tol": 1e-7}}
+    save_flowsheet_atomic(
+        project,
+        load_flowsheet(project).model_copy(update={"solver": solver}),
+    )
+    passed = []
+
+    def pipeline(*_args, options, **_kwargs):
+        passed.append(options)
+        raise InterruptedError
+
+    monkeypatch.setattr("idaes_studio.kernel.session.run_solve_pipeline", pipeline)
+    session = KernelSession(project)
+    session._actor = "test"
+
+    def solve(**options):
+        with pytest.raises(InterruptedError):
+            session._run_job(SolveFlowsheetInput(options=options))
+        return passed[-1]
+
+    def edit(config, **fields):
+        op = dict(op="update_solver_config", config=config)
+        reply = call(
+            session, "apply_patch", expected_rev=session.rev, ops=[op], **fields
+        )
+        assert reply.ok, reply
+
+    assert solve() == {"tol": 1e-7, "bound_relax_factor": 0}
+    edit({"tol": 1e-6}, dry_run=True)
+    assert load_flowsheet(project).solver == solver
+    edit({"tol": 1e-6})
+    saved = {"bound_relax_factor": 0, "options": {"tol": 1e-6}}
+    assert solve(tol=1e-5) == {"tol": 1e-5, "bound_relax_factor": 0}
+    assert load_flowsheet(project).solver == saved
+    assert solve() == {"tol": 1e-6, "bound_relax_factor": 0}
+    edit({"options": {}})
+    assert solve() == {}
 
 
 @pytest.mark.component

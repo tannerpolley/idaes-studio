@@ -167,9 +167,18 @@ def test_failed_solve_retains_evidence(monkeypatch, spec):
     run = SimpleNamespace(
         status="failed", termination_condition="infeasible", error=None
     )
-    monkeypatch.setattr(worker, "run_solve_pipeline", lambda *_args, **_kwargs: run)
+    passed = []
+
+    def solve(*_args, options, **_kwargs):
+        passed.append(options)
+        return run
+
+    monkeypatch.setattr(worker, "run_solve_pipeline", solve)
     doc = SimpleNamespace(solver={}, mode="simulate", initialization={})
     data, diagnostics, partial = worker.solve(m, doc, spec, None, None, [])
+    doc.solver = {"bound_relax_factor": 0, "tol": 1, "options": {"tol": 1e-9}}
+    worker.solve(m, doc, spec, None, None, [])
+    assert passed == [{}, {"bound_relax_factor": 0, "tol": 1e-9}]
     assert data is None and diagnostics[0]["worst_equation"] == "balance"
     assert (
         diagnostics[0]["max_scaled_residual"] == 2

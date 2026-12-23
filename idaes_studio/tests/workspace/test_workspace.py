@@ -12,8 +12,10 @@
 #################################################################################
 """Workspace boundary tests, including a standalone Peng-Robinson heater."""
 
+import ast
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -31,6 +33,7 @@ from idaes.models.properties.modular_properties import (
 )
 from idaes.models.properties.modular_properties.eos.ceos import cubic_roots_available
 from idaes.models.properties.modular_properties.examples import BT_PR
+from idaes_studio.workspace.schema import edit_solver_config, solver_options
 from idaes_studio.workspace import (
     FlowsheetDocument,
     WorkspaceSecurityError,
@@ -226,6 +229,91 @@ def heater():
         },
         solver={"options": {"tol": 1e-8}},
     )
+
+
+MIXED = {
+    "name": "ipopt",
+    "writer_config": {"linear_presolve": False},
+    "tol": 1e-6,
+    "bound_relax_factor": 0,
+    "options": {"tol": 1e-7, "max_iter": 50},
+}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "solver, expected",
+    [
+        ({}, {}),
+        ({"options": {}}, {}),
+        ({"options": None, "tol": 1e-6}, {"tol": 1e-6}),
+        ({"name": "ipopt", "writer_config": {}, "tol": 1e-6}, {"tol": 1e-6}),
+        ({"options": {"bound_relax_factor": 0}}, {"bound_relax_factor": 0}),
+        (MIXED, {"tol": 1e-7, "max_iter": 50, "bound_relax_factor": 0}),
+    ],
+)
+def test_solver_options(solver, expected):
+    assert solver_options(solver) == expected
+    source = generate_python(FlowsheetDocument(solver=solver))
+    exported = re.search(r"solver_options\.update\((.*)\)", source).group(1)
+    assert ast.literal_eval(exported) == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "solver, edits, saved",
+    [
+        # Without nested options a flat edit stays flat.
+        ({"tol": 1}, [{"tol": 2, "max_iter": 3}], {"tol": 2, "max_iter": 3}),
+        # Both edit orders.
+        ({}, [{"options": {"tol": 1}}, {"tol": 2}], {"options": {"tol": 2}}),
+        ({}, [{"tol": 2}, {"options": {"tol": 1}}], {"options": {"tol": 1}}),
+        (
+            {"options": {}},
+            [{"tol": 1}, {"max_iter": 5}, {"tol": 2}],
+            {"options": {"tol": 2, "max_iter": 5}},
+        ),
+        # A nested edit replaces the nested object and keeps other flat settings.
+        (
+            {"mu_init": 9, "options": {"tol": 1}},
+            [{"options": {"max_iter": 5}}],
+            {"mu_init": 9, "options": {"max_iter": 5}},
+        ),
+        # A flat value the nested one hid must not return.
+        (
+            {"tol": 8, "options": {"tol": 1}},
+            [{"options": {"max_iter": 5}}],
+            {"options": {"max_iter": 5}},
+        ),
+        (
+            {"tol": 8, "options": {"tol": 1}},
+            [{"max_iter": 5}],
+            {"options": {"tol": 1, "max_iter": 5}},
+        ),
+        # Nested wins inside one edit.
+        (
+            {"options": {"mu_init": 9}},
+            [{"tol": 2, "max_iter": 5, "options": {"tol": 1}}],
+            {"options": {"tol": 1, "max_iter": 5}},
+        ),
+        # Clearing removes every option but no other setting.
+        (
+            MIXED,
+            [{"options": {}}],
+            {k: MIXED[k] for k in ("name", "writer_config")} | {"options": {}},
+        ),
+        # Settings that are not options stay outside them.
+        (
+            {"options": {"tol": 1}},
+            [{"name": "ipopt", "writer_config": {}}],
+            {"name": "ipopt", "writer_config": {}, "options": {"tol": 1}},
+        ),
+    ],
+)
+def test_edit_solver_config(solver, edits, saved):
+    for edit in edits:
+        solver = edit_solver_config(solver, edit)
+    assert solver == saved
 
 
 @pytest.mark.unit

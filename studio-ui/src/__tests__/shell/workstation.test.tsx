@@ -8,6 +8,7 @@ import {
   within,
   waitFor,
 } from "@testing-library/react";
+import type { JsonValue } from "../../api/contracts";
 import { WorkspaceLayout } from "../../shell/WorkspaceLayout";
 import { initialState, menus, setStudio } from "../../state/studioStore";
 import * as store from "../../state/studioStore";
@@ -132,14 +133,13 @@ it("opens the fifth workspace tab from File, View and the Flowsheet ribbon", () 
   expect(examples.getAttribute("aria-selected")).toBe("true");
 });
 
-it("prefills solver settings and preserves tuned options when applying", async () => {
-  const options = {
-    max_iter: 200,
-    tol: 1e-10,
-    acceptable_tol: 1e-10,
-    bound_relax_factor: 1e-10,
-    bound_push: 1e-9,
-  };
+it.each<JsonValue>([
+  {
+    name: "ipopt",
+    options: { max_iter: 200, tol: 1e-10, bound_relax_factor: 1e-10 },
+  },
+  { max_iter: 200, tol: 1e-4, options: { tol: 1e-10 } },
+])("prefills solver settings and sends only the edited fields", async (solver) => {
   const patch = vi.spyOn(store, "patch").mockResolvedValue({
     ok: true,
     dry_run: false,
@@ -154,7 +154,7 @@ it("prefills solver settings and preserves tuned options when applying", async (
       state_seq: 1,
       struct_hash: "abc",
       dof: 0,
-      topology: { solver: { name: "ipopt", options } },
+      topology: { solver },
     },
   });
   render(
@@ -173,7 +173,7 @@ it("prefills solver settings and preserves tuned options when applying", async (
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(patch).toHaveBeenCalledExactlyOnceWith({
     op: "update_solver_config",
-    config: { options: { ...options, max_iter: 350 } },
+    config: { max_iter: 350, tol: 1e-10 },
   });
 });
 it("opens optimization from Sweep Setup", () => {

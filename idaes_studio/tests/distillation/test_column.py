@@ -472,6 +472,7 @@ def test_reference_decision_order(tmp_path, monkeypatch):
         mode="optimize",
         optimization=dict(decisions=[target], objective=dict(target=target)),
     )
+    data["solver"] = {"bound_relax_factor": 0, "tol": 1, "options": {"tol": 1e-9}}
     doc = FlowsheetDocument.model_validate(data)
     events = []
 
@@ -482,6 +483,8 @@ def test_reference_decision_order(tmp_path, monkeypatch):
     def solve(self, model):
         assert not model.fs.col.condenser.reflux_ratio.fixed
         assert model.objective.expr is model.fs.col.condenser.reflux_ratio
+        options = self.config.solver_options.value()
+        assert options == {"bound_relax_factor": 0, "tol": 1e-9}
         events.append("solve")
         return SimpleNamespace(solution_status=SolutionStatus.optimal)
 
