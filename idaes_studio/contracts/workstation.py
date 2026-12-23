@@ -156,10 +156,6 @@ Ecosystem = Literal["IDAES", "IDAES Examples", "WaterTAP", "PrOMMiS"]
 
 
 class ExampleSummary(Contract):
-    # sync-contracts removes every "title" key, including real properties.
-    # Preserve the required field for its TypeScript compiler.
-    model_config = {"json_schema_extra": {"allOf": [{"tsType": "{ title: string }"}]}}
-
     id: Name
     title: str
     description: str

@@ -45,7 +45,6 @@ export type Studio =
   | ExportPythonOutput
   | ExecKernelPythonInput
   | ExecKernelPythonOutput;
-export type ExampleSummary = {title: string} & ExampleSummary1;
 export type JsonValue = string | number | boolean | null | JsonValue[] | {[key: string]: JsonValue};
 export type FlowsheetOp =
   | AddPropertyPackageOp
@@ -90,7 +89,7 @@ export type JsonValue1 = string | number | boolean | null | JsonValue[] | {[key:
 export type ChatEvent = ChatDelta | ChatToolCall | ChatToolResult | ChatError | ChatDone;
 export type JsonValue2 = string | number | boolean | null | JsonValue[] | {[key: string]: JsonValue};
 
-export interface ExampleSummary1 {
+export interface ExampleSummary {
   category: string;
   description: string;
   ecosystem: "IDAES" | "IDAES Examples" | "WaterTAP" | "PrOMMiS";

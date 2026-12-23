@@ -11,10 +11,9 @@ import type {
   CompoundSummary,
   MethodInfo,
   PackageSpec,
-  PropertyCheckItem,
-  PropertyPackageWithProvenance,
   ValidationResult,
 } from "../../api/databank";
+import type { PropertyCheck, PropertyPackageInfo } from "../../api/contracts";
 import { api } from "../../api/http";
 import { initialState, setStudio } from "../../state/studioStore";
 import { PackageEditor } from "../../panels/databank/PackageEditor";
@@ -397,7 +396,9 @@ it("shows sourced and missing k_ij for ePC-SAFT without saying treated as ideal,
 
   // Missing pair: Benzene / Toluene says "No sourced value, using 0", never "treated as ideal"
   const missingRow = screen.getByRole("row", { name: /Benzene \/ Toluene/ });
-  expect(within(missingRow).getByText("No sourced value, using 0")).toBeTruthy();
+  expect(
+    within(missingRow).getByText("No sourced value, using 0"),
+  ).toBeTruthy();
   expect(screen.queryByText(/treated as ideal/i)).toBeNull();
 
   // Edit missing k_ij and verify it sends override, then reset restores 0
@@ -411,9 +412,7 @@ it("shows sourced and missing k_ij for ePC-SAFT without saying treated as ideal,
       String(u).endsWith("/validate"),
     );
     const last = JSON.parse(String(validateCalls.at(-1)?.[1]?.body)).spec;
-    expect(last.bips).toEqual([
-      { pair: ["benzene", "toluene"], kij: 0.015 },
-    ]);
+    expect(last.bips).toEqual([{ pair: ["benzene", "toluene"], kij: 0.015 }]);
   });
   fireEvent.click(within(missingRow).getByRole("button", { name: "Reset" }));
   await waitFor(() => expect(missingInput.value).toBe("0"));
@@ -474,7 +473,7 @@ it("shows ePC-SAFT method name, provenance and Engine check results (loading, ag
     phases: "VL",
     state: "FTPx",
   };
-  const epcPkg: PropertyPackageWithProvenance = {
+  const epcPkg: PropertyPackageInfo = {
     name: "epc_vle",
     type_id:
       "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
@@ -529,7 +528,7 @@ it("shows ePC-SAFT method name, provenance and Engine check results (loading, ag
   let resolveDiag!: (val: {
     rev: number;
     state_seq: number;
-    report: { dof: number; property_checks: PropertyCheckItem[] };
+    report: { dof: number; property_checks: PropertyCheck[] };
   }) => void;
   const diagSpy = vi.spyOn(api, "diagnostics").mockImplementation(
     () =>
@@ -555,9 +554,7 @@ it("shows ePC-SAFT method name, provenance and Engine check results (loading, ag
   ).toBeTruthy();
 
   // Engine identity and parameter sources shown
-  expect(
-    screen.getByText("epcsaft 0.2.2 (rust sha256:9f86d081)"),
-  ).toBeTruthy();
+  expect(screen.getByText("epcsaft 0.2.2 (rust sha256:9f86d081)")).toBeTruthy();
   expect(screen.getByText("Gross & Sadowski (2001)")).toBeTruthy();
   expect(screen.getByText("feos-gross-sadowski-2001/1")).toBeTruthy();
   expect(screen.getByText("sha256:aaa111")).toBeTruthy();
@@ -567,7 +564,9 @@ it("shows ePC-SAFT method name, provenance and Engine check results (loading, ag
   const checkBtn = screen.getByRole("button", { name: "Check against Engine" });
   fireEvent.click(checkBtn);
   expect(diagSpy).toHaveBeenCalledWith({ checks: ["property_reference"] });
-  expect(screen.getByText("Checking solved states against Engine…")).toBeTruthy();
+  expect(
+    screen.getByText("Checking solved states against Engine…"),
+  ).toBeTruthy();
   expect(
     (
       screen.getByRole("button", {
@@ -576,7 +575,7 @@ it("shows ePC-SAFT method name, provenance and Engine check results (loading, ag
     ).disabled,
   ).toBe(true);
 
-  const checks: PropertyCheckItem[] = [
+  const checks: PropertyCheck[] = [
     {
       state: "fs.F101.control_volume.properties_out[0.0]",
       quantity: "Vapor fraction",
@@ -635,7 +634,7 @@ it("shows ePC-SAFT method name, provenance and Engine check results (loading, ag
 });
 
 it("handles no-solution, Engine-missing and error states for Check against Engine", async () => {
-  const epcPkg: PropertyPackageWithProvenance = {
+  const epcPkg: PropertyPackageInfo = {
     name: "epc_vle",
     type_id:
       "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
@@ -689,7 +688,9 @@ it("handles no-solution, Engine-missing and error states for Check against Engin
   fireEvent.click(checkBtn);
   expect(await screen.findByText(/No solution to check/)).toBeTruthy();
   expect(
-    screen.getByText(/Solve the flowsheet first, then run Check against Engine/),
+    screen.getByText(
+      /Solve the flowsheet first, then run Check against Engine/,
+    ),
   ).toBeTruthy();
 
   // 2. Engine-missing from diagnostics warning
@@ -763,89 +764,4 @@ it("handles no-solution, Engine-missing and error states for Check against Engin
       /Install the ePC-SAFT Engine and epcsaft-pse in Studio's Python environment/,
     ),
   ).toBeTruthy();
-});
-
-it("lists and allows editing a saved ePC-SAFT package whose model failed to build", async () => {
-  const failedSpec: PackageSpec = {
-    method: "epc_saft",
-    components: ["1_propanol", "benzene"],
-    phases: "VL",
-    state: "FTPx",
-    bips: [{ pair: ["1_propanol", "benzene"], kij: 0.02 }],
-  };
-  // Model failed to build: manifest is null (no built property_packages), rev stays 0 while databank has saved package
-  setStudio({ rev: 0, manifest: null });
-  vi.stubGlobal(
-    "fetch",
-    makeFetchMock({
-      epcMethod: {
-        available: false,
-        selectable: false,
-        reason:
-          "Not installed. Install the ePC-SAFT Engine and epcsaft-pse in Studio's Python environment.",
-      },
-      packagesRev: 2,
-      packages: [{ name: "epc_flash", spec: failedSpec }],
-      validate: (spec) => ({
-        ...validationFor(spec),
-        ok: spec.method !== "epc_saft",
-        issues:
-          spec.method === "epc_saft"
-            ? [
-                {
-                  severity: "error",
-                  code: "METHOD_UNAVAILABLE",
-                  message:
-                    "Not installed. Install the ePC-SAFT Engine and epcsaft-pse in Studio's Python environment.",
-                  components: [],
-                },
-              ]
-            : [],
-      }),
-    }),
-  );
-
-  const { container } = render(<CompoundsView />);
-
-  // Saved package appears in table, clearly marked "Not built", with ePC-SAFT method and state basis
-  const pkgTable = await screen.findByRole("table", {
-    name: "Property packages",
-  });
-  const row = within(pkgTable).getByRole("row", { name: /Epc Flash.*Not built/ });
-  expect(within(row).getByText("Not built")).toBeTruthy();
-  expect(within(row).getByText("ePC-SAFT")).toBeTruthy();
-  expect(
-    within(row).getByText("Total flow, temperature, pressure, composition"),
-  ).toBeTruthy();
-
-  // Compounds from the unbuilt package are still listed
-  expect(await screen.findByText("1-Propanol")).toBeTruthy();
-  expect(screen.getByText("Benzene")).toBeTruthy();
-
-  // User can open the saved package in PackageEditor
-  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
-  expect(
-    await screen.findByRole("button", { name: "Remove 1-Propanol" }),
-  ).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Remove Benzene" })).toBeTruthy();
-
-  // ePC-SAFT radio is checked & disabled with reason; user can inspect or switch to Peng-Robinson
-  const epcRadio = (await screen.findByRole("radio", {
-    name: /ePC-SAFT/,
-  })) as HTMLInputElement;
-  expect(epcRadio.checked).toBe(true);
-  expect(epcRadio.disabled).toBe(true);
-  expect(
-    (screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-
-  fireEvent.click(screen.getByRole("radio", { name: /Peng–Robinson/ }));
-  await waitFor(() =>
-    expect(
-      (screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false),
-  );
-  expect(container.textContent).not.toMatch(BANNED);
 });

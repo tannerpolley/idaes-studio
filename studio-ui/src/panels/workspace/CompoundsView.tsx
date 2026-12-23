@@ -5,12 +5,11 @@ import {
   listPackages,
   type DatabankPackagesResponse,
   type MethodInfo,
-  type PropertyPackageWithProvenance,
 } from "../../api/databank";
 import { EngineVerification } from "../databank/EngineVerification";
 import { PackageEditor, type ExistingPackage } from "../databank/PackageEditor";
-import { defaultTypeId, equationLabel, states } from "../databank/labels";
-import type { ReactionInfo } from "../../api/contracts";
+import { equationLabel, states } from "../databank/labels";
+import type { PropertyPackageInfo, ReactionInfo } from "../../api/contracts";
 import { useStudioStore } from "../../state/studioStore";
 import {
   componentLabel,
@@ -38,14 +37,6 @@ function equation(reaction: ReactionInfo) {
     : "—";
 }
 
-function unbuiltPhaseKinds(phases?: "VL" | "L" | "V"): ("vapor" | "liquid")[] {
-  const value = phases ?? "VL";
-  const result: ("vapor" | "liquid")[] = [];
-  if (value.includes("V")) result.push("vapor");
-  if (value.includes("L")) result.push("liquid");
-  return result;
-}
-
 export default function CompoundsView() {
   const rev = useStudioStore((s) => s.rev);
   const manifest = useStudioStore((s) => s.manifest);
@@ -70,14 +61,9 @@ export default function CompoundsView() {
 
   const editable =
     managedState?.forRev === rev ? managedState.data.packages : [];
-  const manifestPackages = (manifest?.property_packages ??
-    []) as PropertyPackageWithProvenance[];
-  const manifestNames = new Set(manifestPackages.map((p) => p.name));
-  const unbuiltPackages = editable.filter(
-    (item) => !manifestNames.has(item.name),
-  );
+  const packages = manifest?.property_packages ?? [];
   const hasEpcSaft =
-    manifestPackages.some((p) => p.provenance != null) ||
+    packages.some((p) => p.provenance != null) ||
     editable.some((item) => item.spec.method === "epc_saft");
 
   useEffect(() => {
@@ -114,10 +100,7 @@ export default function CompoundsView() {
     return () => c.abort();
   }, [managedState, rev, hasEpcSaft]);
 
-  const displayEquation = (
-    pkg: PropertyPackageWithProvenance,
-    code?: string | null,
-  ) => {
+  const displayEquation = (pkg: PropertyPackageInfo, code?: string | null) => {
     const method = editable.find((item) => item.name === pkg.name)?.spec.method;
     if (
       code === "other" &&
@@ -136,24 +119,14 @@ export default function CompoundsView() {
       )
       .join(", ") || "—";
 
-  const compounds = [
-    ...new Set([
-      ...manifestPackages.flatMap((p) => p.components),
-      ...unbuiltPackages.flatMap((u) => u.spec.components),
-    ]),
-  ];
-  const epcSaftBuiltPackages = manifestPackages.filter(
+  const compounds = [...new Set(packages.flatMap((p) => p.components))];
+  const epcSaftPackages = packages.filter(
     (p) =>
       p.provenance != null ||
       editable.some(
         (item) => item.name === p.name && item.spec.method === "epc_saft",
       ),
   );
-  const epcSaftUnbuiltNames = unbuiltPackages
-    .filter((u) => u.spec.method === "epc_saft")
-    .map((u) => u.name);
-  const hasAnyPackages =
-    manifestPackages.length > 0 || unbuiltPackages.length > 0;
 
   return (
     <article className="engineering-sheet">
@@ -169,7 +142,7 @@ export default function CompoundsView() {
           onClose={() => setEditor(undefined)}
         />
       )}
-      {!hasAnyPackages ? (
+      {!packages.length ? (
         <p>No property packages available.</p>
       ) : (
         <>
@@ -184,7 +157,7 @@ export default function CompoundsView() {
                 </tr>
               </thead>
               <tbody>
-                {manifestPackages.map((p) => (
+                {packages.map((p) => (
                   <tr key={p.name}>
                     <th>
                       <span className="db-pkg-cell">
@@ -222,47 +195,11 @@ export default function CompoundsView() {
                     <td>{equipment(p.used_by)}</td>
                   </tr>
                 ))}
-                {unbuiltPackages.map((item) => {
-                  const assigned = manifest?.units
-                    ?.filter((u) => u.property_package === item.name)
-                    .map((u) => u.name);
-                  return (
-                    <tr key={item.name} data-package-status="unbuilt">
-                      <th>
-                        <span className="db-pkg-cell">
-                          <span>{packageLabel(item.name)}</span>
-                          <span className="db-tag" data-status="unbuilt">
-                            Not built
-                          </span>
-                          <button
-                            disabled={editor !== undefined}
-                            onClick={() =>
-                              setEditor({
-                                ...item,
-                                type_id: defaultTypeId(item.spec.method),
-                              })
-                            }
-                          >
-                            Edit
-                          </button>
-                        </span>
-                      </th>
-                      <td>{equationLabel(item.spec.method)}</td>
-                      <td>
-                        {item.spec.state
-                          ? (states[item.spec.state] ?? label(item.spec.state))
-                          : "—"}
-                      </td>
-                      <td>{equipment(assigned)}</td>
-                    </tr>
-                  );
-                })}
               </tbody>
             </table>
           </div>
           <EngineVerification
-            packages={epcSaftBuiltPackages}
-            unbuiltNames={epcSaftUnbuiltNames}
+            packages={epcSaftPackages}
             epcSaftMethod={epcSaftMethod}
           />
           <h3>Compounds</h3>
@@ -279,14 +216,10 @@ export default function CompoundsView() {
                   <tr key={c}>
                     <th>{names.get(c) ?? componentLabel(c)}</th>
                     <td>
-                      {[
-                        ...manifestPackages
-                          .filter((p) => p.components.includes(c))
-                          .map((p) => packageLabel(p.name)),
-                        ...unbuiltPackages
-                          .filter((u) => u.spec.components.includes(c))
-                          .map((u) => packageLabel(u.name)),
-                      ].join(", ")}
+                      {packages
+                        .filter((p) => p.components.includes(c))
+                        .map((p) => packageLabel(p.name))
+                        .join(", ")}
                     </td>
                   </tr>
                 ))}
@@ -304,29 +237,12 @@ export default function CompoundsView() {
                 </tr>
               </thead>
               <tbody>
-                {manifestPackages.flatMap((p) =>
+                {packages.flatMap((p) =>
                   p.phases.map((ph) => (
                     <tr key={p.name + ":" + ph.name}>
                       <th>{label(ph.kind === "other" ? ph.name : ph.kind)}</th>
                       <td>{packageLabel(p.name)}</td>
                       <td>{displayEquation(p, ph.eos)}</td>
-                    </tr>
-                  )),
-                )}
-                {unbuiltPackages.flatMap((u) =>
-                  unbuiltPhaseKinds(u.spec.phases).map((kind) => (
-                    <tr
-                      key={u.name + ":" + kind}
-                      data-package-status="unbuilt"
-                    >
-                      <th>{label(kind)}</th>
-                      <td>
-                        {packageLabel(u.name)}{" "}
-                        <span className="db-tag" data-status="unbuilt">
-                          Not built
-                        </span>
-                      </td>
-                      <td>{equationLabel(u.spec.method)}</td>
                     </tr>
                   )),
                 )}

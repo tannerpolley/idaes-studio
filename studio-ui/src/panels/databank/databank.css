@@ -108,7 +108,6 @@
   border-style: dashed;
 }
 .db-tag[data-state="unusable"],
-.db-tag[data-status="unbuilt"],
 .db-tag[data-status="undecided"] {
   color: var(--uc);
   border-color: var(--uc);

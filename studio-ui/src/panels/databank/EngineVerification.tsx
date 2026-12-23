@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import type {
-  MethodInfo,
-  PropertyCheckItem,
-  PropertyDiagnosticsReport,
-  PropertyPackageWithProvenance,
-} from "../../api/databank";
+import type { PropertyCheck, PropertyPackageInfo } from "../../api/contracts";
+import type { MethodInfo } from "../../api/databank";
 import { api } from "../../api/http";
 import { useStudioStore } from "../../state/studioStore";
-import { packageLabel, qualified, unitName } from "../../utils/engineeringFormat";
+import {
+  packageLabel,
+  qualified,
+  unitName,
+} from "../../utils/engineeringFormat";
 import { methodAvailabilityText } from "./MethodSelector";
 
 type CheckFailureKind = "engine-missing" | "no-solution" | "error";
@@ -19,7 +19,7 @@ type CheckState =
       phase: "done";
       forRev: number;
       forStateSeq: number;
-      checks: PropertyCheckItem[];
+      checks: PropertyCheck[];
       warnings: { code: string; message: string }[];
     }
   | {
@@ -51,24 +51,11 @@ function formatCheckUnits(units: string | null | undefined): string {
   return unitName(units);
 }
 
-function normalizeStatus(status: string): "agrees" | "differs" | "undecided" | "other" {
-  const s = status.trim().toLowerCase();
-  if (s === "agrees" || s === "differs" || s === "undecided") return s;
-  return "other";
-}
-
-function statusDisplay(status: string): string {
-  switch (normalizeStatus(status)) {
-    case "agrees":
-      return "✓ Agrees";
-    case "differs":
-      return "✕ Differs";
-    case "undecided":
-      return "? Undecided";
-    default:
-      return status;
-  }
-}
+const STATUS_LABEL = {
+  agrees: "✓ Agrees",
+  differs: "✕ Differs",
+  undecided: "? Undecided",
+};
 
 function classifyMessage(text: string, code = ""): CheckFailureKind {
   const combined = `${code} ${text}`;
@@ -79,7 +66,9 @@ function classifyMessage(text: string, code = ""): CheckFailureKind {
   ) {
     return "engine-missing";
   }
-  if (/no.*solution|not solved|unsolved|no solved|solve.*first/i.test(combined)) {
+  if (
+    /no.*solution|not solved|unsolved|no solved|solve.*first/i.test(combined)
+  ) {
     return "no-solution";
   }
   return "error";
@@ -121,20 +110,16 @@ function sanitizeServerMessage(text: string): string {
 
 export function EngineVerification({
   packages,
-  unbuiltNames,
   epcSaftMethod,
 }: {
-  packages: PropertyPackageWithProvenance[];
-  unbuiltNames: string[];
+  packages: PropertyPackageInfo[];
   epcSaftMethod?: MethodInfo;
 }) {
   const rev = useStudioStore((s) => s.rev);
   const stateSeq = useStudioStore((s) => s.stateSeq);
   const activeJob = useStudioStore((s) => s.activeJob);
   const preview = useStudioStore((s) => s.paretoPreviewSnapshot);
-  const storeDiagnostics = useStudioStore(
-    (s) => s.diagnostics as PropertyDiagnosticsReport | null,
-  );
+  const storeDiagnostics = useStudioStore((s) => s.diagnostics);
   const [checkState, setCheckState] = useState<CheckState>({
     phase: "idle",
     forRev: rev,
@@ -149,7 +134,7 @@ export function EngineVerification({
     };
   }, []);
 
-  if (!packages.length && !unbuiltNames.length) return null;
+  if (!packages.length) return null;
 
   const methodUnavailable =
     epcSaftMethod != null &&
@@ -176,12 +161,7 @@ export function EngineVerification({
       : { phase: "idle", forRev: rev, forStateSeq: stateSeq };
 
   const busy = activeState.phase === "loading";
-  const checkDisabled =
-    busy ||
-    !!activeJob ||
-    !!preview ||
-    packages.length === 0 ||
-    methodUnavailable;
+  const checkDisabled = busy || !!activeJob || !!preview || methodUnavailable;
 
   async function runCheck() {
     if (checkDisabled) return;
@@ -192,7 +172,7 @@ export function EngineVerification({
     try {
       const res = await api.diagnostics({ checks: ["property_reference"] });
       if (!mountedRef.current || reqIdRef.current !== reqId) return;
-      const report = res.report as PropertyDiagnosticsReport;
+      const report = res.report;
       const checks = report.property_checks ?? [];
       const warnings = [
         ...(report.warnings ?? [])
@@ -235,10 +215,7 @@ export function EngineVerification({
   }
 
   return (
-    <section
-      className="db-engine-section"
-      aria-labelledby="db-engine-heading"
-    >
+    <section className="db-engine-section" aria-labelledby="db-engine-heading">
       <div className="db-engine-header">
         <h3 id="db-engine-heading">ePC-SAFT Engine &amp; Parameter Sources</h3>
         <button
@@ -263,16 +240,6 @@ export function EngineVerification({
         </div>
       )}
 
-      {unbuiltNames.length > 0 && (
-        <p className="db-check-note" data-check-banner="unbuilt">
-          <span className="db-tag" data-status="unbuilt">
-            Not built
-          </span>{" "}
-          {unbuiltNames.map(packageLabel).join(", ")} — Engine identity and
-          parameter sources are available once the package builds.
-        </p>
-      )}
-
       {packages.map((pkg) => {
         const prov = pkg.provenance;
         const sources = prov?.sources ?? [];
@@ -286,9 +253,7 @@ export function EngineVerification({
                   <span className="db-mono">{prov.engine}</span>
                 </span>
               ) : (
-                <span className="db-muted">
-                  Engine identity not reported.
-                </span>
+                <span className="db-muted">Engine identity not reported.</span>
               )}
             </div>
             {prov &&
@@ -353,13 +318,13 @@ export function EngineVerification({
               <p className="db-check-summary">
                 {(() => {
                   const agrees = activeState.checks.filter(
-                    (c) => normalizeStatus(c.status) === "agrees",
+                    (c) => c.status === "agrees",
                   ).length;
                   const differs = activeState.checks.filter(
-                    (c) => normalizeStatus(c.status) === "differs",
+                    (c) => c.status === "differs",
                   ).length;
                   const undecided = activeState.checks.filter(
-                    (c) => normalizeStatus(c.status) === "undecided",
+                    (c) => c.status === "undecided",
                   ).length;
                   const parts = [
                     `${activeState.checks.length} ${activeState.checks.length === 1 ? "check" : "checks"}`,
@@ -397,35 +362,32 @@ export function EngineVerification({
                     </tr>
                   </thead>
                   <tbody>
-                    {activeState.checks.map((row, i) => {
-                      const norm = normalizeStatus(row.status);
-                      return (
-                        <tr key={`${row.state}:${row.quantity}:${i}`}>
-                          <th>{formatCheckState(row.state)}</th>
-                          <td>{row.quantity}</td>
-                          <td className="db-num db-mono">
-                            {formatCheckValue(row.value)}
-                          </td>
-                          <td className="db-num db-mono">
-                            {formatCheckValue(row.reference)}
-                          </td>
-                          <td>{formatCheckUnits(row.units)}</td>
-                          <td>
-                            <span
-                              className="db-tag db-status"
-                              data-status={norm}
-                            >
-                              {statusDisplay(row.status)}
-                            </span>
-                          </td>
-                          <td>
-                            {row.message
-                              ? sanitizeServerMessage(row.message)
-                              : "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {activeState.checks.map((row, i) => (
+                      <tr key={`${row.state}:${row.quantity}:${i}`}>
+                        <th>{formatCheckState(row.state)}</th>
+                        <td>{row.quantity}</td>
+                        <td className="db-num db-mono">
+                          {formatCheckValue(row.value)}
+                        </td>
+                        <td className="db-num db-mono">
+                          {formatCheckValue(row.reference)}
+                        </td>
+                        <td>{formatCheckUnits(row.units)}</td>
+                        <td>
+                          <span
+                            className="db-tag db-status"
+                            data-status={row.status}
+                          >
+                            {STATUS_LABEL[row.status]}
+                          </span>
+                        </td>
+                        <td>
+                          {row.message
+                            ? sanitizeServerMessage(row.message)
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

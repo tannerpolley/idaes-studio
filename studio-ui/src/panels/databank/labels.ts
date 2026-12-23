@@ -26,13 +26,7 @@ export function equationLabel(code: string) {
     ? methods[key]
     : eosLabel(code);
 }
-export function defaultTypeId(method: MethodId) {
-  if (method === "iapws95")
-    return "idaes.models.properties.iapws95:Iapws95ParameterBlock";
-  if (method === "helmholtz")
-    return "idaes.models.properties.general_helmholtz:HelmholtzParameterBlock";
-  return "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock";
-}
+
 export function sourceLabel(id: string | null, sources: SourceInfo[]) {
   return sources.find((s) => s.id === id)?.title ?? id ?? "—";
 }
