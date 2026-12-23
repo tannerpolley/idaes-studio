@@ -13,6 +13,7 @@
 """Package transfers are drawn from canvas metadata and never reach the model."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -54,7 +55,9 @@ def test_saving_a_layout_keeps_the_transfer():
     request = PatchRequest.model_validate(
         {"expected_rev": 1, "ops": [{"op": "update_canvas_layout", "layout": layout}]}
     )
-    edited, structural = _edit(doc, request.ops)
+    # A layout never reads the model.
+    model = SimpleNamespace(fs=None)
+    edited, structural, _ = _edit(doc, request.ops, model)
     assert not structural
     assert edited.canvas == {**doc.canvas, **layout}
     assert compute_struct_hash(edited) == compute_struct_hash(doc)
