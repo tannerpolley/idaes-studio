@@ -116,6 +116,9 @@ undecided. The check does not compare duty, enthalpy or density.
   package can heat these feeds, but a flash needs both phases.
 - A pure compound cannot boil or condense in a package with both phases,
   because temperature and pressure do not fix the vapor fraction.
+- At an azeotrope the equations hardly determine the vapor fraction of a liquid
+  stream. In an exported script, a feed of the example at 3 bar shows 0.0016
+  instead of 0. Use **Check against Engine** in Studio for such streams.
 - Temperatures must stay within the heat capacity data of every compound. The
   solve fails outside this range.
 - **Run** starts from the last solution. If that fails, it initializes the
