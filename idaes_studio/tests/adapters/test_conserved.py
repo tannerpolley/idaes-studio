@@ -4,6 +4,7 @@ The stand-in package needs no Engine. Its state holds a solid when flow is above
 one, on a row that a solver cannot question. The last test uses the real Engine.
 """
 
+import importlib
 import importlib.util
 import os
 from pathlib import Path
@@ -130,13 +131,20 @@ class TankData(UnitModelBlockData):
 
 @pytest.fixture
 def package(monkeypatch):
-    package = ModuleType("epcsaft_pse")
-    package.SaturationBranchError = SaturationBranchError
-    package.check_saturation_branch = check_saturation_branch
-    properties = ModuleType("epcsaft_pse.properties")
-    properties.ConservedEquilibriumStateData = ConservedEquilibriumStateData
-    monkeypatch.setitem(sys.modules, "epcsaft_pse", package)
-    monkeypatch.setitem(sys.modules, "epcsaft_pse.properties", properties)
+    names = ("epcsaft_pse", "epcsaft_pse.properties")
+    try:
+        # Other code can remember for the whole process that an import failed.
+        package, properties = map(importlib.import_module, names)
+    except ImportError:
+        package, properties = modules = [ModuleType(name) for name in names]
+        for name, module in zip(names, modules):
+            monkeypatch.setitem(sys.modules, name, module)
+    for module, item in (
+        (package, SaturationBranchError),
+        (package, check_saturation_branch),
+        (properties, ConservedEquilibriumStateData),
+    ):
+        monkeypatch.setattr(module, item.__name__, item, raising=False)
     return package
 
 
@@ -192,6 +200,16 @@ def test_solver_success_on_a_stale_branch_is_a_failed_run(package, runtime):
 
     later = runtime.solve(m, operation=then_infeasible)
     assert later.error is None and not later.iterate_recovered
+
+    def then_cancelled(rt):
+        m.fs.tank.demand.setub(None)
+        assert rt.primary(m) == "failed"
+        rt.cancel_file.touch()
+        return "failed"
+
+    # Cancelling restores the values from before the job.
+    cancelled = runtime.solve(m, operation=then_cancelled)
+    assert cancelled.status == "cancelled" and not cancelled.iterate_recovered
 
 
 @pytest.mark.integration
@@ -389,7 +407,7 @@ def test_other_errors_and_failed_switches_change_nothing(package, monkeypatch):
     with pytest.raises(RuntimeError, match="no license"):
         run_initializer(Broken(), unit)
     assert unit.level.value == 5
-    package.check_saturation_branch = Broken().initialize
+    monkeypatch.setattr(package, "check_saturation_branch", Broken().initialize)
     with pytest.raises(RuntimeError, match="no license"):
         branch_error(unit)
     monkeypatch.delitem(sys.modules, "epcsaft_pse")
