@@ -23,19 +23,27 @@ import {
 } from "../state/studioStore";
 import { SourceLink } from "./ProjectFilesPanel";
 
+/** Pass `objective`, the objective's unit or null when undeclared, to name it. */
 export function Dual({
   dual,
   units,
+  objective,
 }: {
   dual?: number | null;
   units?: string | null;
+  objective?: string | null;
 }) {
-  return dual == null ? null : (
-    <span className="dual">
-      Shadow Price {Number(dual.toPrecision(4))}{" "}
-      {units
-        ? "objective / (" + unitName(units) + ")"
-        : "objective / constraint unit"}
+  if (dual == null) return null;
+  const unit = units ? unitName(units) : "constraint unit";
+  const basis =
+    objective !== undefined
+      ? `${objective ?? "objective"} per ${unit === "—" ? "unit" : unit}`
+      : units
+        ? "objective / (" + unit + ")"
+        : "objective / constraint unit";
+  return (
+    <span className="dual" title={`${dual} ${basis}`}>
+      Shadow Price {Number(dual.toPrecision(4))} {basis}
     </span>
   );
 }
