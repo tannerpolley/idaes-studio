@@ -82,7 +82,7 @@ def serve(**kwargs):
 @project_option
 @click.option(
     "--template",
-    type=click.Choice(["blank", "hda_membrane"]),
+    type=click.Choice(["blank", "hda_membrane", "epcsaft_flash"]),
     default="blank",
     show_default=True,
 )

@@ -14,7 +14,7 @@
 
 from pyomo.network import Arc
 
-from idaes_studio.adapters.pipeline import _component, _precheck
+from idaes_studio.adapters.pipeline import _component, _precheck, own_scaling
 from idaes_studio.kernel.checkpoint import capture_checkpoint
 
 from .evidence import Evidence
@@ -75,7 +75,7 @@ def run_guided(m, rt, *, plan, options, hooks, mode, require_duals):
         if "scale" in plan.stages:
             with evidence.stage(
                 "scale", "Adjusted equation and variable scaling."
-            ) as stage:
+            ) as stage, own_scaling(m):
                 stage.scaling = apply_guarded_scaling(
                     m,
                     rt,

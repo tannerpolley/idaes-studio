@@ -12,15 +12,18 @@
 #################################################################################
 """Staged initialization, scaling, continuation and epsilon-constraint studies."""
 
+from contextlib import contextmanager
 from functools import lru_cache
 from math import isclose
 
+from pyomo.common.collections import ComponentMap
 from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.environ import (
     Block,
     ConcreteModel,
     Constraint,
     Objective,
+    Suffix,
     TerminationCondition,
     Var,
     units as pyo_units,
@@ -186,6 +189,37 @@ def supports_mixed_jacobian_scaling():
     )
 
 
+def _scaling_factors(m):
+    return ComponentMap(
+        item
+        for suffix in m.component_objects(Suffix)
+        if suffix.local_name == "scaling_factor"
+        for item in suffix.items()
+    )
+
+
+@contextmanager
+def own_scaling(m):
+    """Remember which scaling factors a Studio run adds to the model."""
+    existing = _scaling_factors(m)
+    try:
+        yield
+    finally:
+        own = getattr(m, "_studio_scaling", ComponentMap())
+        own.update(i for i in _scaling_factors(m).items() if i[0] not in existing)
+        m._studio_scaling = own
+
+
+def drop_own_scaling(m):
+    """Remove factors left by an earlier Studio run, unless they changed since."""
+    own = getattr(m, "_studio_scaling", ComponentMap())
+    for suffix in m.component_objects(Suffix):
+        if suffix.local_name == "scaling_factor":
+            for component, factor in list(suffix.items()):
+                if own.get(component) == factor:
+                    del suffix[component]
+
+
 def _scale(m, hooks, runtime):
     runtime.stage("scaling")
     hook = getattr(hooks, "custom_scaling", None)
@@ -196,7 +230,7 @@ def _scale(m, hooks, runtime):
         if isinstance(scaler, type) and issubclass(scaler, CustomScalerBase):
             try:
                 scaler().scale_model(unit)
-            except (TypeError, KeyError, AttributeError):
+            except (TypeError, KeyError, AttributeError, ValueError):
                 # Upstream IDAES generic property scalers can raise TypeError when
                 # vapor-only components have phase_equilibrium_form=None.
                 runtime.stage(f"skip_scaler_{unit.local_name}")
@@ -295,7 +329,8 @@ def run_solve_pipeline(
                     **(initialize if isinstance(initialize, dict) else {}),
                 )
         if pipeline == "auto":
-            _scale(m, hooks, rt)
+            with own_scaling(m):
+                _scale(m, hooks, rt)
         if sweep is not None:
             return _sweep(m, rt, options=options, **sweep)
         if homotopy is not None:

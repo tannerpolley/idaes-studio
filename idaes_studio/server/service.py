@@ -316,7 +316,8 @@ class StudioService:
 
     async def list_examples(self):
         examples = []
-        for recipe in catalog.available():
+        # The first ePC-SAFT capability test loads the Engine.
+        for recipe in await asyncio.to_thread(catalog.available):
             meta = cache.metadata(recipe) or {}
             examples.append(
                 ExampleSummary(

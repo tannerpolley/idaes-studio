@@ -29,6 +29,7 @@ from pyomo.environ import Block, Constraint, Suffix, Var
 from idaes_studio.adapters.pipeline import (
     _component,
     _units,
+    drop_own_scaling,
     supports_mixed_jacobian_scaling,
 )
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
@@ -149,6 +150,9 @@ def apply_guarded_scaling(
     m, rt, *, units=(), hooks=None, use_hooks=True, size_limit=20000
 ):
     before = capture_checkpoint(m)
+    if not units:
+        # Factors from an earlier run fit its starting point, not this one.
+        drop_own_scaling(m)
     legacy = _has_scaling(m)
     info = ScalingTelemetry(mechanism="legacy_present" if legacy else "auto_only")
     large = sum(1 for _ in free_variables(m)) > size_limit

@@ -36,6 +36,26 @@ def pytest_runtest_setup(item):
 
 
 @pytest.fixture
+def connected_flash(tmp_path):
+    """Two benzene and toluene feeds, a mixer, a heater and a flash at 368 K."""
+    from idaes_studio.kernel.builder import build_model
+    from idaes_studio.workspace import load_flowsheet
+
+    source = Path(__file__).resolve().parents[1] / "examples/epcsaft_flash"
+    text = (source / "flowsheet.yaml").read_text(encoding="utf-8")
+    text = text.replace("c_1_propanol", "toluene").replace("value: 353", "value: 368")
+    (tmp_path / "flowsheet.yaml").write_text(text, encoding="utf-8")
+    doc = load_flowsheet(tmp_path)
+    spec = doc.property_packages["thermo"].config["$databank"]
+    spec.update(
+        method="peng_robinson",
+        bounds={"temperature": [298.15, 368, 500]},
+        bips=[dict(pair=spec["components"], kij=0)],
+    )
+    return build_model(doc, tmp_path)
+
+
+@pytest.fixture
 def studio_dir():
     return Path(__file__).resolve().parents[1]
 

@@ -18,6 +18,7 @@ import pyomo.environ as pyo
 import pytest
 from idaes.core import FlowsheetBlock
 from idaes.core.scaling import AutoScaler, get_scaling_factor, set_scaling_factor
+from idaes.core.util.math import smooth_min
 from idaes.models.flowsheets.demo_flowsheet import build_flowsheet, set_dof
 from idaes.models.properties.modular_properties.base.generic_property import (
     GenericParameterBlock,
@@ -236,3 +237,35 @@ def test_hook_preserves_existing_and_unit_filter():
     assert get_scaling_factor(m.b.x) is None and get_scaling_factor(m.b.c) is None
     scaling.apply_guarded_scaling(m, None, hooks=hooks)
     assert get_scaling_factor(m.a.x) == 7 and get_scaling_factor(m.b.x) == 11
+
+
+def test_rounding_error_is_not_a_residual():
+    """A subcooled liquid leaves about 5e-11 mol/s of vapor in its smoothed split."""
+    m = pyo.ConcreteModel()
+    m.s = pyo.Var(initialize=51.6071)
+    m.vapor = pyo.Var(initialize=1e-8 / (4 * 51.6071))
+    m.split = pyo.Constraint(expr=smooth_min(m.s, m.vapor, 1e-4) == 0)
+    set_scaling_factor(m.split, 9e9)
+    check = verify(m, 1e-8)
+    assert check.passed, check
+    # An error of one percent in the vapor flow is well above rounding.
+    m.vapor.set_value(m.vapor.value * 1.01)
+    check = verify(m, 1e-8)
+    assert not check.passed and check.worst_equation == "split"
+
+
+@pytest.mark.solver
+def test_guided_after_auto(connected_flash, tmp_path):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    m, runtime = connected_flash, SolverRuntime(tmp_path)
+    duty = m.fs.H101.heat_duty[0]
+    set_scaling_factor(duty, 7e-5)
+    runs = []
+    for pipeline in ("auto", "guided"):
+        run = run_solve_pipeline(m, runtime, pipeline=pipeline)
+        assert run.status == "converged", run
+        runs.append(duty.value)
+    assert runs[1] == pytest.approx(runs[0], rel=1e-8)
+    # The factor set before both runs stays.
+    assert get_scaling_factor(duty) == 7e-5

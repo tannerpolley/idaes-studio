@@ -12,7 +12,8 @@
 #################################################################################
 """Independent residual, bound and flowsheet boundary checks."""
 
-from math import isfinite
+from math import inf, isfinite
+from sys import float_info
 
 from idaes.core.scaling import get_scaling_factor
 from idaes.core.scaling.nominal_value_tools import NominalValueExtractionVisitor
@@ -23,9 +24,23 @@ from idaes_studio.adapters.introspect import equation_values
 from .contracts import Verification
 
 
-def residuals(m):
-    """Return scaled, raw and nominal-relative maxima and worst scaled equation."""
+def _rounding(c, visitor):
+    """Bound the error of evaluating an equation from its largest current term."""
+    try:
+        terms = [abs(t) for t in visitor.walk_expression(c.expr)]
+    except (ArithmeticError, ValueError, TypeError):
+        return 0
+    largest = max(terms, default=0)
+    return 4 * float_info.epsilon * largest if isfinite(largest) else 0
+
+
+def residuals(m, tol=inf):
+    """Return scaled, raw and nominal-relative maxima and worst scaled equation.
+
+    A scaled residual above tol does not count if it is only rounding error.
+    """
     visitor = NominalValueExtractionVisitor()
+    current = NominalValueExtractionVisitor(nominal_value_callback=value)
     scaled = raw = relative = 0.0
     worst = None
     violations = []
@@ -36,7 +51,10 @@ def residuals(m):
         if not violation:
             continue
         magnitude = abs(get_scaling_factor(c, default=1) * violation)
-        if magnitude > scaled:
+        # A large factor can lift a rounding error above any tolerance.
+        if magnitude > scaled and (
+            magnitude < tol or violation > _rounding(c, current)
+        ):
             scaled, worst = magnitude, c.name
         raw = max(raw, violation)
         violations.append((violation, c))
@@ -79,7 +97,7 @@ def verify(m, tol, *, restoration_failed=False, change=None, solve=None):
             solve.worst_equation,
         )
     else:
-        scaled, raw, relative, worst = residuals(m)
+        scaled, raw, relative, worst = residuals(m, tol)
     violations = bound_violations(m)
     return Verification(
         tol=tol,
