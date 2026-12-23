@@ -37,6 +37,35 @@ from ..contracts.ops import (
 )
 
 
+def _flat_options(entries):
+    return {
+        key: value
+        for key, value in entries.items()
+        if key not in ("name", "options") and not isinstance(value, dict)
+    }
+
+
+def solver_options(solver: dict) -> dict:
+    """Effective IPOPT options: flat entries overlaid by the nested ``options``."""
+    return _flat_options({**solver, **(solver.get("options") or {})})
+
+
+def edit_solver_config(solver: dict, config: dict) -> dict:
+    """Return the solver settings after an ``update_solver_config`` edit."""
+    old, new = solver.get("options"), config.get("options")
+    if "options" not in config and old is None:
+        return {**solver, **config}
+    flat = _flat_options(config)
+    options = {**flat, **(new or {})} if "options" in config else {**old, **flat}
+    # An empty nested edit clears the flat options too. Otherwise drop only the
+    # flat entries that a nested value hides, so they cannot return later.
+    cleared = "options" in config and not new
+    hidden = _flat_options(solver if cleared else {**(old or {}), **options})
+    kept = {k: v for k, v in solver.items() if k not in hidden}
+    settings = {k: v for k, v in config.items() if k not in flat}
+    return {**kept, **settings, "options": options}
+
+
 class Block(Contract):
     type_id: Name
     config: JsonObject = {}
