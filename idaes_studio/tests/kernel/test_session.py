@@ -603,6 +603,58 @@ def test_fixed_value_outside_limits_warns(project, ops, expected):
     assert (expected in result.result["warnings"]) if expected else result.ok
 
 
+@pytest.mark.component
+def test_value_outside_limits_does_not_block_reopening(project):
+    # Like the HDA example, the hook fails while a value is outside its limits.
+    (project / "hooks.py").write_text(
+        HOOKS + "    m.fs.t = pyo.Var(initialize=800, bounds=(770, 835))\n"
+        "def custom_scaling(m):\n"
+        "    if not 770 <= m.fs.t.value <= 835:\n"
+        "        raise ValueError('trivially infeasible')\n"
+        "    m.fs.runs = pyo.Param(initialize=1)\n"
+        "    m.fs.y.set_value(3)\n"
+    )
+
+    def patch(session, value, dry_run=False):
+        ops = [dict(op="set_spec", target="t", value=value)]
+        result = call(
+            session, "apply_patch", expected_rev=session.rev, ops=ops, dry_run=dry_run
+        )
+        assert result.ok, result
+        return [w for w in result.result["warnings"] if " limit of " in w]
+
+    session = KernelSession(project)
+    assert session.model.fs.component("runs") is not None
+    warning = ["fs.t is fixed at 877.5, above its upper limit of 835."]
+    assert patch(session, 877.5) == warning
+    saved = (project / "flowsheet.yaml").read_bytes()
+
+    session = KernelSession(project)
+    fs = session.model.fs
+    assert (fs.t.value, fs.t.fixed, fs.t.bounds) == (877.5, True, (770, 835))
+    assert (project / "flowsheet.yaml").read_bytes() == saved
+    assert fs.component("runs") is None
+    # The held hook runs with the correction. A preview leaves no trace of it.
+    assert patch(session, 900) == [warning[0].replace("877.5", "900")]
+    assert patch(session, 810, dry_run=True) == []
+    assert (fs.component("runs"), fs.y.value, fs.t.value) == (None, 2, 900)
+    assert patch(session, 810) == []
+    assert (fs.component("runs") is not None, fs.y.value) == (True, 3)
+    fs.y.set_value(5)
+    assert patch(session, 820) == []
+    assert fs.y.value == 5
+    assert KernelSession(project).model.fs.t.value == 820
+
+
+@pytest.mark.component
+def test_scaling_hook_error_within_limits_stops_opening(project):
+    (project / "hooks.py").write_text(
+        HOOKS + "def custom_scaling(m):\n    raise ValueError('broken hook')\n"
+    )
+    with pytest.raises(ValueError, match="broken hook"):
+        KernelSession(project)
+
+
 @pytest.mark.integration
 def test_cancel_background_initialization(project):
     if not shutil.which("ipopt"):

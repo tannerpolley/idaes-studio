@@ -62,6 +62,7 @@ class _Overrides:
     objective: bool = False
     dual: bool = False
     hook_expr: object = None
+    unscaled: bool = False
 
 
 def _variable(model, name):
@@ -105,7 +106,7 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
                 if not obj.fixed:
                     free[path] = obj.value
     _restore(model, old)
-    state = _Overrides(hook_expr=old.hook_expr)
+    state = _Overrides(hook_expr=old.hook_expr, unscaled=initial or old.unscaled)
     model._studio_overrides = state
     for spec in doc.specs:
         if spec.op == "scale_spec":
@@ -128,8 +129,12 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
             obj.unfix()
 
     hooks = getattr(model, "_studio_hooks", None)
-    if initial and hooks:
+    # Scale once, before any inequality is added. A hook may evaluate the whole
+    # model, which Pyomo refuses while a variable is fixed outside its limits, so
+    # wait for the correction instead of refusing to open the project.
+    if hooks and state.unscaled and not limit_warnings(model, doc):
         model._studio_tracker.run(model, hooks.custom_scaling)
+        state.unscaled = False
     if doc.mode == "optimize":
         _optimize(model, doc.optimization, hooks, state)
     for path, value in free.items():
