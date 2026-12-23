@@ -10,7 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -247,6 +247,30 @@ def test_other_errors_and_failed_switches_change_nothing(package, monkeypatch):
     monkeypatch.delitem(sys.modules, "epcsaft_pse")
     with pytest.raises(RuntimeError, match="no license"):
         run_initializer(Broken(), unit)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_state_outside_the_unit_is_restored(package, fails):
+    """An IDAES ideal separator leaves the state of the unit above it fixed."""
+    m = tank(0.5)
+    upstream, unit = m.fs.tank, SimpleNamespace(model=lambda: m)
+
+    def initialize():
+        upstream.state.choose()
+        upstream.demand.fix()
+        if fails:
+            raise ValueError("partway")
+
+    unit.initialize = initialize
+    initializer = SimpleNamespace(initialize=lambda u: check_saturation_branch(m))
+    if fails:
+        with pytest.raises(ValueError, match="partway"):
+            run_initializer(initializer, unit)
+    else:
+        run_initializer(initializer, unit)
+    assert not upstream.demand.fixed
+    assert upstream.state.split.active == fails != upstream.state.solid.fixed
 
 
 @pytest.mark.unit

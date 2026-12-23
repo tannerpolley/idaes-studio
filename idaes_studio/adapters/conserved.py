@@ -93,11 +93,14 @@ def run_initializer(initializer, unit):
     except RuntimeError as exc:
         if package is None or not isinstance(exc, package.SaturationBranchError):
             raise
-        state = to_json(unit, wts=StoreState, return_dict=True)
+        # Some units leave variables fixed, or stop partway. A separator can do so to
+        # a state that belongs to another unit.
+        m = unit.model()
+        state = to_json(m, wts=StoreState, return_dict=True)
         try:
             unit.initialize()
         except Exception:
-            from_json(unit, sd=state, wts=StoreState)
+            from_json(m, sd=state, wts=StoreState)
             raise
-        restore_specs(unit, state)
+        restore_specs(m, state)
         initializer.initialize(unit)

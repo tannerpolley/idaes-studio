@@ -74,7 +74,10 @@ def _unit(unit, rt):
     rt.stage(f"recovery:unit_initialize:{uid}")
     errors = []
     for method, initialize in (
-        ("default_initializer", lambda: run_initializer(unit.default_initializer(), unit)),
+        (
+            "default_initializer",
+            lambda: run_initializer(unit.default_initializer(), unit),
+        ),
         ("legacy_initialize", lambda: unit.initialize(outlvl=idaeslog.WARNING)),
         (
             "block_triangularization",
