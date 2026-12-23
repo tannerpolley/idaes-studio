@@ -292,6 +292,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "watertap",
         build="watertap.flowsheets.full_water_resource_recovery_facility.BSM2_P_extension:main",
         build_kwargs={"bio_P": False},
+        # A reopened project is solved from its build, without initialization.
+        setup=(_RUNNERS + "initialize_phosphorus_digestion",),
         initialize=_RUNNERS + "initialize_phosphorus_digestion",
         verified=True,
         # The start holds reaction rates far below IPOPT's default push of 1e-2.
@@ -408,6 +410,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "watertap",
         build="watertap.flowsheets.electroNP.BSM2_electroNP_no_bioP:main",
         build_kwargs={"has_electroNP": True},
+        # A reopened project is solved from its build, without initialization.
+        setup=(_RUNNERS + "initialize_phosphorus_digestion",),
         initialize=_RUNNERS + "initialize_phosphorus_digestion",
         verified=True,
         # The start holds reaction rates far below IPOPT's default push of 1e-2.

@@ -294,8 +294,8 @@ _DIGESTER = dict(
 def initialize_phosphorus_digestion(m):
     """Start with every digester microbe alive and polyphosphate below its limit.
 
-    The equations also hold when microbes are missing from the digester, and WaterTAP's
-    own start ends there. Such a state is unstable: the missing microbes grow back. The
+    The equations also hold when microbes are missing from the digester. WaterTAP's own
+    start ends in such a state although some of those microbes would grow back. The
     equations also hold above the ASM2d limit X_PP = 0.34 X_PAO, where the storage rate
     has changed sign twice and no longer stops. The limit is imposed only while
     initializing.
@@ -326,8 +326,8 @@ def initialize_phosphorus_digestion(m):
             if not conc[component].fixed:
                 conc[component].set_value(value)
 
-    # The build returns WaterTAP's solved state. Leave it by going back to the values
-    # of an unsolved flowsheet.
+    # Leave any solved state, such as the one WaterTAP builds, by going back to the
+    # values of an unsolved flowsheet.
     if fs.component("electroNP") is not None:
         unsolved = BSM2_electroNP_no_bioP.build_flowsheet(has_electroNP=True)
     else:
@@ -339,7 +339,8 @@ def initialize_phosphorus_digestion(m):
     gas = fs.AD.vapor_phase[0]
     guess(fs.AD.liquid_phase.properties_out[0].conc_mass_comp, _DIGESTER)
     guess(gas.conc_mass_comp, {"S_ch4": 1.6, "S_h2": 1.4e-5})
-    gas.flow_vol.set_value(0.02)
+    if not gas.flow_vol.fixed:
+        gas.flow_vol.set_value(0.02)
 
     sequence = SequentialDecomposition(
         tear_method="Direct", iterLim=1, tear_set=[fs.stream5, fs.stream10adm]
