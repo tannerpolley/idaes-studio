@@ -1,13 +1,15 @@
 import { useState } from "react";
 import type { VariableInfo, FlowsheetOp } from "../api/contracts";
 import { showEquation } from "../state/commands";
+import { focusUnit } from "../state/navigation";
 import {
   patch,
   showError,
-  setStudio,
   useStudioStore,
+  type UnitSystem,
 } from "../state/studioStore";
 import {
+  displayUnit,
   formatUnitName,
   measurement,
   qualified,
@@ -21,12 +23,36 @@ import {
 } from "./EquationInspector";
 import { SourceLink } from "./ProjectFilesPanel";
 
+function VariableValue({
+  value,
+  units,
+  system,
+}: {
+  value: number | null | undefined;
+  units?: string | null;
+  system: UnitSystem;
+}) {
+  if (value == null) return <span className="var-value">—</span>;
+  const primary = measurement(value, units, system);
+  const base = unitName(units);
+  const shown = displayUnit(units, system);
+  if (base === "—" || shown === base) {
+    return <span className="var-value">{primary}</span>;
+  }
+  return (
+    <span className="var-value">
+      {`${primary} · ${Number(value.toPrecision(5))} ${base}`}
+    </span>
+  );
+}
+
 export default function VariableInspector() {
   return <Page key={useInspectionKey("variables")} />;
 }
 function Page() {
   const { controls, paths, focus, data, variables } =
     useInspection("variables");
+  const unitSystem = useStudioStore((s) => s.unitSystem);
   const locked = useStudioStore(
     (s) =>
       !!(
@@ -62,20 +88,54 @@ function Page() {
                 ? "At upper limit"
                 : null;
         return (
-          <details key={v.name} className="entry" open={focus === v.name}>
+          <details
+            key={v.name}
+            className={"entry" + (focus === v.name ? " focused" : "")}
+            open={focus === v.name}
+          >
             <summary>
               <strong>{paths ? v.name : qualified(v.name)}</strong>{" "}
-              {measurement(v.value, v.units)}{" "}
+              <VariableValue
+                value={v.value}
+                units={v.units}
+                system={unitSystem}
+              />{" "}
               <span className="inspection-status">{bound ?? status}</span>
             </summary>
             {paths && <SourceLink {...v} />}
             <dl>
               <dt>Value</dt>
-              <dd>{measurement(v.value, v.units)}</dd>
+              <dd>
+                <VariableValue
+                  value={v.value}
+                  units={v.units}
+                  system={unitSystem}
+                />
+              </dd>
               <dt>Lower limit</dt>
-              <dd>{v.lb == null ? "−∞" : measurement(v.lb, v.units)}</dd>
+              <dd>
+                {v.lb == null ? (
+                  "−∞"
+                ) : (
+                  <VariableValue
+                    value={v.lb}
+                    units={v.units}
+                    system={unitSystem}
+                  />
+                )}
+              </dd>
               <dt>Upper limit</dt>
-              <dd>{v.ub == null ? "∞" : measurement(v.ub, v.units)}</dd>
+              <dd>
+                {v.ub == null ? (
+                  "∞"
+                ) : (
+                  <VariableValue
+                    value={v.ub}
+                    units={v.units}
+                    system={unitSystem}
+                  />
+                )}
+              </dd>
               <dt>Scale factor</dt>
               <dd>{measurement(v.scaling_factor)}</dd>
               <dt>Status</dt>
@@ -87,13 +147,8 @@ function Page() {
               <dd>
                 {v.unit ? (
                   <button
-                    onClick={() =>
-                      setStudio({
-                        selectedUnitId: v.unit,
-                        selectedArcId: null,
-                        activeCenterTab: "Flowsheet",
-                      })
-                    }
+                    type="button"
+                    onClick={() => focusUnit(v.unit!)}
                   >
                     {formatUnitName(v.unit)}
                   </button>
@@ -120,7 +175,11 @@ function Page() {
                 </h3>
                 <div className="inspection-links">
                   {v.equations.map((name) => (
-                    <button key={name} onClick={() => showEquation(name)}>
+                    <button
+                      type="button"
+                      key={name}
+                      onClick={() => showEquation(name)}
+                    >
                       {paths ? name : qualified(name)}
                     </button>
                   ))}
@@ -164,6 +223,7 @@ function Actions({
           />
         </label>
         <button
+          type="button"
           disabled={!value || !Number.isFinite(+value)}
           onClick={() =>
             apply({ op: "set_spec", target, value: +value, fixed: true })
@@ -171,7 +231,10 @@ function Actions({
         >
           Specify Value
         </button>
-        <button onClick={() => apply({ op: "unfix_spec", target })}>
+        <button
+          type="button"
+          onClick={() => apply({ op: "unfix_spec", target })}
+        >
           Release to Calculated
         </button>
       </div>
@@ -215,6 +278,7 @@ function Actions({
           />
         </label>
         <button
+          type="button"
           disabled={!(+scale > 0 && Number.isFinite(+scale))}
           onClick={() => apply({ op: "scale_spec", target, factor: +scale })}
         >

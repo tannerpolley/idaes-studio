@@ -7,16 +7,33 @@ import {
   formatUnitName,
   label,
 } from "../../utils/engineeringFormat";
-import { patch, showError, setStudio } from "../../state/studioStore";
+import { focusStream, focusUnit } from "../../state/navigation";
+import { patch, showError } from "../../state/studioStore";
+
 function portName(path: string) {
   const [id, port] = endpoint(path);
   return formatUnitName(id) + " · " + label(port);
 }
-const select = (a: Arc) => (
-  <button onClick={() => setStudio({ selectedArcId: a.name })}>
+
+const selectStream = (a: Arc) => (
+  <button type="button" onClick={() => focusStream(a.name)}>
     {formatStreamName(a.name)}
   </button>
 );
+
+const selectPortUnit = (path: string) => {
+  const [id] = endpoint(path);
+  return (
+    <button
+      type="button"
+      className="sheet-link connection-unit"
+      onClick={() => focusUnit(id)}
+    >
+      {portName(path)}
+    </button>
+  );
+};
+
 export default function ConnectionsSheet() {
   const { unit, energy, arc, graph, equipment, locked } = useSelection();
   const ports = graph.units.flatMap((u) =>
@@ -30,7 +47,22 @@ export default function ConnectionsSheet() {
       [a.source, a.destination].some((p) => endpoint(p).join(".") === path),
     );
   if (energy)
-    return <p className="sp">Attached to {formatUnitName(energy.unit)}</p>;
+    return (
+      <div className="sp property-sheet">
+        <div className="property-row">
+          <span>Attached to</span>
+          <strong>
+            <button
+              type="button"
+              className="sheet-link"
+              onClick={() => focusUnit(energy.unit)}
+            >
+              {formatUnitName(energy.unit)}
+            </button>
+          </strong>
+        </div>
+      </div>
+    );
   if (arc)
     return (
       <Reconnect
@@ -47,10 +79,12 @@ export default function ConnectionsSheet() {
       <div className="sp property-sheet">
         {graph.arcs.map((a) => (
           <div className="entry" key={a.name}>
-            {select(a)}
-            <p>
-              {portName(a.source)} → {portName(a.destination)}
-            </p>
+            {selectStream(a)}
+            <div className="connection-endpoints">
+              {selectPortUnit(a.source)}
+              <span>→</span>
+              {selectPortUnit(a.destination)}
+            </div>
           </div>
         ))}
       </div>
@@ -75,18 +109,22 @@ export default function ConnectionsSheet() {
               </strong>
               {stream ? (
                 <>
-                  {select(stream)}
-                  <p>{portName(out ? stream.destination : stream.source)}</p>
-                  <button
-                    disabled={locked}
-                    onClick={() =>
-                      void patch({ op: "remove_arc", name: stream.name }).catch(
-                        showError,
-                      )
-                    }
-                  >
-                    Disconnect
-                  </button>
+                  <div className="line">
+                    {selectStream(stream)}
+                    <button
+                      type="button"
+                      disabled={locked}
+                      onClick={() =>
+                        void patch({
+                          op: "remove_arc",
+                          name: stream.name,
+                        }).catch(showError)
+                      }
+                    >
+                      Disconnect
+                    </button>
+                  </div>
+                  {selectPortUnit(out ? stream.destination : stream.source)}
                 </>
               ) : free.length ? (
                 <form
@@ -125,6 +163,7 @@ export default function ConnectionsSheet() {
     </div>
   );
 }
+
 function Reconnect({
   arc,
   ports,
@@ -162,6 +201,7 @@ function Reconnect({
         </label>
       ))}
       <button
+        type="button"
         disabled={
           locked ||
           (pair.source === original.source &&

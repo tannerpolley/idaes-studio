@@ -6,9 +6,6 @@
 .canvas .react-flow__node-energy {
   pointer-events: none !important;
 }
-.canvas .react-flow__node-energy.heat-duty {
-  padding-top: 68px;
-}
 .energy-stream {
   position: relative;
   display: flex;
@@ -19,8 +16,17 @@
   background: var(--bg);
   padding: 1px 5px;
   color: var(--pipe);
-  font: 13px var(--mono);
+  font-size: calc(11.5px * var(--label-scale, 1));
+  line-height: 1.25;
   pointer-events: auto;
+}
+.heat-duty .energy-stream {
+  position: absolute;
+  top: var(--heat-drop, 77px);
+  transform: translateY(-50%);
+}
+.energy-stream b {
+  font-weight: 500;
 }
 .energy-edge {
   color: var(--pipe);
@@ -36,6 +42,7 @@
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--pipe);
+  border-radius: 4px;
   padding: 10px;
 }
 .stream-popover > button {
@@ -44,18 +51,32 @@
   top: 8px;
   z-index: 1;
 }
-.sp.stream-conditions label,
-.sp.stream-conditions label span {
+.stream-popover:focus {
+  outline: none;
+}
+.sp.stream-conditions .condition,
+.sp.stream-conditions .condition span {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
-.sp.stream-conditions label span {
+.sp.stream-conditions .condition {
+  min-height: 30px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sp.stream-conditions .condition span {
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.sp.stream-conditions label input {
+.sp.stream-conditions .condition input {
   width: 90px;
+  margin: 0;
+}
+.condition-actions {
+  display: flex;
+  gap: 6px;
 }
 .canvas .power-anchor.target {
   left: 34px;
@@ -63,5 +84,5 @@
 }
 .sp.stream-conditions {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }

@@ -1,19 +1,10 @@
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
 import type { ExampleSummary } from "../../api/contracts";
 import { api } from "../../api/http";
-import { refreshManifest, requestCanvas } from "../../state/commands";
-import {
-  refreshModel,
-  refreshStatus,
-  setStudio,
-} from "../../state/studioStore";
-import { message } from "../../utils/engineeringFormat";
+import { loadExample } from "../../state/examples";
+import { useStudioStore } from "../../state/studioStore";
+import { parseError } from "../../utils/errors";
 import "./workspace.css";
-
-function errorText(error: unknown) {
-  return message(error instanceof Error ? error.message : String(error));
-}
 
 const projects: string[] = ["IDAES", "IDAES Examples", "WaterTAP", "PrOMMiS"];
 const previews = new Map<string, Promise<string>>();
@@ -57,6 +48,7 @@ export default function ExamplesView() {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(true);
+  const pendingAction = useStudioStore((s) => s.pendingAction);
 
   useEffect(() => {
     let current = true;
@@ -66,7 +58,7 @@ export default function ExamplesView() {
         if (current) setExamples(examples);
       })
       .catch((e) => {
-        if (current) setError(errorText(e));
+        if (current) setError(parseError(e).text);
       })
       .finally(() => {
         if (current) setPending(false);
@@ -80,40 +72,28 @@ export default function ExamplesView() {
     setError("");
     setLoading(id);
     try {
-      const result = await api.loadExample(id);
-      await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
-      // Commit the new flowsheet and consume layout before fit replaces it.
-      flushSync(() => {
-        setStudio({
-          activeCenterTab: "Flowsheet",
-          selectedUnitId: null,
-          selectedArcId: null,
-          selectedEnergyId: null,
-          paretoPreviewSnapshot: null,
-          iterations: [],
-          error: null,
-          solveStatus: result.solved ? "converged" : null,
-        });
-        if (result.needs_layout) requestCanvas("layout");
-      });
-      requestCanvas("fit");
+      await loadExample(id);
     } catch (e) {
-      setError(errorText(e));
+      setError(parseError(e).text);
     } finally {
       setLoading(null);
     }
   }
 
-  const term = query.trim().toLowerCase();
-  const results = examples.filter((e) =>
-    [
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const results = examples.filter((e) => {
+    const text = [
+      e.id,
       e.title,
       e.description,
       e.category,
       e.ecosystem,
       ...(e.thermodynamics ?? []),
-    ].some((value) => value.toLowerCase().includes(term)),
-  );
+    ]
+      .join("\n")
+      .toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
   const extra = [
     ...new Set(
       examples
@@ -121,15 +101,17 @@ export default function ExamplesView() {
         .filter((name) => !projects.includes(name)),
     ),
   ].sort();
-  const groups = [...projects, ...extra].map((name) => ({
-    name,
-    categories: [
-      ...new Set(
-        examples.filter((e) => e.ecosystem === name).map((e) => e.category),
-      ),
-    ].sort(),
-    items: results.filter((e) => e.ecosystem === name),
-  }));
+  const groups = [...projects, ...extra]
+    .map((name) => ({
+      name,
+      categories: [
+        ...new Set(
+          examples.filter((e) => e.ecosystem === name).map((e) => e.category),
+        ),
+      ].sort(),
+      items: results.filter((e) => e.ecosystem === name),
+    }))
+    .filter(({ categories }) => categories.length);
   const matches = results.filter(
     (e) =>
       (!source || source === e.ecosystem) &&
@@ -170,8 +152,7 @@ export default function ExamplesView() {
           >
             <option value="">All</option>
             {groups.map(({ name, categories }) => {
-              if (!categories.length || (source && source !== name))
-                return null;
+              if (source && source !== name) return null;
               const options = categories.map((label) => (
                 <option key={label}>{label}</option>
               ));
@@ -231,6 +212,7 @@ export default function ExamplesView() {
                         key={e.id}
                         example={e}
                         loading={loading}
+                        blocked={pendingAction}
                         open={open}
                       />
                     ))}
@@ -244,47 +226,67 @@ export default function ExamplesView() {
     </section>
   );
 }
+
+const plural = (n: number, noun: string) =>
+  n + " " + noun + (n === 1 ? "" : "s");
+
 function ExampleCard({
   example: e,
   loading,
+  blocked,
   open,
 }: {
   example: ExampleSummary;
   loading: string | null;
+  blocked: string | null;
   open: (id: string) => void;
 }) {
+  const size = [
+    e.units != null && plural(e.units, "unit"),
+    !!e.streams && plural(e.streams, "stream"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const tags = e.thermodynamics?.join(", ");
+  const figures = [
+    e.solve_time_s != null && Number(e.solve_time_s.toPrecision(2)) + " s",
+    e.max_residual != null &&
+      "residual " +
+        (e.max_residual === 0 ? "0" : e.max_residual.toExponential(1)),
+  ].filter((text) => text !== false);
+  const solve = figures.join(" · ") || undefined;
   return (
-    <article>
+    <article aria-busy={loading === e.id}>
       <Preview example={e} />
-      <div className="example-body">
-        <h4>{e.title}</h4>
-        <p>{e.description}</p>
-        <div>
-          {[
-            e.units != null && e.units + (e.units === 1 ? " unit" : " units"),
-            e.streams != null &&
-              e.streams > 0 &&
-              e.streams + (e.streams === 1 ? " stream" : " streams"),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        {!!e.thermodynamics?.length && (
-          <div className="example-tags">
-            {e.thermodynamics.map((name) => (
-              <span key={name}>{name}</span>
+      <div className="example-text">
+        <h4 title={e.title}>{e.title}</h4>
+        <p title={e.description}>{e.description}</p>
+      </div>
+      <footer>
+        <div className="example-meta">
+          <div title={solve}>
+            <span data-solved={!!e.solved}>
+              {e.solved ? "Solved" : "Ready to solve"}
+            </span>
+            {figures.map((text) => (
+              <span className="example-badge" key={text}>
+                {text}
+              </span>
             ))}
           </div>
-        )}
-        <footer>
-          <span data-solved={!!e.solved}>
-            {e.solved ? "Solved" : "Ready to solve"}
-          </span>
-          <button disabled={loading !== null} onClick={() => open(e.id)}>
-            {loading === e.id ? "Loading example…" : "Open Example"}
-          </button>
-        </footer>
-      </div>
+          <div title={tags}>
+            {size && <span>{size}</span>}
+            {tags && <span>{tags}</span>}
+          </div>
+        </div>
+        <button
+          disabled={loading !== null || blocked !== null}
+          title={blocked ?? undefined}
+          onClick={() => open(e.id)}
+        >
+          {loading === e.id ? "Loading example…" : "Open Example"}
+        </button>
+      </footer>
     </article>
   );
 }

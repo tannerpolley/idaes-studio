@@ -6,9 +6,6 @@
   gap: 10px;
 }
 .rc-panel {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -88,4 +85,36 @@
 .rc-panel details summary {
   display: list-item;
   width: fit-content;
+}
+.rc-ladder-disclosure {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.rc-ladder-disclosure > summary {
+  color: var(--text);
+  font-weight: 500;
+}
+.rc-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.rc-ref {
+  min-height: 24px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+}
+.rc-metric-ref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
 }

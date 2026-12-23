@@ -5,7 +5,8 @@ import {
   type Verification,
   type parseRecoveryStage,
 } from "../../api/recovery";
-import { formatUnitName } from "../../utils/engineeringFormat";
+import { focusUnit, openRef } from "../../state/navigation";
+import { formatUnitName, qualified } from "../../utils/engineeringFormat";
 import { initMethods, plain, stages, statuses, termination } from "./labels";
 
 const COUNT_KEYS = new Set([
@@ -64,25 +65,75 @@ function Metrics({
         </div>
       ))}
       {term && <div>{termination(term)}</div>}
-      {worst && <div>Largest imbalance: {worst}</div>}
+      {worst && (
+        <div className="rc-metric-ref">
+          <span>Largest imbalance:</span>
+          <button
+            type="button"
+            className="rc-ref"
+            onClick={() => openRef({ kind: "equation", name: worst })}
+          >
+            {qualified(worst)}
+          </button>
+        </div>
+      )}
       {stage.units.map((unit, i) => (
-        <div key={`${unit.unit_id}-${i}`}>
-          {unit.unit_id && formatUnitName(unit.unit_id) + " · "}
+        <div key={`${unit.unit_id}-${i}`} className="rc-metric-ref">
+          {unit.unit_id ? (
+            <>
+              <button
+                type="button"
+                className="rc-ref"
+                onClick={() => focusUnit(unit.unit_id)}
+              >
+                {formatUnitName(unit.unit_id)}
+              </button>
+              {" · "}
+            </>
+          ) : null}
           {statuses[unit.status]} · {initMethods[unit.method]}
-          {unit.message && ` · ${unit.message}`}
+          {unit.message && ` · ${plain(unit.message)}`}
         </div>
       ))}
       {scaling?.units_scaled.map((id) => (
-        <div key={id}>{formatUnitName(id)} · Scaled</div>
+        <div key={id} className="rc-metric-ref">
+          <button
+            type="button"
+            className="rc-ref"
+            onClick={() => focusUnit(id)}
+          >
+            {formatUnitName(id)}
+          </button>
+          {" · Scaled"}
+        </div>
       ))}
       {scaling?.units_skipped.map((item) => (
-        <div key={item.unit_id}>
-          {formatUnitName(item.unit_id)} · {item.message}
+        <div key={item.unit_id} className="rc-metric-ref">
+          <button
+            type="button"
+            className="rc-ref"
+            onClick={() => focusUnit(item.unit_id)}
+          >
+            {formatUnitName(item.unit_id)}
+          </button>
+          {" · "}
+          {plain(item.message)}
         </div>
       ))}
       {scaling?.hazards.map((item, i) => (
-        <div key={i}>
-          {item.unit_id && formatUnitName(item.unit_id) + " · "}
+        <div key={i} className="rc-metric-ref">
+          {item.unit_id ? (
+            <>
+              <button
+                type="button"
+                className="rc-ref"
+                onClick={() => focusUnit(item.unit_id!)}
+              >
+                {formatUnitName(item.unit_id)}
+              </button>
+              {" · "}
+            </>
+          ) : null}
           {plain(item.message || item.code)}
         </div>
       ))}

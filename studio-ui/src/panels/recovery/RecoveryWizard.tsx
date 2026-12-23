@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useRecovery } from "./useRecovery";
 import { StageLadder } from "./StageLadder";
 import { AdvisorIssueList } from "./AdvisorIssueList";
@@ -5,7 +6,15 @@ import { CheckpointIndicator } from "./CheckpointIndicator";
 import { plain } from "./labels";
 import "./recovery.css";
 
-export function RecoveryWizard() {
+export type RecoveryController = ReturnType<typeof useRecovery>;
+
+export function RecoverySection({
+  recovery,
+  showAdvice = true,
+}: {
+  recovery: RecoveryController;
+  showAdvice?: boolean;
+}) {
   const {
     locked,
     run,
@@ -18,24 +27,49 @@ export function RecoveryWizard() {
     result,
     error,
     running,
-  } = useRecovery();
+  } = recovery;
+  const [toggleState, setToggleState] = useState<{
+    key: string;
+    open: boolean;
+  } | null>(null);
+  const activityKey = running
+    ? "running"
+    : report
+      ? `report:${report.job_id}`
+      : "idle";
+  const defaultOpen = Boolean(report || running);
+  const ladderOpen =
+    toggleState && toggleState.key === activityKey
+      ? toggleState.open
+      : defaultOpen;
+
   return (
     <section className="rc-panel" aria-label="Convergence Recovery">
       <h3>Convergence Recovery</h3>
       <div className="rc-line">
-        <button disabled={locked} onClick={run}>
+        <button type="button" disabled={locked} onClick={run}>
           Recover &amp; Solve
         </button>
-        <button disabled={locked} onClick={() => check("quick")}>
+        <button type="button" disabled={locked} onClick={() => check("quick")}>
           Check Convergence
         </button>
-        <button disabled={locked} onClick={() => check("full")}>
+        <button type="button" disabled={locked} onClick={() => check("full")}>
           Deep Check
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
       {report && <strong>{plain(report.message)}</strong>}
-      <StageLadder report={report} running={running} />
+      <details className="rc-ladder-disclosure" open={ladderOpen}>
+        <summary
+          onClick={(e) => {
+            e.preventDefault();
+            setToggleState({ key: activityKey, open: !ladderOpen });
+          }}
+        >
+          Recovery stages (7 steps)
+        </summary>
+        <StageLadder report={report} running={running} />
+      </details>
       {report && (
         <CheckpointIndicator
           key={report.job_id}
@@ -44,17 +78,17 @@ export function RecoveryWizard() {
           restore={restore}
         />
       )}
-      {result && (
+      {showAdvice && result && (
         <div className="rc-line" role="status">
           {result}
           {undo && (
-            <button disabled={locked} onClick={undo}>
+            <button type="button" disabled={locked} onClick={undo}>
               Undo
             </button>
           )}
         </div>
       )}
-      {advice && (
+      {showAdvice && advice && (
         <AdvisorIssueList
           key={advice.generated_at}
           advice={advice}
@@ -64,4 +98,9 @@ export function RecoveryWizard() {
       )}
     </section>
   );
+}
+
+export function RecoveryWizard() {
+  const recovery = useRecovery();
+  return <RecoverySection recovery={recovery} showAdvice />;
 }

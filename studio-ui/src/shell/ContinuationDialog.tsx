@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { continuationSolve } from "../state/commands";
-import { useStudioStore } from "../state/studioStore";
+import { isLocked, useStudioStore } from "../state/studioStore";
 import {
   isInternal,
   isKeySpec,
   qualified,
   unitName,
 } from "../utils/engineeringFormat";
-import { locked, runAction } from "./MenuBar";
+import { runAction } from "./MenuBar";
 
 export function ContinuationDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,7 +36,7 @@ export function ContinuationDialog({ onClose }: { onClose: () => void }) {
     Number.isFinite(Number(target)) &&
     stepInit > 0 &&
     stepInit <= 1 &&
-    !locked(state);
+    !isLocked(state);
   return (
     <dialog
       ref={dialog}

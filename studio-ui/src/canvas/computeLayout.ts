@@ -63,7 +63,7 @@ export async function computeLayout(graph: Graph): Promise<Layout> {
       "elk.layered.considerModelOrder.components": "MODEL_ORDER",
       "elk.direction": "RIGHT",
       "elk.edgeRouting": "ORTHOGONAL",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "128",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "96",
       "elk.spacing.nodeNode": "180",
       "elk.spacing.edgeNode": "54",
       "elk.layered.spacing.edgeNodeBetweenLayers": "42",
