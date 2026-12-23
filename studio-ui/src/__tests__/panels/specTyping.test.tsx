@@ -146,3 +146,21 @@ it("does not remove a limit while its replacement is unfinished", async () => {
   act(() => max.blur());
   expect(max.value).toBe("360");
 });
+
+it("tells an emptied limit from an unfinished one", () => {
+  render(<SpecFlipPanel />);
+  const max = input("Max");
+  let badInput = false;
+  Object.defineProperty(max, "validity", { get: () => ({ badInput }) });
+  const report = (bad: boolean) => {
+    badInput = bad;
+    fireEvent.input(max, { target: { value: "" } });
+  };
+  act(() => max.focus());
+  report(true); // "-"
+  expect(draft()).toBeUndefined();
+  report(false); // Backspace
+  expect(draft()).toEqual({ ub: "" });
+  report(true); // "-" again
+  expect(draft()).toBeUndefined();
+});

@@ -297,6 +297,20 @@ export default function SpecFlipPanel({
     const current = resolvedDraft(v, drafts[v.name])[key];
     const active = editing?.field === field ? editing : null;
     const shown = convert(+current, base, selected);
+    const edit = (e: React.FormEvent<HTMLInputElement>) => {
+      const el = e.currentTarget;
+      const text = el.value;
+      // An empty limit means "no limit", so unfinished text such as "1e"
+      // keeps the existing limit instead.
+      const draft =
+        text !== ""
+          ? String(convert(+text, selected, base))
+          : key !== "value" && el.validity.badInput
+            ? fields(v)[key]
+            : "";
+      focus({ field, text, draft });
+      updateDraft(v, { [key]: draft });
+    };
     return {
       type: "number",
       step: "any",
@@ -315,19 +329,10 @@ export default function SpecFlipPanel({
         clearIncomplete(e.currentTarget);
         focus(null);
       },
-      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const text = e.target.value;
-        // An empty limit means "no limit", so unfinished text such as "1e"
-        // keeps the existing limit instead.
-        const draft =
-          text !== ""
-            ? String(convert(+text, selected, base))
-            : key !== "value" && e.target.validity.badInput
-              ? fields(v)[key]
-              : "";
-        focus({ field, text, draft });
-        updateDraft(v, { [key]: draft });
-      },
+      // React skips onChange between unfinished and empty text, both of which
+      // browsers report as "". onInput still sees that change.
+      onInput: edit,
+      onChange: edit,
       onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) =>
         handleFieldKeyDown(e, v, key),
     };
