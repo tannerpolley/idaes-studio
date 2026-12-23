@@ -15,6 +15,8 @@ const run = promisify(execFile);
 const screenshotDir = process.env.STUDIO_SCREENSHOT_DIR || "/tmp";
 const BANNED_TEXT =
   /\bMCP\b|\bJSON\b|\bAPI\b|\bschema\b|\bendpoint\b|\bpatch\b|\bop\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|\ba0\d\b|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b/;
+const RAW_ERROR_TEXT =
+  /\{\s*"[a-z_]+"\s*:|\b(?:400|404|409|422|500)\s*(?:\{|Unprocessable|Bad Request|Internal Server)/i;
 
 const agent = `
 import asyncio, sys
@@ -37,44 +39,145 @@ async function assertNoBannedText(page: Page) {
   await expect(page.locator("body")).not.toContainText(BANNED_TEXT);
 }
 
+async function assertNoRawErrorText(page: Page) {
+  await expect(page.locator("body")).not.toContainText(RAW_ERROR_TEXT);
+}
+
+async function setTheme(page: Page, theme: "light" | "dark") {
+  const workspace = page.locator(".workspace");
+  if ((await workspace.getAttribute("data-theme")) !== theme) {
+    await page
+      .getByRole("button", { name: "Toggle theme", exact: true })
+      .click();
+    await expect(workspace).toHaveAttribute("data-theme", theme);
+  }
+}
+
+async function startStudioServer(project: string, requestedPort = 0) {
+  const runtime = join(project, ".idaes-studio");
+  const discovery = join(runtime, "server.json");
+  await rm(discovery, { force: true }).catch(() => {});
+  const server = spawn(
+    "idaes-studio",
+    [
+      "serve",
+      "--project",
+      project,
+      "--port",
+      String(requestedPort),
+      "--no-open",
+    ],
+    { stdio: ["ignore", "ignore", "inherit"] },
+  );
+  const stopped = once(server, "exit");
+  try {
+    await expect
+      .poll(
+        async () => {
+          if (server.exitCode !== null) {
+            throw new Error(
+              `idaes-studio serve exited early (${server.exitCode})`,
+            );
+          }
+          return readFile(discovery, "utf8").catch(() => "");
+        },
+        {
+          timeout: 90_000,
+        },
+      )
+      .toBeTruthy();
+    const { port } = JSON.parse(await readFile(discovery, "utf8")) as {
+      port: number;
+    };
+    const tokenFile = join(runtime, "token");
+    const token = (await readFile(tokenFile, "utf8")).trim();
+    const url = "http://127.0.0.1:" + port;
+    return {
+      url,
+      port,
+      tokenFile,
+      token,
+      stop: async () => {
+        if (server.exitCode === null) {
+          server.kill("SIGTERM");
+          await stopped;
+        }
+        await rm(discovery, { force: true }).catch(() => {});
+      },
+    };
+  } catch (err) {
+    if (server.exitCode === null) {
+      server.kill("SIGTERM");
+      await stopped;
+    }
+    throw err;
+  }
+}
+
+async function historyEdit(
+  page: Page,
+  url: string,
+  action: "undo" | "redo",
+  button: Locator,
+) {
+  const [response] = await Promise.all([
+    page.waitForResponse(url + "/api/" + action, { timeout: 60_000 }),
+    button.click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({ ok: true });
+}
+
+async function waitForStableNode(node: Locator) {
+  let previous: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect
+    .poll(
+      async () => {
+        const current = await node.boundingBox();
+        const stable =
+          current &&
+          previous &&
+          Math.abs(current.x - previous.x) < 0.5 &&
+          Math.abs(current.y - previous.y) < 0.5;
+        previous = current;
+        return stable;
+      },
+      { intervals: [200], timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
 const test = base.extend<{
-  studio: { url: string; tokenFile: string; token: string };
+  studio: { url: string; tokenFile: string; token: string; project: string };
 }>({
   studio: async ({ page }, use) => {
     await mkdir(screenshotDir, { recursive: true });
     const project = await mkdtemp(join(tmpdir(), "studio-hda-"));
-    const runtime = join(project, ".idaes-studio");
-    const args = ["--project", project];
-    await run("idaes-studio", ["init", ...args, "--template", "hda_membrane"]);
-    const server = spawn(
-      "idaes-studio",
-      ["serve", ...args, "--port", "0", "--no-open"],
-      { stdio: ["ignore", "ignore", "inherit"] },
-    );
-    const stopped = once(server, "exit");
+    await run("idaes-studio", [
+      "init",
+      "--project",
+      project,
+      "--template",
+      "hda_membrane",
+    ]);
+    const srv = await startStudioServer(project);
     try {
-      const discovery = join(runtime, "server.json");
-      await expect
-        .poll(() => readFile(discovery, "utf8").catch(() => ""), {
-          timeout: 90_000,
-        })
-        .toBeTruthy();
-      const { port } = JSON.parse(await readFile(discovery, "utf8"));
-      const tokenFile = join(runtime, "token");
-      const url = "http://127.0.0.1:" + port;
       const errors: string[] = [];
       page.on("console", (m) => {
         if (m.type() === "error") errors.push(m.text());
       });
       page.on("pageerror", (e) => errors.push(e.message));
-      const token = (await readFile(tokenFile, "utf8")).trim();
-      await page.goto(url + "/#token=" + token);
+      await page.goto(srv.url + "/#token=" + srv.token);
 
-      await use({ url, tokenFile, token });
+      await use({
+        url: srv.url,
+        tokenFile: srv.tokenFile,
+        token: srv.token,
+        project,
+      });
       expect(errors).toEqual([]);
     } finally {
-      server.kill("SIGTERM");
-      await stopped;
+      await srv.stop();
       await rm(project, { recursive: true, force: true });
     }
   },
@@ -237,7 +340,7 @@ test("HDA flowsheet, live spec flip, convergence and agent activity", async ({
   const centerTabs = page
     .getByRole("tablist", { name: "Workspace" })
     .getByRole("tab");
-  await expect(centerTabs).toHaveCount(5);
+  await expect(centerTabs).toHaveCount(7);
 
   const unitSelect = page.locator(
     '.statusbar select[aria-label="Unit System"]',
@@ -497,7 +600,6 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
     await page.mouse.move(0, 0);
     await page.screenshot({ path: join(screenshotDir, name + ".png") });
   };
-  const theme = button("Toggle theme");
   const inspector = page.locator(".inspector");
   const left = page.getByRole("separator", { name: "Resize left panel" });
   const right = page.getByRole("separator", { name: "Resize right panel" });
@@ -507,6 +609,7 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
       await palette.click();
     await expect(left).toBeVisible();
   }
+  await setTheme(page, "light");
   await expect(page.locator("article.unit")).toHaveCount(13);
   await expect(inspector.locator("header")).toHaveText("Flowsheet");
   await button("Inlet / Outlet Streams").click();
@@ -533,7 +636,7 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
     ).toEqual([]);
     if (width === 360) {
       await shot("01-inspector-streams-light");
-      await theme.click();
+      await setTheme(page, "dark");
     } else await shot("02-inspector-streams-dark");
   }
   await right.press("Enter");
@@ -604,9 +707,9 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
     "Continuation Solve…",
   ])
     await expect(button(name)).toBeVisible();
-  await theme.click();
+  await setTheme(page, "dark");
   await shot("09-initialization-ribbon-dark");
-  await theme.click();
+  await setTheme(page, "light");
   await button("Continuation Solve…").click();
   const dialog = page.getByRole("dialog", { name: "Continuation Solve" });
   await expect(dialog).toBeVisible();
@@ -621,7 +724,7 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
   const details = page.locator(".center .inspection details[open]");
   const chip = details.locator(".inspection-links button").first();
   await expect(chip).toBeVisible();
-  await theme.click();
+  await setTheme(page, "dark");
   await shot("07-equations-variables-dark");
   const variable = await chip.innerText();
   await chip.click();
@@ -631,7 +734,7 @@ test("HDA dock sizing, initialization and model cross-navigation", async ({
   );
   await expect(details.locator("summary strong")).toHaveText(variable);
   await expect(details.getByText(/Used in [1-9]\d* equation/)).toBeVisible();
-  await theme.click();
+  await setTheme(page, "light");
   await expect(details.getByText("Specify Value")).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1280 });
   await shot("08-variables-expanded-light");
@@ -657,9 +760,8 @@ test("HDA marquee, persistent group drag and recycle layout", async ({
     page.locator(`.react-flow__node[data-id="${id}"]`);
   const feed = node("T_FEED"),
     mixer = node("M101");
-  const theme = page.getByRole("button", { name: "Toggle theme" });
   await expect(page.locator("article.unit")).toHaveCount(13);
-  await theme.click();
+  await setTheme(page, "dark");
   // The manifest adds six energy nodes in a second layout. During that
   // relayout React Flow includes every unmeasured node in the marquee.
   await expect(page.locator(".energy-stream")).toHaveCount(6);
@@ -762,11 +864,683 @@ test("HDA marquee, persistent group drag and recycle layout", async ({
     expect(points[1]).toBeLessThan(points[0]);
   }
   await page.mouse.move(0, 0);
+  await setTheme(page, "light");
   await page.screenshot({
     path: join(screenshotDir, "05-autolayout-recycles-light.png"),
   });
-  await theme.click();
+  await setTheme(page, "dark");
   await page.screenshot({
     path: join(screenshotDir, "06-autolayout-recycles-dark.png"),
   });
 });
+
+base(
+  "blank project build, connect, spec, delete and undo",
+  async ({ page }) => {
+    const project = await mkdtemp(join(tmpdir(), "studio-blank-"));
+    await run("idaes-studio", [
+      "init",
+      "--project",
+      project,
+      "--template",
+      "blank",
+    ]);
+    const srv = await startStudioServer(project);
+    const errors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(srv.url + "/#token=" + srv.token);
+
+      // Empty project state: Run disabled, StartSurface visible, empty DoF
+      await expect(page.locator(".start-surface")).toBeVisible();
+      await expect(page.locator(".dof")).toHaveText("Empty flowsheet");
+      await expect(
+        page.getByRole("button", { name: "Run", exact: true }),
+      ).toBeDisabled();
+      await assertNoBannedText(page);
+      await assertNoRawErrorText(page);
+
+      // Open Palette via StartSurface and verify package prompt disables units
+      await page
+        .getByRole("button", { name: "Add equipment", exact: true })
+        .click();
+      await expect(
+        page.getByText("Add a property package to place equipment"),
+      ).toBeVisible();
+      await expect(
+        page.locator(".equipment-palette button.catalog-item", {
+          hasText: "Feed Stream",
+        }),
+      ).toBeDisabled();
+      await assertNoRawErrorText(page);
+
+      // Add a property package via Compounds & Thermodynamics
+      await page
+        .locator(".palette-missing")
+        .getByRole("button", { name: "Compounds & Thermodynamics" })
+        .click();
+      await page.getByRole("button", { name: "New property package" }).click();
+      const editor = page.locator(".db-editor");
+      await editor.getByLabel("Package name").fill("water_pkg");
+      await editor.getByRole("searchbox").fill("Water");
+      await editor
+        .getByRole("row")
+        .filter({
+          has: page.getByRole("button", { name: /▸ Water$/i }),
+        })
+        .getByRole("button", { name: "Add", exact: true })
+        .click();
+      const apply = editor.getByRole("button", { name: "Apply", exact: true });
+      await expect(apply).toBeEnabled({ timeout: 30_000 });
+      await apply.click();
+      await expect(editor).toHaveCount(0, { timeout: 45_000 });
+      await expect(page.locator(".engineering-sheet")).toContainText(
+        "Water PKG",
+      );
+      await assertNoBannedText(page);
+      await assertNoRawErrorText(page);
+
+      // Return to Flowsheet and place Feed and Heater from Palette
+      await page
+        .getByRole("tablist", { name: "Workspace" })
+        .getByRole("tab", { name: "Flowsheet", exact: true })
+        .click();
+      const paletteBtn = page.getByRole("button", {
+        name: "Palette",
+        exact: true,
+      });
+      if ((await paletteBtn.getAttribute("aria-pressed")) !== "true") {
+        await paletteBtn.click();
+      }
+      const search = page.getByRole("searchbox", { name: "Search catalog" });
+      await search.fill("Feed Stream");
+      const feedBtn = page.locator(".equipment-palette button.catalog-item", {
+        hasText: "Feed Stream",
+      });
+      await expect(feedBtn).toBeEnabled({ timeout: 15_000 });
+      await feedBtn.click();
+      await expect(page.locator("article.unit")).toHaveCount(1, {
+        timeout: 30_000,
+      });
+      await assertNoRawErrorText(page);
+
+      await search.fill("Heater / Cooler");
+      const heaterBtn = page.locator(".equipment-palette button.catalog-item", {
+        hasText: "Heater / Cooler",
+      });
+      await expect(heaterBtn).toBeEnabled({ timeout: 15_000 });
+      await heaterBtn.click();
+      await expect(page.locator("article.unit")).toHaveCount(2, {
+        timeout: 30_000,
+      });
+      await assertNoRawErrorText(page);
+
+      // Close palette for unobstructed canvas dragging and wait for layout settle
+      await paletteBtn.click();
+      const feedNode = page.locator('.react-flow__node[data-id^="Feed"]');
+      const heaterNode = page.locator('.react-flow__node[data-id^="Heater"]');
+      await expect(feedNode).toBeVisible();
+      await expect(heaterNode).toBeVisible();
+      await waitForStableNode(feedNode);
+      await waitForStableNode(heaterNode);
+
+      // Connect Feed outlet -> Heater inlet
+      const outHandle = feedNode
+        .locator(".react-flow__handle.source:not(.power-anchor)")
+        .first();
+      const inHandle = heaterNode
+        .locator(".react-flow__handle.target:not(.power-anchor)")
+        .first();
+      const srcBox = (await outHandle.boundingBox())!;
+      const dstBox = (await inHandle.boundingBox())!;
+      await drag(
+        page,
+        srcBox.x + srcBox.width / 2,
+        srcBox.y + srcBox.height / 2,
+        dstBox.x + dstBox.width / 2 - (srcBox.x + srcBox.width / 2),
+        dstBox.y + dstBox.height / 2 - (srcBox.y + srcBox.height / 2),
+      );
+      await expect(
+        page.locator(".react-flow__edge path[marker-end]"),
+      ).toHaveCount(1, { timeout: 15_000 });
+      await expect(page.locator(".toast.danger")).toHaveCount(0);
+      await assertNoRawErrorText(page);
+
+      // Fix a spec on Heater
+      await heaterNode.locator("article.unit").click();
+      await page
+        .getByRole("navigation", { name: "Property Editor" })
+        .getByRole("button", { name: "Calculation Parameters", exact: true })
+        .click();
+      const specSelect = page
+        .locator('.specifications select[aria-label$=" specification"]')
+        .first();
+      await expect(specSelect).toBeVisible();
+      const specRow = specSelect.locator(
+        "xpath=ancestor::div[contains(@class,'spec-row')]",
+      );
+      await specSelect.selectOption("Fixed");
+      await specRow.getByLabel("Value", { exact: true }).fill("1000");
+      const commit = page.getByRole("button", { name: "Commit", exact: true });
+      await expect(commit).toBeEnabled({ timeout: 15_000 });
+      await commit.click();
+      await expect(page.locator(".spec-commit-bar")).toHaveCount(0, {
+        timeout: 15_000,
+      });
+      await expect(page.locator(".toast.danger")).toHaveCount(0);
+      await assertNoRawErrorText(page);
+
+      // Delete connected Heater (with its saved spec and arc)
+      await heaterNode.locator("article.unit").click();
+      await page.keyboard.press("Delete");
+      await expect(page.locator("article.unit")).toHaveCount(1, {
+        timeout: 30_000,
+      });
+      await expect(
+        page.locator(".react-flow__edge path[marker-end]"),
+      ).toHaveCount(0);
+      await expect(page.locator(".toast.danger")).toHaveCount(0);
+      await assertNoBannedText(page);
+      await assertNoRawErrorText(page);
+
+      // Undo deletion and confirm Heater + connection return
+      await historyEdit(
+        page,
+        srv.url,
+        "undo",
+        page.getByRole("button", { name: "Undo", exact: true }),
+      );
+      await expect(page.locator("article.unit")).toHaveCount(2, {
+        timeout: 30_000,
+      });
+      await expect(
+        page.locator(".react-flow__edge path[marker-end]"),
+      ).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator(".toast.danger")).toHaveCount(0);
+      await assertNoBannedText(page);
+      await assertNoRawErrorText(page);
+      expect(errors).toEqual([]);
+    } finally {
+      await srv.stop();
+      await rm(project, { recursive: true, force: true });
+    }
+  },
+);
+
+base(
+  "HDA solve, stale notice, bad spec diagnostics jump-back, fix and re-solve",
+  async ({ page }) => {
+    const project = await mkdtemp(join(tmpdir(), "studio-hda-diag-"));
+    await run("idaes-studio", [
+      "init",
+      "--project",
+      project,
+      "--template",
+      "hda_membrane",
+    ]);
+    const srv = await startStudioServer(project);
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") consoleErrors.push(m.text());
+    });
+    page.on("pageerror", (e) => pageErrors.push(e.message));
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(srv.url + "/#token=" + srv.token);
+      const units = page.locator("article.unit");
+      await expect(units).toHaveCount(13);
+
+      // Solve HDA
+      const runBtn = page.getByRole("button", { name: "Run", exact: true });
+      await runBtn.click();
+      await expect(page.locator(".status-strip")).toContainText("Converged", {
+        timeout: 90_000,
+      });
+      await expect(runBtn).toBeEnabled();
+
+      // Edit a feed spec value -> stale notice appears
+      await units
+        .filter({ has: page.getByText("Toluene Feed", { exact: true }) })
+        .click();
+      await page
+        .getByRole("navigation", { name: "Property Editor" })
+        .getByRole("button", { name: "Calculation Parameters", exact: true })
+        .click();
+      const flowSelect = page.getByLabel("Toluene Molar Flow specification", {
+        exact: true,
+      });
+      const flowRow = flowSelect.locator(
+        "xpath=ancestor::div[contains(@class,'spec-row')]",
+      );
+      const flowInput = flowRow.getByLabel("Value", { exact: true });
+      const origVal = Number(await flowInput.inputValue());
+      await flowInput.fill(String(Number((origVal + 0.01).toPrecision(5))));
+      const commit = page.getByRole("button", { name: "Commit", exact: true });
+      await expect(commit).toBeEnabled();
+      await commit.click();
+      await expect(page.locator(".spec-commit-bar")).toHaveCount(0, {
+        timeout: 15_000,
+      });
+      await expect(page.locator(".status-strip")).toContainText(
+        "Results out of date: edited since last solve",
+      );
+      await expect(page.locator("main.canvas")).toHaveAttribute(
+        "data-stale",
+        "true",
+      );
+
+      // Commit a bad spec (unfix Toluene Molar Flow -> DoF +1)
+      await flowSelect.selectOption("Calculated");
+      await expect(page.getByText("Degrees of Freedom 0 → 1")).toBeVisible();
+      await expect(commit).toBeEnabled();
+      await commit.click();
+      await expect(page.locator(".dof")).toHaveText(
+        "Degrees of Freedom: +1 (Underspecified)",
+        { timeout: 10_000 },
+      );
+
+      // Click Run -> failure toast with Open Diagnostics action
+      await runBtn.click();
+      const openDiag = page
+        .locator(".toast")
+        .getByRole("button", { name: "Open Diagnostics", exact: true });
+      await expect(openDiag).toBeVisible({ timeout: 30_000 });
+      await assertNoBannedText(page);
+      await assertNoRawErrorText(page);
+
+      // Open Diagnostics from the failure
+      await openDiag.click();
+      await expect(page.locator(".diag-panel")).toBeVisible();
+      await expect(page.locator(".diag-header")).toContainText(
+        "Degrees of Freedom 1",
+      );
+      await expect(page.locator(".rc-ladder-disclosure")).not.toHaveAttribute(
+        "open",
+      );
+
+      // Click offending unit -> lands on Flowsheet with Calculation Parameters open
+      const offenderChips = page.locator(".diag-chips button.diag-ref");
+      await expect(offenderChips.first()).toBeVisible({ timeout: 15_000 });
+      const feedChip = offenderChips.filter({ hasText: "Toluene Feed" });
+      if ((await feedChip.count()) > 0) {
+        await feedChip.first().click();
+      } else {
+        await offenderChips.first().click();
+      }
+      await expect(
+        page
+          .getByRole("tablist", { name: "Workspace" })
+          .getByRole("tab", { name: "Flowsheet", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(".inspector")).toBeVisible();
+      await expect(
+        page
+          .getByRole("navigation", { name: "Property Editor" })
+          .getByRole("button", { name: "Calculation Parameters", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".inspector header")).not.toHaveText(
+        "Flowsheet",
+      );
+
+      // Fix spec on Toluene Feed and re-solve
+      await units
+        .filter({ has: page.getByText("Toluene Feed", { exact: true }) })
+        .click();
+      await flowSelect.selectOption("Fixed");
+      await expect(page.getByText("Degrees of Freedom 1 → 0")).toBeVisible();
+      await expect(commit).toBeEnabled();
+      await commit.click();
+      await expect(page.locator(".dof")).toHaveText(
+        "Degrees of Freedom: 0 (Ready)",
+        { timeout: 10_000 },
+      );
+
+      await runBtn.click();
+      await expect(page.locator(".status-strip")).toContainText("Converged", {
+        timeout: 90_000,
+      });
+      await expect(runBtn).toBeEnabled();
+
+      // Verify stream results with units in Stream Table
+      await page
+        .getByRole("tablist", { name: "Workspace" })
+        .getByRole("tab", { name: "Stream Table", exact: true })
+        .click();
+      await expect(page.locator(".results-note")).toHaveCount(0);
+      const matrix = page.locator(".matrix");
+      await expect(matrix).toContainText("°C");
+      await expect(matrix).toContainText("bar");
+      await expect(matrix).toContainText("kmol/h");
+      await assertNoBannedText(page);
+      await assertNoRawErrorText(page);
+      expect(pageErrors).toEqual([]);
+      expect(
+        consoleErrors.filter(
+          (msg) => !/status of 422\b|Failed to load resource/.test(msg),
+        ),
+      ).toEqual([]);
+    } finally {
+      await srv.stop();
+      await rm(project, { recursive: true, force: true });
+    }
+  },
+);
+
+base("HDA hook-protected delete refusal", async ({ page }) => {
+  const project = await mkdtemp(join(tmpdir(), "studio-hda-hook-"));
+  await run("idaes-studio", [
+    "init",
+    "--project",
+    project,
+    "--template",
+    "hda_membrane",
+  ]);
+  const srv = await startStudioServer(project);
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") consoleErrors.push(m.text());
+  });
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(srv.url + "/#token=" + srv.token);
+    const units = page.locator("article.unit");
+    await expect(units).toHaveCount(13);
+    const tolBot = units.filter({
+      has: page.getByText("Toluene Bottoms", { exact: true }),
+    });
+    await expect(tolBot).toBeVisible();
+
+    await tolBot.click();
+    await page.keyboard.press("Delete");
+
+    const toast = page.locator(".toast.danger");
+    await expect(toast).toBeVisible({ timeout: 30_000 });
+    await expect(toast).toContainText(
+      "Toluene Bottoms is used by this project's own model code, so it can't be removed here",
+    );
+    await expect(
+      toast.getByRole("button", { name: "Open Project Files", exact: true }),
+    ).toBeVisible();
+    await assertNoBannedText(page);
+    await assertNoRawErrorText(page);
+
+    // Unit is preserved
+    await expect(units).toHaveCount(13);
+    await expect(tolBot).toBeVisible();
+    expect(pageErrors).toEqual([]);
+    expect(
+      consoleErrors.filter(
+        (msg) => !/status of 422\b|Failed to load resource/.test(msg),
+      ),
+    ).toEqual([]);
+  } finally {
+    await srv.stop();
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
+test("HDA responsive chrome budget and PFD legibility matrix", async ({
+  page,
+  studio: { url, token },
+}) => {
+  const cases = [
+    { width: 1280, height: 800, chrome: 102, canvasW: 916, canvasH: 646 },
+    { width: 1366, height: 768, chrome: 102, canvasW: 1002, canvasH: 614 },
+    { width: 1440, height: 900, chrome: 102, canvasW: 1036, canvasH: 746 },
+    { width: 1920, height: 1080, chrome: 168, canvasW: 1256, canvasH: 860 },
+  ] as const;
+
+  for (const theme of ["light", "dark"] as const) {
+    for (const c of cases) {
+      await page.setViewportSize({ width: c.width, height: c.height });
+      await page.evaluate((t) => {
+        localStorage.removeItem("studio.leftRailOpen");
+        localStorage.removeItem("studio.ribbonCollapsed");
+        localStorage.removeItem("studio.inspectorOpen");
+        localStorage.removeItem("studio.dockWidths");
+        localStorage.setItem("studio.theme", t);
+      }, theme);
+      await page.goto("about:blank");
+      await page.goto(url + "/#token=" + token);
+      await expect(page.locator(".workspace")).toHaveAttribute(
+        "data-theme",
+        theme,
+      );
+      await expect(page.locator("article.unit")).toHaveCount(13);
+      await expect(page.locator(".energy-stream")).toHaveCount(6);
+      await waitForStableNode(
+        page.locator('.react-flow__node[data-id="T_FEED"]'),
+      );
+
+      const metrics = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const chromeSelectors = [
+          ".command",
+          ".menubar",
+          ".ribbon",
+          ".worktabs",
+          ".statusbar",
+        ];
+        const chromeOverflow = chromeSelectors.filter((sel) => {
+          const el = document.querySelector(sel);
+          return !el || el.scrollWidth > el.clientWidth;
+        });
+        const tabs = Array.from(
+          document.querySelectorAll('.worktabs nav[role="tablist"] button'),
+        ).map((el) => el.getBoundingClientRect());
+        const tabTops = tabs.map((r) => Math.round(r.top));
+        const tabsSingleRow =
+          tabs.length > 0 &&
+          Math.max(...tabTops) - Math.min(...tabTops) <= 2 &&
+          tabs.every((r) => r.height <= 34);
+
+        const canvasRect = document
+          .querySelector("main.canvas")!
+          .getBoundingClientRect();
+        const viewportEl = document.querySelector(".react-flow__viewport")!;
+        const zoom = new DOMMatrix(getComputedStyle(viewportEl).transform).a;
+
+        const nameSizes = Array.from(
+          document.querySelectorAll("article.unit .unit-caption header b"),
+        ).map((el) => parseFloat(getComputedStyle(el).fontSize) * zoom);
+        const minUnitNamePx = Math.min(...nameSizes);
+
+        const captions = Array.from(
+          document.querySelectorAll("article.unit .unit-caption"),
+        ).map((el) => ({
+          text: el.querySelector("b")?.textContent?.trim() ?? "",
+          rect: el.getBoundingClientRect(),
+        }));
+        const overlaps: string[] = [];
+        for (let i = 0; i < captions.length; i++) {
+          for (let j = i + 1; j < captions.length; j++) {
+            const a = captions[i].rect;
+            const b = captions[j].rect;
+            const hit =
+              a.right > b.left + 0.5 &&
+              b.right > a.left + 0.5 &&
+              a.bottom > b.top + 0.5 &&
+              b.bottom > a.top + 0.5;
+            if (hit)
+              overlaps.push(`${captions[i].text} <-> ${captions[j].text}`);
+          }
+        }
+        return {
+          docOverflowX: doc.scrollWidth > window.innerWidth,
+          docOverflowY: doc.scrollHeight > window.innerHeight,
+          chromeOverflow,
+          tabsSingleRow,
+          topChrome: Math.round(canvasRect.top),
+          canvasW: Math.round(canvasRect.width),
+          canvasH: Math.round(canvasRect.height),
+          zoom: Number(zoom.toFixed(3)),
+          minUnitNamePx: Number(minUnitNamePx.toFixed(2)),
+          overlaps,
+        };
+      });
+
+      console.log(
+        `RESPONSIVE_METRIC ${c.width}x${c.height} ${theme}: ${JSON.stringify(metrics)}`,
+      );
+      expect(metrics.docOverflowX).toBe(false);
+      expect(metrics.docOverflowY).toBe(false);
+      expect(metrics.chromeOverflow).toEqual([]);
+      expect(metrics.tabsSingleRow).toBe(true);
+      expect(Math.abs(metrics.topChrome - c.chrome)).toBeLessThanOrEqual(4);
+      expect(Math.abs(metrics.canvasW - c.canvasW)).toBeLessThanOrEqual(4);
+      expect(Math.abs(metrics.canvasH - c.canvasH)).toBeLessThanOrEqual(4);
+      expect(metrics.minUnitNamePx).toBeGreaterThanOrEqual(11);
+      expect(metrics.overlaps).toEqual([]);
+      await assertNoBannedText(page);
+    }
+  }
+});
+
+base(
+  "persistence of theme, dock/ribbon preferences and saved model edits across reload and server restart",
+  async ({ page }) => {
+    const project = await mkdtemp(join(tmpdir(), "studio-persist-"));
+    await run("idaes-studio", [
+      "init",
+      "--project",
+      project,
+      "--template",
+      "hda_membrane",
+    ]);
+    let srv = await startStudioServer(project);
+    const errors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(srv.url + "/#token=" + srv.token);
+      await expect(page.locator("article.unit")).toHaveCount(13);
+
+      // 1. Set dark theme, expand ribbon, open palette, resize docks
+      await setTheme(page, "dark");
+      await page
+        .getByRole("button", { name: "Expand Ribbon", exact: true })
+        .click();
+      await expect(page.locator(".workspace")).toHaveAttribute(
+        "data-ribbon",
+        "expanded",
+      );
+      const palette = page.getByRole("button", {
+        name: "Palette",
+        exact: true,
+      });
+      if ((await palette.getAttribute("aria-pressed")) !== "true") {
+        await palette.click();
+      }
+      const left = page.getByRole("separator", { name: "Resize left panel" });
+      const right = page.getByRole("separator", { name: "Resize right panel" });
+      await expect(left).toBeVisible();
+      for (const [grip, dx] of [
+        [left, 40],
+        [right, -60],
+      ] as const) {
+        const box = (await grip.boundingBox())!;
+        await drag(page, box.x + box.width / 2, box.y + box.height / 2, dx, 0);
+      }
+      await expect(page.locator(".rail > section")).toHaveCSS("width", "300px");
+      await expect(page.locator(".inspector")).toHaveCSS("width", "420px");
+
+      // 2. Make and commit a real model edit (Toluene Molar Flow)
+      await page
+        .locator("article.unit")
+        .filter({ has: page.getByText("Toluene Feed", { exact: true }) })
+        .click();
+      await page
+        .getByRole("navigation", { name: "Property Editor" })
+        .getByRole("button", { name: "Calculation Parameters", exact: true })
+        .click();
+      const flowSelect = page.getByLabel("Toluene Molar Flow specification", {
+        exact: true,
+      });
+      const flowRow = flowSelect.locator(
+        "xpath=ancestor::div[contains(@class,'spec-row')]",
+      );
+      const flowInput = flowRow.getByLabel("Value", { exact: true });
+      const beforeVal = Number(await flowInput.inputValue());
+      const editedVal = Number((beforeVal + 0.05).toPrecision(5));
+      await flowInput.fill(String(editedVal));
+      const commit = page.getByRole("button", { name: "Commit", exact: true });
+      await expect(commit).toBeEnabled();
+      await commit.click();
+      await expect(page.locator(".spec-commit-bar")).toHaveCount(0, {
+        timeout: 15_000,
+      });
+
+      const verifyModelEdit = async () => {
+        await expect(page.locator("article.unit")).toHaveCount(13, {
+          timeout: 30_000,
+        });
+        await page
+          .locator("article.unit")
+          .filter({ has: page.getByText("Toluene Feed", { exact: true }) })
+          .click();
+        await page
+          .getByRole("navigation", { name: "Property Editor" })
+          .getByRole("button", { name: "Calculation Parameters", exact: true })
+          .click();
+        const reloadedVal = Number(
+          await page
+            .getByLabel("Toluene Molar Flow specification", { exact: true })
+            .locator("xpath=ancestor::div[contains(@class,'spec-row')]")
+            .getByLabel("Value", { exact: true })
+            .inputValue(),
+        );
+        expect(reloadedVal).toBeCloseTo(editedVal, 4);
+      };
+
+      const verifyPersistedUiPrefs = async () => {
+        await expect(page.locator(".workspace")).toHaveAttribute(
+          "data-theme",
+          "dark",
+        );
+        await expect(page.locator(".workspace")).toHaveAttribute(
+          "data-ribbon",
+          "expanded",
+        );
+        await expect(
+          page.getByRole("button", { name: "Palette", exact: true }),
+        ).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".rail > section")).toHaveCSS(
+          "width",
+          "300px",
+        );
+        await expect(page.locator(".inspector")).toHaveCSS("width", "420px");
+      };
+
+      // 3. Theme, dock/ribbon preferences and saved model edits survive page.reload()
+      await page.reload();
+      await verifyModelEdit();
+      await verifyPersistedUiPrefs();
+
+      // 4. Saved model edits survive a full Studio server stop + restart on the same project directory
+      await page.goto("about:blank");
+      await srv.stop();
+      srv = await startStudioServer(project);
+      await page.goto(srv.url + "/#token=" + srv.token);
+      await verifyModelEdit();
+
+      expect(errors).toEqual([]);
+    } finally {
+      await srv.stop();
+      await rm(project, { recursive: true, force: true });
+    }
+  },
+);
