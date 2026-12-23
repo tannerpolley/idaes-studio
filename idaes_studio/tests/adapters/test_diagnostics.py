@@ -222,3 +222,63 @@ def test_fractional_power_at_a_positive_value_runs_every_check():
     assert report.jacobian.condition_number == pytest.approx(5627)
     assert report.svd.singular_values == pytest.approx([5627**-0.5], rel=1e-6)
     assert report.scaling.badly_scaled_constraints == []
+
+
+@pytest.mark.unit
+def test_fixed_out_of_bounds_on_light_dm_check(monkeypatch):
+    from idaes_studio.adapters import diagnostics
+    from idaes_studio.limits import FIXED_OUT_OF_BOUNDS_CODE
+
+    def forbid(*args, **kwargs):
+        raise AssertionError("Heavy diagnostic check must not run on checks=['dm']")
+
+    monkeypatch.setattr(diagnostics, "DiagnosticsToolbox", forbid)
+    monkeypatch.setattr(diagnostics, "PyomoNLP", forbid)
+
+    m = pyo.ConcreteModel()
+    m.fs = pyo.Block()
+    m.fs.p_high = pyo.Var(initialize=150, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.p_high.fix()
+    m.fs.p_low = pyo.Var(initialize=-5, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.p_low.fix()
+    # Exactly at upper bound: valid active bound -> 0 warnings.
+    m.fs.at_ub = pyo.Var(initialize=100, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.at_ub.fix()
+    # Unit conversion rounding: 0.29 bar -> 28.999999999999996 kPa vs 29 kPa -> 0 warnings.
+    m.fs.rounded = pyo.Var(
+        initialize=28.999999999999996, bounds=(29, 100), units=pyo.units.kPa
+    )
+    m.fs.rounded.fix()
+    # Unfixed guess outside bounds -> 0 fixed_out_of_bounds warnings.
+    m.fs.guess = pyo.Var(initialize=-10, bounds=(0, 50), units=pyo.units.kPa)
+    m.fs.eq = pyo.Constraint(expr=m.fs.guess == m.fs.p_high + m.fs.p_low)
+
+    report = run_diagnostics(m, checks=["dm"])
+    oob = [w for w in report.warnings if w.code == FIXED_OUT_OF_BOUNDS_CODE]
+    assert len(oob) == 2
+    by_comp = {w.components[0]: w.message for w in oob}
+    assert by_comp == {
+        "fs.p_high": "fs.p_high is fixed at 150 kPa, above its upper limit of 100 kPa.",
+        "fs.p_low": "fs.p_low is fixed at -5 kPa, below its lower limit of 29 kPa.",
+    }
+
+
+@pytest.mark.component
+@pytest.mark.skipif(not AmplInterface.available(), reason="PyNumero ASL required")
+def test_fixed_out_of_bounds_reported_alongside_unavailable_diagnostics():
+    from idaes_studio.limits import FIXED_OUT_OF_BOUNDS_CODE
+
+    m = pyo.ConcreteModel()
+    m.fs = pyo.Block()
+    m.fs.p1 = pyo.Var(initialize=150, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.p2 = pyo.Var(initialize=-5, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.z = pyo.Var(initialize=50, units=pyo.units.kPa)
+    m.fs.p1.fix()
+    m.fs.p2.fix()
+    m.fs.eq = pyo.Constraint(expr=m.fs.z == m.fs.p1 + m.fs.p2)
+
+    report = run_diagnostics(m, checks=["structural", "numerical", "scaling"])
+    oob = [w for w in report.warnings if w.code == FIXED_OUT_OF_BOUNDS_CODE]
+    assert [w.components for w in oob] == [["fs.p1"], ["fs.p2"]]
+    codes = {w.code for w in report.warnings}
+    assert {"numerical_failed", "scaling_failed"}.issubset(codes)

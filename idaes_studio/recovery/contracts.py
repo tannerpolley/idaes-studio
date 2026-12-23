@@ -204,6 +204,7 @@ class RecoveryReport(Contract):
 
 Severity = Literal["critical", "warning", "info"]
 IssueKind = Literal[
+    "fixed_out_of_bounds",
     "dof_over",
     "dof_under",
     "structural_singular",

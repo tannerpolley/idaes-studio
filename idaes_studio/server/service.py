@@ -36,6 +36,7 @@ from idaes_studio.contracts import (
 )
 from idaes_studio.contracts import mcp_io as io
 from idaes_studio.examples import cache, catalog
+from idaes_studio.limits import FIXED_OUT_OF_BOUNDS_CODE
 from idaes_studio.workspace import (
     code_fingerprint,
     list_project_files,
@@ -318,6 +319,12 @@ class StudioService:
             self._results_rev = results_rev
             source.pop()
             destination.append(current)
+            proj = await self.get_projection()
+            warnings = [
+                w.message
+                for w in (proj.diagnostics.warnings if proj and proj.diagnostics else [])
+                if w.code == FIXED_OUT_OF_BOUNDS_CODE
+            ]
             return PatchResult(
                 ok=True,
                 rev=self.rev,
@@ -326,6 +333,7 @@ class StudioService:
                 dry_run=False,
                 dof_before=before,
                 dof_after=self._status["dof"],
+                warnings=warnings,
                 diff_summary={action: True},
             )
 

@@ -51,7 +51,19 @@ from idaes_studio.contracts.diagnostics import (
     UnsupportedBlockItem,
     WarningItem,
 )
-from .introspect import active_bound, equality_incidence, equation_values, model_dof
+from idaes_studio.limits import (
+    FIXED_OUT_OF_BOUNDS_CODE,
+    fixed_limit_violation,
+    format_limit_warning,
+)
+from .introspect import (
+    _number,
+    _units,
+    active_bound,
+    equality_incidence,
+    equation_values,
+    model_dof,
+)
 
 _DERIVATIVE_CHECKS = {
     "numerical",
@@ -401,6 +413,26 @@ def _scaling(model, derivatives=True):
     )
 
 
+def _fixed_limit_warnings(model, report):
+    for var in model.component_data_objects(pyo.Var, active=True):
+        if not var.fixed:
+            continue
+        value = _number(var)
+        if value is None:
+            continue
+        lb, ub = var.bounds
+        violation = fixed_limit_violation(value, _number(lb), _number(ub))
+        if violation is None:
+            continue
+        report.warnings.append(
+            WarningItem(
+                code=FIXED_OUT_OF_BOUNDS_CODE,
+                components=[var.name],
+                message=format_limit_warning(var.name, violation, _units(var)),
+            )
+        )
+
+
 def run_diagnostics(
     m, scope="model", checks=("structural", "numerical"), options=None, residuals=None
 ):
@@ -421,6 +453,7 @@ def run_diagnostics(
         )
     if report.unsupported:
         return report
+    _fixed_limit_warnings(model, report)
     toolbox = (
         DiagnosticsToolbox(model)
         if any(c in checks for c in ("structural", "numerical"))

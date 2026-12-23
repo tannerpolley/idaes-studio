@@ -179,3 +179,214 @@ def test_dof(dof, kind):
     assert (params.unfix_target, params.fix_target) == (
         ("y", None) if dof < 0 else (None, "x")
     )
+
+
+@pytest.mark.unit
+def test_fixed_out_of_bounds_issues_and_boundaries():
+    units = {"Feed": dict(type_id="models:Feed"), "H101": dict(type_id="models:Heater")}
+    doc = FlowsheetDocument(units=units)
+    variables = [
+        # Above upper limit with derived Pa units.
+        dict(
+            name="fs.Feed.properties[0.0].pressure",
+            fixed=True,
+            value=2e6,
+            lb=1e5,
+            ub=1e6,
+            units="kg/m/s**2",
+        ),
+        # Below lower limit (positive) with derived J/mol units.
+        dict(
+            name="fs.H101.control_volume.properties_out[0.0].enth_mol",
+            fixed=True,
+            value=-500,
+            lb=100,
+            ub=5000,
+            units="kg*m**2/mol/s**2",
+        ),
+        # Below zero lower limit: critical issue, but no flip_spec to 0 offered.
+        dict(
+            name="fs.Feed.flow_mol[0.0]",
+            fixed=True,
+            value=-10,
+            lb=0,
+            ub=None,
+            units="mol/s",
+        ),
+        # Inverted bounds (lb > ub): critical issue, no flip_spec offered.
+        dict(
+            name="fs.H101.custom_ratio[0.0]",
+            fixed=True,
+            value=5,
+            lb=10,
+            ub=2,
+            units="dimensionless",
+        ),
+        # Valid fixed active bound (value == ub): must emit zero issues.
+        dict(
+            name="fs.H101.heat_duty[0.0]",
+            fixed=True,
+            value=500,
+            lb=-500,
+            ub=500,
+            active_bound="ub",
+            units="kg*m**2/s**3",
+        ),
+        # Free variable at bound: stays at_bound, not fixed_out_of_bounds.
+        dict(
+            name="fs.H101.outlet_temp[0.0]",
+            fixed=False,
+            value=800,
+            lb=200,
+            ub=800,
+            active_bound="ub",
+            units="K",
+        ),
+    ]
+    view = ModelProjection(
+        rev=1,
+        state_seq=2,
+        struct_hash="h",
+        dof=0,
+        variables=variables,
+        topology=dict(units=units, arcs={}),
+    )
+    report = DiagnosticsReport(
+        dof=0,
+        warnings=[
+            dict(
+                code="numerical_failed",
+                message="InfeasibleConstraintException: trivially infeasible",
+            ),
+            dict(
+                code="fixed_out_of_bounds",
+                components=["fs.Feed.properties[0.0].pressure"],
+                message="fs.Feed.properties[0.0].pressure is fixed at 2000000 Pa, above its upper limit of 1000000 Pa.",
+            ),
+        ],
+    )
+    advice = build_advice(report, view, doc, None, "quick")
+
+    assert advice.checks_failed == ["Numerical checks"]
+    oob = [i for i in advice.issues if i.kind == "fixed_out_of_bounds"]
+    assert len(oob) == 4
+    assert all(i.severity == "critical" for i in oob)
+
+    # Plain-language check: no fs. or _ or raw kg/m/s**2 in visible strings.
+    visible = [advice.summary, *advice.checks_run, *advice.checks_failed]
+    for issue in advice.issues:
+        visible.extend(
+            [
+                issue.title,
+                issue.explanation,
+                *(a.title for a in issue.actions),
+                *(a.description for a in issue.actions),
+            ]
+        )
+    joined = " ".join(visible)
+    assert not re.search(r"fs\.|_", joined), joined
+    assert "kg/m/s**2" not in joined and "kg*m**2/mol/s**2" not in joined
+
+    by_var = {i.refs[0].name: i for i in oob}
+
+    p = by_var["fs.Feed.properties[0.0].pressure"]
+    assert p.unit_id == "Feed"
+    assert p.title == "Pressure fixed above upper limit"
+    assert "2000000 Pa" in p.explanation and "1000000 Pa" in p.explanation
+    assert [(e.label, e.display, e.threshold) for e in p.evidence] == [
+        ("Fixed value", "2000000 Pa", "Upper limit 1000000 Pa"),
+        ("Valid range", "100000 Pa to 1000000 Pa", None),
+    ]
+    assert len(p.actions) == 1
+    pa = p.actions[0]
+    assert pa.kind == "flip_spec"
+    assert pa.title == "Set to upper limit"
+    assert pa.risk == "changes_specs" and pa.requires_confirmation and pa.rollback == "undo"
+    assert pa.params.unfix_target is None
+    assert pa.params.fix_target == "Feed.properties[0.0].pressure"
+    assert pa.params.fix_value == 1e6 and pa.params.units is None
+
+    h = by_var["fs.H101.control_volume.properties_out[0.0].enth_mol"]
+    assert h.unit_id == "H101"
+    assert h.title == "Molar enthalpy fixed below lower limit"
+    assert "-500 J/mol" in h.explanation and "100 J/mol" in h.explanation
+    assert len(h.actions) == 1 and h.actions[0].title == "Set to lower limit"
+    assert h.actions[0].params.fix_value == 100
+
+    f = by_var["fs.Feed.flow_mol[0.0]"]
+    assert f.title == "Molar flow fixed below lower limit"
+    assert len(f.evidence) == 1
+    assert f.actions == []
+
+    inv = by_var["fs.H101.custom_ratio[0.0]"]
+    assert inv.title == "Custom ratio fixed below lower limit"
+    assert len(inv.evidence) == 1
+    assert inv.actions == []
+
+    # Valid fixed active bound produced no issue; free active bound stayed at_bound.
+    assert "fs.H101.heat_duty[0.0]" not in by_var
+    at_bound = [i for i in advice.issues if i.kind == "at_bound"]
+    assert len(at_bound) == 1
+    assert [r.name for r in at_bound[0].refs] == ["fs.H101.outlet_temp[0.0]"]
+    assert all(a.kind != "relax_bound" for i in oob for a in i.actions)
+
+
+@pytest.mark.component
+def test_remediate_fixed_out_of_bounds_and_undo(studio_project_dir):
+    import asyncio
+
+    pytest.importorskip("fastapi")
+    from idaes_studio.recovery.contracts import RemediateInput
+    from idaes_studio.recovery.facade import RecoveryFacade
+    from idaes_studio.server import StudioService
+    from idaes_studio.workspace import init_project, save_flowsheet_atomic
+
+    init_project(studio_project_dir)
+    (studio_project_dir / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "def post_build(m):\n"
+        "    m.fs.pressure = pyo.Var(initialize=50, bounds=(29, 100), units=pyo.units.kPa)\n"
+        "    m.fs.y = pyo.Var(initialize=50, units=pyo.units.kPa)\n"
+        "def custom_constraints(m):\n"
+        "    m.fs.balance = pyo.Constraint(expr=m.fs.y == m.fs.pressure)\n"
+    )
+    save_flowsheet_atomic(
+        studio_project_dir,
+        FlowsheetDocument(specs=[dict(target="pressure", value=150)]),
+    )
+
+    async def exercise():
+        service = StudioService(studio_project_dir, enable_watcher=False)
+        await service.start()
+        try:
+            facade = RecoveryFacade(service)
+            advice = await facade.advise()
+            oob = [i for i in advice.issues if i.kind == "fixed_out_of_bounds"]
+            assert len(oob) == 1
+            action = oob[0].actions[0]
+            assert action.title == "Set to upper limit"
+            result = await facade.remediate(
+                RemediateInput(
+                    action=action,
+                    expected_rev=advice.rev,
+                    expected_state_seq=advice.state_seq,
+                    then_solve=False,
+                )
+            )
+            assert result.status == "applied" and result.patch.ok
+            assert result.patch.warnings == []
+
+            cleared = await facade.advise()
+            assert [i for i in cleared.issues if i.kind == "fixed_out_of_bounds"] == []
+
+            rolled = await facade.rollback(result.remediation_id)
+            assert rolled.status == "rolled_back" and rolled.method == "undo"
+
+            restored = await facade.advise()
+            assert len(
+                [i for i in restored.issues if i.kind == "fixed_out_of_bounds"]
+            ) == 1
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())
