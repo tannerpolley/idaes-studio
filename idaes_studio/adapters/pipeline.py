@@ -234,6 +234,7 @@ def run_solve_pipeline(
                 require_duals=require_duals or mode == "optimize",
             ),
             mode=mode,
+            targets=plan.units if "solve" not in plan.stages else (),
             **job,
         )
 
@@ -281,6 +282,7 @@ def run_solve_pipeline(
             raise ValueError("Missing homotopy settings")
         rt.stage("homotopy")
         restore_checkpoint(m, start)
+        rt.branch_error, rt.iterate_recovered = None, False
         with rt.legacy_ipopt():
             condition, progress, steps = continue_solution(
                 m, variables, targets, **settings
@@ -390,15 +392,21 @@ def _sweep(
                     details=rt.last_row.model_dump() if rt.last_row else {},
                 )
             restore_checkpoint(m, before)
+            rt.iterate_recovered = False
             status = result
-            failure = (rt.termination or result, rt.last_row, rt.iterations)
+            failure = (
+                rt.termination or result,
+                rt.last_row,
+                rt.iterations,
+                rt.branch_error,
+            )
         rt.pareto.append(point)
         if result in ("cancelled", "timeout"):
             break
     if failure:
         # Keep the run summary consistent with its failed point even when
         # later epsilons converge from the last feasible warm start.
-        rt.termination, rt.last_row, rt.iterations = failure
+        rt.termination, rt.last_row, rt.iterations, rt.branch_error = failure
     return status
 
 

@@ -19,20 +19,26 @@ imported their package, so nothing here imports it.
 
 import sys
 
-from pyomo.common.collections import ComponentSet
+from pyomo.common.collections import ComponentMap, ComponentSet
 from pyomo.environ import Block, Constraint, Var
 
 from idaes.core.initialization.initializer_base import StoreState
 from idaes.core.util.model_serializer import from_json, to_json
 
 
-def branch_error(m):
-    """Explain why a solution is on the wrong solid branch, or return None."""
+def branch_error(m, targets=()):
+    """Explain why a solution is on the wrong solid branch, or return None.
+
+    With targets, only those units have to be right.
+    """
     package = sys.modules.get("epcsaft_pse")
     if package is None:
         return None
+    from .pipeline import _component
+
     try:
-        package.check_saturation_branch(m)
+        for block in [_component(m, t) for t in targets] or [m]:
+            package.check_saturation_branch(block)
     except package.SaturationBranchError as exc:
         return (
             "The solver converged, but not to a physical solution, because a solid "
@@ -42,43 +48,50 @@ def branch_error(m):
     return None
 
 
-def _states(block):
+def branch_flags(block):
+    """List what the package can switch: (component, fixed or active, value)."""
     package = sys.modules.get("epcsaft_pse.properties")
     if package is None:
         return []
-    return [
-        b
-        for b in block.component_data_objects(Block)
-        if isinstance(b, package.ConservedEquilibriumStateData)
-    ]
+    flags = []
+    for b in block.component_data_objects(Block):
+        if isinstance(b, package.ConservedEquilibriumStateData):
+            ports = ComponentSet(
+                v for s in b.define_state_vars().values() for v in s.values()
+            )
+            for v in b.component_data_objects(Var):
+                if v not in ports:
+                    flags.append((v, v.fixed, v.value))
+            for c in b.component_data_objects((Block, Constraint)):
+                flags.append((c, c.active, None))
+    return flags
 
 
-def _own_variables(states):
-    """Return the variables that the package fixes and frees with the branch."""
-    ports = ComponentSet(
-        v for b in states for s in b.define_state_vars().values() for v in s.values()
-    )
-    return [v for b in states for v in b.component_data_objects(Var) if v not in ports]
+def _switch(c, flag, x):
+    if c.ctype is Var:
+        c.set_value(x, skip_validation=True)
+        c.fixed = flag
+    elif flag:
+        c.activate()
+    else:
+        c.deactivate()
 
 
 def restore_specs(block, state):
     """Restore an IDAES StoreState of block, but keep the solid branches it has now."""
-    states = _states(block)
-    fixed = [(v, v.fixed, v.value) for v in _own_variables(states)]
-    active = [
-        (c, c.active)
-        for b in states
-        for c in b.component_data_objects((Block, Constraint))
-    ]
+    current = branch_flags(block)
     from_json(block, sd=state, wts=StoreState)
-    for v, was_fixed, x in fixed:
-        v.set_value(x, skip_validation=True)
-        v.fixed = was_fixed
-    for c, was_active in active:
-        if was_active:
-            c.activate()
-        else:
-            c.deactivate()
+    for c, flag, x in current:
+        if flag != (c.fixed if c.ctype is Var else c.active):
+            _switch(c, flag, x)
+
+
+def copy_branches(source, before, target):
+    """Repeat on target what a run switched on its copy since branch_flags before."""
+    before = ComponentMap((c, flag) for c, flag, _ in before)
+    for c, flag, x in branch_flags(source):
+        if flag != before.get(c, flag):
+            _switch(target.find_component(c.name), flag, x)
 
 
 def run_initializer(initializer, unit):

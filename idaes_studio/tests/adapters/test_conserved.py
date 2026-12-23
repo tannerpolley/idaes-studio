@@ -15,10 +15,22 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 pytest.importorskip("idaes")
-from pyomo.core.base.block import BlockData, declare_custom_block
-from pyomo.environ import Block, ConcreteModel, Constraint, Objective, Var
+from pyomo.environ import (
+    Block,
+    ConcreteModel,
+    Constraint,
+    Objective,
+    TerminationCondition,
+    Var,
+)
 
-from idaes.core import FlowsheetBlock, UnitModelBlockData, declare_process_block_class
+from idaes.core import (
+    FlowsheetBlock,
+    ProcessBlockData,
+    UnitModelBlockData,
+    declare_process_block_class,
+)
+from idaes_studio.adapters import pipeline
 from idaes_studio.adapters.conserved import branch_error, run_initializer
 from idaes_studio.adapters.pipeline import initialize_flowsheet, run_solve_pipeline
 from idaes_studio.contracts.kernel_msgs import KernelRequest
@@ -33,31 +45,52 @@ class SaturationBranchError(RuntimeError):
     pass
 
 
-@declare_custom_block("ConservedState")
-class ConservedEquilibriumStateData(BlockData):
-    def __init__(self, component):
-        super().__init__(component)
+@declare_process_block_class("ConservedState")
+class ConservedEquilibriumStateData(ProcessBlockData):
+    def build(self):
+        super().build()
+        # The real package switches a block, an indexed row and an indexed element.
         self.flow = Var(initialize=2)
-        self.solid = Var(initialize=1)
-        self.split = Constraint(expr=self.solid == self.flow - 1)
+        self.amount = Var(["Liq", "Sol"], initialize=1)
+        self.density = Var(initialize=5)
+        self.equilibrium = Block()
+        self.equilibrium.solid = Constraint(expr=self.amount["Sol"] == self.flow - 1)
+        self.equilibrium.liquid = Constraint(expr=self.amount["Liq"] == 1)
+        self.liquid_feed = Constraint(
+            ["Liq"], rule=lambda b, j: self.amount[j] == self.flow
+        )
+        self.liquid_feed.deactivate()
+
+    @property
+    def solid(self):
+        return self.amount["Sol"]
+
+    @property
+    def precipitating(self):
+        assert self.equilibrium.active != self.liquid_feed["Liq"].active
+        assert self.equilibrium.active != self.solid.fixed
+        return self.equilibrium.active
 
     def define_state_vars(self):
         return {"flow": self.flow}
 
     def choose(self):
+        self.density.set_value(57)
         if self.flow.value > 1:
-            self.split.activate()
+            self.equilibrium.activate()
+            self.liquid_feed.deactivate()
             self.solid.unfix()
             self.solid.set_value(self.flow.value - 1)
         else:
-            self.split.deactivate()
+            self.equilibrium.deactivate()
+            self.liquid_feed.activate()
             self.solid.fix(0)
 
 
 def check_saturation_branch(m):
     for b in m.component_data_objects(Block, active=True):
         if isinstance(b, ConservedEquilibriumStateData):
-            if (b.flow.value > 1) != b.split.active:
+            if (b.flow.value > 1) != b.precipitating:
                 raise SaturationBranchError(f"{b.name}: index {b.flow.value:g}.")
 
 
@@ -112,6 +145,14 @@ def tank(flow):
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.tank = Tank()
     m.fs.tank.state.flow.fix(flow)
+    m.fs.tank.state.density.fix(42)
+    return m
+
+
+def plant():
+    m = tank(4)
+    m.fs.F1, m.fs.F2 = Tank(), Tank()
+    m.fs.del_component("tank")
     return m
 
 
@@ -149,7 +190,8 @@ def test_solver_success_on_a_stale_branch_is_a_failed_run(package, runtime):
         rt.primary(m)
         return "failed"
 
-    assert runtime.solve(m, operation=then_infeasible).error is None
+    later = runtime.solve(m, operation=then_infeasible)
+    assert later.error is None and not later.iterate_recovered
 
 
 @pytest.mark.integration
@@ -169,7 +211,27 @@ def test_other_routes_are_checked_and_restored(package, runtime):
 
 
 @pytest.mark.integration
-def test_sweep_saves_no_snapshot_of_a_stale_point(package, runtime):
+def test_a_failed_continuation_is_not_blamed_on_the_branch(
+    package, runtime, monkeypatch
+):
+    monkeypatch.setattr(
+        pipeline,
+        "continue_solution",
+        lambda *args: (TerminationCondition.maxIterations, 0.4, 3),
+    )
+    m = tank(0.5)
+    m.fs.tank.state.choose()
+    settings = dict(variables=["fs.tank.state.flow"], targets=[4])
+    run = run_solve_pipeline(m, runtime, pipeline="direct", homotopy=settings)
+    assert run.status == "failed" and run.termination_condition == "maxIterations"
+    assert run.error is None and not run.iterate_recovered
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("epsilons", [[0.7, 4], [4, 0.7]])
+def test_sweep_reports_its_stale_point_and_saves_no_snapshot(
+    package, runtime, epsilons
+):
     m = tank(0.5)
     m.fs.tank.state.choose()
     m.objective = Objective(expr=m.fs.tank.demand)
@@ -177,22 +239,27 @@ def test_sweep_saves_no_snapshot_of_a_stale_point(package, runtime):
         m,
         runtime,
         mode="optimize",
-        sweep=dict(parameter="fs.tank.state.flow", epsilons=[0.7, 4]),
+        sweep=dict(parameter="fs.tank.state.flow", epsilons=epsilons),
         initialize=False,
         pipeline="direct",
     )
-    below, above = run.pareto
+    below, above = sorted(run.pareto, key=lambda point: point.epsilon)
     assert (below.status, above.status) == ("converged", "failed")
     assert "index 4" in above.error.message and above.snapshot is None
     assert [s.name for s in runtime.store.list()] == [below.snapshot]
+    # The run names the point that failed it. That point's values were restored.
+    assert run.status == "failed" and run.error.message == above.error.message
+    assert run.termination_condition == "convergenceCriteriaSatisfied"
+    assert not run.iterate_recovered
 
 
 def check_specs(unit, flow, precipitating):
     state = unit.state
-    assert state.split.active == precipitating != state.solid.fixed
+    assert state.precipitating == precipitating
     assert state.solid.value == (flow - 1 if precipitating else 0)
     assert state.flow.fixed and state.flow.value == flow
     assert unit.level.fixed and unit.level.value == 5
+    assert state.density.fixed and state.density.value == 42
     assert not unit.demand.fixed
 
 
@@ -204,6 +271,7 @@ def test_initialization_switches_the_branch_and_keeps_specs(
     m = tank(1.5 if not precipitating else 0.5)
     unit = m.fs.tank
     unit.state.choose()
+    unit.state.density.fix(42)
     unit.state.flow.fix(flow)
     initialize_flowsheet(m, options={"option": 1})
     check_specs(unit, flow, precipitating)
@@ -226,12 +294,92 @@ def test_guided_initialization_keeps_the_new_branch(package, runtime):
     check_specs(m.fs.tank, 0.5, False)
 
 
+@pytest.mark.integration
+def test_failed_guided_initialization_keeps_no_half_switched_state(package, runtime):
+    m = tank(-1)
+
+    def operation(rt):
+        plan = RecoveryPlan(stages=["unit_initialize"])
+        assert initialize_units(m, rt, plan)[1][0].status == "failed"
+        return "failed"
+
+    assert runtime.solve(m, operation=operation).status == "failed"
+    assert m.fs.tank.state.precipitating
+
+
+@pytest.fixture
+def session(package, runtime, studio_project_dir):
+    (studio_project_dir / "hooks.py").write_text(
+        f"from {__name__} import plant as build_model\n"
+    )
+    flows = [dict(target=f"{f}.state.flow", value=4) for f in ("F1", "F2")]
+    document = FlowsheetDocument(
+        specs=[*flows, dict(target="F1.state.density", value=42)],
+        initialization={"strategy": "default"},
+        optimization=dict(
+            objective=dict(target="F1.demand"), decisions=["F1.state.density"]
+        ),
+    )
+    save_flowsheet_atomic(studio_project_dir, document)
+    return KernelSession(studio_project_dir)
+
+
+def request(session, method, **params):
+    reply = session.handle(
+        KernelRequest(type="request", request_id="t", method=method, params=params)
+    )
+    assert reply.ok, reply.error
+    return reply.result
+
+
+def feed(session, flow, *units):
+    ops = [dict(op="set_spec", target=f"{u}.state.flow", value=flow) for u in units]
+    request(session, "apply_patch", expected_rev=session.rev, ops=ops)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("guided", [False, True])
+def test_selected_units_can_be_initialized_alone(session, guided):
+    feed(session, 0.5, "F1", "F2")
+    if guided:
+        plan = dict(units=["F1"], stages=["unit_initialize"])
+        params = dict(pipeline="guided", options=dict(studio_recovery=plan))
+        assert request(session, "solve", **params)["status"] == "converged"
+    else:
+        done = request(session, "initialize", targets=["F1"])
+        assert done["status"] == "converged", done["error"]
+    fs = session.model.fs
+    assert not fs.F1.state.precipitating and fs.F2.state.precipitating
+    # The unit that was not selected still fails a solve.
+    run = request(session, "solve", pipeline="direct")["run"]
+    assert run["status"] == "failed" and "fs.F2.state" in run["error"]["message"]
+    assert request(session, "initialize")["status"] == "converged"
+    assert request(session, "solve", pipeline="direct")["status"] == "converged"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("route", ["guided", "auto"])
+@pytest.mark.parametrize("flow,solid", [(4, 3), (0.5, 0)])
+def test_a_run_in_another_mode_publishes_its_branch(session, route, flow, solid):
+    feed(session, 4.5 - flow, "F1")
+    request(session, "initialize")
+    feed(session, flow, "F1")
+    run = request(session, "solve", mode="optimize", pipeline=route)["run"]
+    assert run["status"] == "converged", run["error"]
+    state = session.model.fs.F1.state
+    assert state.precipitating == (solid > 0)
+    assert state.solid.value == pytest.approx(solid)
+    # Optimization frees this decision. The simulation keeps it specified.
+    assert state.density.fixed and state.density.value == 42
+    assert session.projection.dof == 0
+
+
 @pytest.mark.component
 def test_other_errors_and_failed_switches_change_nothing(package, monkeypatch):
     unit = tank(-1).fs.tank
     with pytest.raises(ValueError, match="negative flow"):
         run_initializer(Refuses(), unit)
-    assert unit.state.split.active and not unit.state.solid.fixed
+    assert unit.state.precipitating
     assert unit.level.fixed and unit.level.value == 5 and not unit.demand.fixed
 
     class Broken:
@@ -270,7 +418,7 @@ def test_a_state_outside_the_unit_is_restored(package, fails):
     else:
         run_initializer(initializer, unit)
     assert not upstream.demand.fixed
-    assert upstream.state.split.active == fails != upstream.state.solid.fixed
+    assert upstream.state.precipitating == fails
 
 
 @pytest.mark.unit

@@ -19,7 +19,7 @@ from idaes import logger as idaeslog
 from idaes.core import StateBlockData
 from idaes.core.initialization import BlockTriangularizationInitializer
 from idaes.core.initialization.initializer_base import StoreState
-from idaes.core.util.model_serializer import to_json
+from idaes.core.util.model_serializer import from_json, to_json
 from idaes.models.properties.modular_properties.base.utility import (
     estimate_Tbub,
     estimate_Tdew,
@@ -44,8 +44,10 @@ def _preserve_specs(block):
     state = to_json(block, wts=StoreState, return_dict=True)
     try:
         yield
-    finally:
-        restore_specs(block, state)
+    except BaseException:
+        from_json(block, sd=state, wts=StoreState)
+        raise
+    restore_specs(block, state)
 
 
 def _reset_invalid_start(unit):

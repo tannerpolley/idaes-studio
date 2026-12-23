@@ -28,6 +28,7 @@ from pydantic import BaseModel
 
 import idaes
 from idaes_studio.adapters.catalog import catalog_search
+from idaes_studio.adapters.conserved import branch_flags, copy_branches
 from idaes_studio.adapters.diagnostics import run_diagnostics
 from idaes_studio.adapters.introspect import (
     ProjectionCache,
@@ -560,7 +561,11 @@ class KernelSession:
                 return "converged"
 
             run = self.runtime.solve(
-                model, mode=self.document.mode, operation=initialize, **job
+                model,
+                mode=self.document.mode,
+                operation=initialize,
+                targets=req.targets,
+                **job,
             )
             output = io.InitializeFlowsheetOutput(
                 job_id=run.job_id, status=run.status, stages=run.stages, error=run.error
@@ -569,6 +574,7 @@ class KernelSession:
             mode = req.mode or self.document.mode
             if mode != self.document.mode:
                 apply_specs(model, self.document.model_copy(update={"mode": mode}))
+            branches = branch_flags(model)
             solver = self.document.solver
             options = solver.get(
                 "options", {k: v for k, v in solver.items() if k != "name"}
@@ -593,6 +599,7 @@ class KernelSession:
         with self._lock:
             if run.status not in ("cancelled", "timeout"):
                 if run.mode != self.document.mode:
+                    copy_branches(model, branches, self.model)
                     apply_partial_warm_start(self.model, capture_checkpoint(model))
                     model = self.model
                 self._publish_state(model)

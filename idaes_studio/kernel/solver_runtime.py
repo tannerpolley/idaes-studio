@@ -152,7 +152,7 @@ class SolverRuntime:
         self, m, *, options=None, require_duals=False, load_failed_iterate: bool = False
     ):
         self.restoration_rows = 0
-        self.branch_error = None
+        self.branch_error, self.iterate_recovered = None, False
         self.stage("primary")
         solver = ManagedIpopt(
             on_iterations=self._iterations,
@@ -205,6 +205,7 @@ class SolverRuntime:
         *,
         job_id=None,
         mode="simulate",
+        targets=(),
         options=None,
         timeout_s=600,
         rev=0,
@@ -214,7 +215,10 @@ class SolverRuntime:
         require_duals=False,
         operation=None
     ):
-        """Run a primary solve or an entire staged operation under one checkpoint."""
+        """Run a primary solve or an entire staged operation under one checkpoint.
+
+        targets limits the solid branch check to units that were prepared alone.
+        """
         with self._lock:
             if self.job_id is not None:
                 raise RuntimeError("A solver job is already running")
@@ -250,7 +254,9 @@ class SolverRuntime:
                         require_duals=require_duals or mode == "optimize",
                     )
                 )
-                if status == "converged" and (message := branch_error(m)):
+                if status == "converged" and (
+                    message := branch_error(m, targets)
+                ):
                     # Initializers and continuation read solver results themselves.
                     status, self.branch_error = "failed", message
                     restore_checkpoint(m, before)
@@ -269,6 +275,7 @@ class SolverRuntime:
                 self._accept_cancel = False
             if status in ("cancelled", "timeout"):
                 self.termination = status
+                self.iterate_recovered = False
                 error = None
                 if before is not None:
                     restore_checkpoint(m, before)
