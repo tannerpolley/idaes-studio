@@ -373,7 +373,9 @@ def run_diagnostics(
                     report.warnings.append(
                         WarningItem(
                             code="property_reference",
-                            message="No ePC-SAFT states to check.",
+                            message="No equipment uses an ePC-SAFT package yet. "
+                            "Edit the package that your equipment uses and "
+                            "choose ePC-SAFT.",
                         )
                     )
             elif check not in ("dm", "dm_partition"):

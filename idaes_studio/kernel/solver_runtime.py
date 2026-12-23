@@ -56,7 +56,7 @@ class SolverRuntime:
         self.on_progress = on_progress
         self.on_iterations = on_iterations
         self._lock = threading.Lock()
-        self.job_id = self._pgid = self.cancel_file = None
+        self.job_id = self._pgid = self.cancel_file = self.checkpoint = None
         self._accept_cancel = False
 
     @property
@@ -204,8 +204,11 @@ class SolverRuntime:
             else:
                 # The final iterate can show which property limit stopped the solver.
                 if engine:
-                    self.property_error = solve_error(self._log_text(offset), m)
+                    self.property_error = solve_error(self.log_text(offset), m)
                 self._keep_iterate(load_failed_iterate, start)
+        if engine and self.property_error is None:
+            # A failure at the start leaves no iterate.
+            self.property_error = solve_error(self.log_text(offset), m)
         if condition in (
             TerminationCondition.provenInfeasible,
             TerminationCondition.locallyInfeasible,
@@ -220,7 +223,7 @@ class SolverRuntime:
             for v, x in start:
                 v.set_value(x, skip_validation=True)
 
-    def _log_text(self, offset=0):
+    def log_text(self, offset=0):
         try:
             with (self.job_dir / "ipopt.log").open("rb") as log:
                 log.seek(offset)
@@ -270,7 +273,7 @@ class SolverRuntime:
         error = before = None
         try:
             try:
-                before = capture_checkpoint(m)
+                before = self.checkpoint = capture_checkpoint(m)
                 status = (
                     operation(self)
                     if operation
@@ -294,7 +297,7 @@ class SolverRuntime:
                 message = self.property_error
                 if message is None and property_engines:
                     message = solve_error(
-                        self._log_text(), m, error.message if error else ""
+                        self.log_text(), m, error.message if error else ""
                     )
                 if message:
                     details = {"solver": error.message} if error else {}
@@ -349,5 +352,5 @@ class SolverRuntime:
             return run
         finally:
             with self._lock:
-                self.job_id = self._pgid = None
+                self.job_id = self._pgid = self.checkpoint = None
                 self._accept_cancel = False

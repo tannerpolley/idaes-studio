@@ -449,6 +449,18 @@ class StudioService:
                 await self.supervisor.request("run_diagnostics", req.model_dump())
             )
             view = await self.get_projection()
+            stored = view.diagnostics
+            if (
+                req.checks == ["property_reference"]
+                and stored is not None
+                and (view.rev, view.state_seq) == (output.rev, output.state_seq)
+            ):
+                # This check adds its rows. The other findings still hold.
+                own = ("property_reference", "property_reference_failed")
+                stored.warnings = [w for w in stored.warnings if w.code not in own]
+                stored.warnings += output.report.warnings
+                stored.property_checks = output.report.property_checks
+                output.report = stored
             view.diagnostics = output.report
             self._publish(view, self.document)
             self.hub.emit("diagnostics_updated", actor, report=output.report)

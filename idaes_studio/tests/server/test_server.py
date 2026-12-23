@@ -225,6 +225,26 @@ def test_files_snapshots_and_frontend(project):
         assert client.get("/api/snapshots").json()["snapshots"] == []
 
 
+@pytest.mark.component
+def test_property_check_keeps_other_findings(project):
+    save_flowsheet_atomic(project, FlowsheetDocument())
+    with client_for(project) as client:
+        before = post(client, "diagnostics", checks=["structural"])["report"]
+        assert before["dof"] == 1 and before["dm"]["underconstrained"]
+        assert before["warnings"]
+        for _ in range(2):
+            after = post(client, "diagnostics", checks=["property_reference"])["report"]
+            assert after["warnings"][:-1] == before["warnings"]
+            assert after["warnings"][-1]["message"].startswith("No equipment uses")
+            assert {**after, "warnings": []} == {**before, "warnings": []}
+            assert client.get("/api/diagnostics").json()["report"] == after
+        # Findings of an earlier revision do not return.
+        post(client, "patch", **PATCH)
+        after = post(client, "diagnostics", checks=["property_reference"])["report"]
+        assert after["dof"] == 0 and not after["dm"]["underconstrained"]
+        assert [w["code"] for w in after["warnings"]] == ["property_reference"]
+
+
 @pytest.mark.integration
 def test_solve_ws_and_reload(project):
     if not shutil.which("ipopt"):

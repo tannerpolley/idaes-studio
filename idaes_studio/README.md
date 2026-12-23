@@ -55,14 +55,18 @@ kᵢⱼ uses 0 and shows a warning until you enter a value.
 No compatible Engine is published yet. The published version 0.2.2 is an older
 Engine without bundled parameters, and the current source has the same version
 number. Studio therefore tests what the Engine can do and shows its build in
-**Compounds & Thermodynamics**.
+**Compounds & Thermodynamics**. For an installation from Git, this is the commit.
+Otherwise it is the wheel name or the version. The SHA-256 digest identifies the
+wheel or the installed files.
 
 On Linux, install both packages from source into Studio's Python 3.12
-environment. The Engine needs Rust 1.96.1 with Cargo, a C linker and Git. These
-are the tested commits.
+environment. The Engine needs Rust 1.96.1 with Cargo, a C linker and Git. Remove
+installed versions first, because pip keeps a package with the same version
+number. These are the tested commits.
 
 ```sh
 rustup toolchain install 1.96.1
+python -m pip uninstall -y epcsaft epcsaft-pse
 python -m pip install \
   "epcsaft @ git+https://github.com/tannerpolley/epcsaft.git@46d493dc28af8c2c6b6cb1f506fe51f9550a4b32#subdirectory=engine" \
   "epcsaft-pse @ git+https://github.com/tannerpolley/epcsaft-pse.git@15a58de083b5f71079f2d5b6b407cb78a737455d"
@@ -79,17 +83,27 @@ A project with an ePC-SAFT package cannot start without the Engine. Install the
 Engine, or change `method` in `flowsheet.yaml`. An exported script needs the
 Engine and `epcsaft-pse`, but not Studio.
 
-### Try it
+### Use it in your flowsheet
 
 The [1-propanol–benzene example](examples/epcsaft_flash/README.md) lists its
-inputs, commands and expected results.
+inputs, commands and expected results. In your own flowsheet, edit the package
+that your equipment already uses.
+
+1. Open **Compounds & Thermodynamics** and select **Edit** next to the package.
+2. Select **ePC-SAFT**.
+3. Select **Only compounds with ePC-SAFT parameters**, then search for compounds
+   and add them.
+4. Review kᵢⱼ and its source for each pair.
+5. Select **Apply**, then **Run**.
 
 ### Check a solution
 
-**Check against Engine** compares each solved stream with a separate
-calculation in the Engine. It searches for the stable phases, so it can also
-find a second liquid that the flowsheet does not model. Values that differ by
-less than 1e-4 agree. States of an unsolved flowsheet are undecided.
+**Check against Engine** searches for the stable phases of each solved stream
+with a separate calculation in the Engine. It compares the vapor fraction and,
+in a stream with vapor and liquid, the mole fractions of both phases. If the
+Engine finds more than one liquid, it compares the number of liquid phases.
+Values that differ by at most 1e-4 agree. States of an unsolved flowsheet are
+undecided. The check does not compare duty, enthalpy or density.
 
 ### Limits
 
@@ -98,14 +112,17 @@ less than 1e-4 agree. States of an unsolved flowsheet are undecided.
 - State variables are FTPx or FcTP. Tray columns are not supported.
 - With both phases, the Engine must find a vapor and a liquid in every stream.
   This fails for a compound above its critical temperature. It also fails for
-  cold liquid under pressure, such as the example feeds at 10 bar. Use a
-  liquid-only or vapor-only package there.
+  cold liquid under pressure, such as the example feeds at 10 bar. A liquid-only
+  package can heat these feeds, but a flash needs both phases.
 - A pure compound cannot boil or condense in a package with both phases,
   because temperature and pressure do not fix the vapor fraction.
 - Temperatures must stay within the heat capacity data of every compound. The
   solve fails outside this range.
-- **Run** starts from the last solution. After an edit that moves a stream into
-  another phase region, it can stop as infeasible. Select **Initialize** first.
+- **Run** starts from the last solution. If that fails, it initializes the
+  flowsheet and solves once more. The run record then lists `reinitialize`.
+- A first solve can fail to initialize a heater whose outlet is far from the
+  package's starting values, for example benzene and toluene at 368 K and 3 bar.
+  Solve at 1 atm first and then raise the pressure.
 
 ### Tests
 

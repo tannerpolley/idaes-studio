@@ -18,6 +18,7 @@ import re
 import sys
 from dataclasses import dataclass
 from functools import cache
+from importlib.metadata import distribution
 from importlib.util import find_spec
 
 from . import store
@@ -151,6 +152,16 @@ def sources():
     return result
 
 
+def _git_commit():
+    """Return the commit that pip recorded for an installation from Git."""
+    direct = json.loads(distribution("epcsaft").read_text("direct_url.json") or "{}")
+    vcs = direct.get("vcs_info", {})
+    commit = vcs.get("commit_id", "")
+    if vcs.get("vcs") == "git" and re.fullmatch(r"[0-9a-f]{40}", commit):
+        return f"commit {commit}"
+    return None
+
+
 @cache
 def engine_identity():
     """Name the installed build without exposing local paths."""
@@ -158,6 +169,7 @@ def engine_identity():
 
     try:
         source, digest = epcsaft.provenance()
+        commit = _git_commit()
     except Exception as exc:
         # Results stay usable. The gap in their identity is stated.
         return f"epcsaft {epcsaft.__version__} (build unknown: {type(exc).__name__})"
@@ -165,7 +177,7 @@ def engine_identity():
         build = f"commit {source}" + ("" if digest else " with local changes")
     else:
         name = re.split(r"[/\\]", str(source))[-1]
-        build = f"{name}, SHA-256 {digest}"
+        build = f"{commit or name}, SHA-256 {digest}"
     return f"epcsaft {epcsaft.__version__} ({build})"
 
 
@@ -253,6 +265,25 @@ _FAILURE = re.compile(
 )
 
 
+_ADVICE = (
+    "Cold liquid under pressure, hot gas and mixtures with a compound above its "
+    "critical temperature can have only one phase. Change the stream conditions, or "
+    "use a liquid-only or vapor-only package."
+)
+
+
+class PropertyError(str):
+    """An explained Engine failure. A missing phase also has its state."""
+
+    phase = T = P = None
+
+    def without_state(self):
+        return PropertyError(
+            f"The Engine found no distinct {self.phase} when solving from the last "
+            f"solution. {_ADVICE}"
+        )
+
+
 def uses_engine(model):
     # Building an ePC-SAFT package loads this module.
     package = sys.modules.get(f"{__package__}.epcsaft_package")
@@ -266,30 +297,34 @@ def evaluation_error(model, derivatives=False):
     from .epcsaft_package import engine_failure
 
     failure = engine_failure(model, derivatives)
-    return failure and _explain(failure)
+    return failure and _explain(failure, model)
 
 
-def _at_heat_capacity_limit(model):
-    """Whether a solver stopped with a stream at the end of its valid range."""
+def _heat_capacity_states(model):
+    """Yield each Engine state, its temperature and the data range of each compound."""
     from idaes.models.properties.modular_properties.base.generic_property import (
         GenericStateBlockData,
     )
     from pyomo.environ import Block, value
 
     for state in model.component_data_objects(Block, active=True):
-        if not isinstance(state, GenericStateBlockData) or not _engine_model(state):
-            continue
-        T = value(state.temperature, exception=False)
-        ranges = [
-            store.compound_data(j)["cp_ig"]["t_range"]
-            for j in state.params.component_list
-        ]
-        # Ipopt relaxes a bound by 1e-8 of its value, so it can stop on either side.
-        if T is not None and any(
-            T <= lo * (1 + 1e-6) or T >= hi * (1 - 1e-6) for lo, hi in ranges
-        ):
-            return True
-    return False
+        if isinstance(state, GenericStateBlockData) and _engine_model(state):
+            data = [store.compound_data(j) for j in state.params.component_list]
+            ranges = [(d["name"], *d["cp_ig"]["t_range"]) for d in data]
+            yield state, value(state.temperature, exception=False), ranges
+
+
+def _outside(T, lo, hi):
+    # Ipopt relaxes a bound by 1e-8 of its value, so it can stop on either side.
+    return T <= lo * (1 + 1e-6) or T >= hi * (1 - 1e-6)
+
+
+def _at_heat_capacity_limit(model):
+    """Whether a solver stopped with a stream at the end of its valid range."""
+    return any(
+        T is not None and any(_outside(T, lo, hi) for _, lo, hi in ranges)
+        for _, T, ranges in _heat_capacity_states(model)
+    )
 
 
 def solve_error(log, model=None, raised=""):
@@ -302,7 +337,7 @@ def solve_error(log, model=None, raised=""):
     the limit that it had tried to cross.
     """
     if _FAILURE.search(raised):
-        return _explain(raised)
+        return _explain(raised, model)
     last_run = log[log.rfind("This program contains Ipopt") + 1 :]
     failure = None
     for failure in _FAILURE.finditer(last_run):
@@ -317,21 +352,102 @@ def solve_error(log, model=None, raised=""):
             or not _at_heat_capacity_limit(model)
         ):
             return None
-    return _explain(failure[0])
+    return _explain(last_run[failure.start() :].split("\n", 1)[0], model)
 
 
-def _explain(text):
+def _explain(text, model=None):
     failure = _FAILURE.search(text)
     if failure is None:
-        return f"The ePC-SAFT Engine could not evaluate a stream. {text}"
+        return PropertyError(f"The ePC-SAFT Engine could not evaluate a stream. {text}")
     if failure["phase"] is None:
-        return "A stream temperature left the heat capacity range."
-    phase = {"1": "vapor", "2": "liquid"}.get(failure["phase"], "phase")
-    return (
-        f"The Engine found no distinct {phase} at {float(failure['T']):.2f} K and "
-        f"{float(failure['P']):.0f} Pa. Check the stream conditions, and for a component "
-        "above its critical temperature."
+        return PropertyError(_explain_temperature(text, model))
+    phase = {"1": "vapor", "2": "liquid"}[failure["phase"]]
+    T, P = float(failure["T"]), float(failure["P"])
+    error = PropertyError(
+        f"The Engine found no distinct {phase} at {T:.2f} K and {P:.0f} Pa. "
+        + _ADVICE
     )
+    error.phase, error.T, error.P = phase, T, P
+    return error
+
+
+def _explain_temperature(text, model):
+    """Name the compound, its range and the stream as far as they are known."""
+    unknown = "A stream temperature left the heat capacity range. Change the stream temperature."
+    failed = re.search(r"interval at T=([\d.eE+-]+) K", text)
+    if failed is None or model is None:
+        return unknown
+    T = float(failed[1])
+    states = list(_heat_capacity_states(model))
+    limits = {r for _, _, ranges in states for r in ranges if _outside(T, *r[1:])}
+    if not limits:
+        return unknown
+    # The narrowest range is the one to respect.
+    name, lo, hi = min(limits, key=lambda r: (r[2] - r[1], r[0]))
+    # The Engine also reports trial temperatures that no stream has.
+    where = next(
+        (
+            f"{state.name} is at {T:g} K"
+            for state, current, _ in states
+            if current is not None and abs(current / T - 1) < 1e-9
+        ),
+        "A stream temperature left this range",
+    )
+    return (
+        f"The heat capacity data of {name} apply from {lo:g} to {hi:g} K. {where}. "
+        "Change the stream temperature."
+    )
+
+
+def depends_on_start(model, error):
+    """Whether an Engine error comes from start values that the specifications replace.
+
+    A specified temperature stays, and so does a pressure that is specified with it
+    or that satisfies every pressure equation. The heat capacity range does not
+    depend on the start.
+    """
+    from pyomo.core.expr.visitor import identify_variables
+    from pyomo.environ import Constraint, Var, units, value
+    from pyomo.util.check_units import check_units_equivalent
+
+    if error.T is None:
+        return False
+    kinds = {}
+
+    def measures(v, unit):
+        key = str(v.get_units()), str(unit)
+        if key not in kinds:
+            kinds[key] = v.get_units() is not None and check_units_equivalent(
+                v.get_units(), unit
+            )
+        return kinds[key]
+
+    def specified(block, unit, x):
+        return any(
+            v.fixed
+            and v.value is not None
+            and abs(v.value / x - 1) < 1e-6
+            and measures(v, unit)
+            for v in block.component_data_objects(Var, descend_into=False)
+        )
+
+    blocks = [
+        b
+        for b in model.block_data_objects(active=True)
+        if specified(b, units.K, error.T)
+    ]
+    if not blocks:
+        return True
+    if any(specified(b, units.Pa, error.P) for b in blocks):
+        return False
+    for c in model.component_data_objects(Constraint, active=True):
+        if not c.equality:
+            continue
+        if all(measures(v, units.Pa) for v in identify_variables(c.body)):
+            body = value(c.body, exception=False)
+            if body is None or abs(body - value(c.upper)) > 1e-6 * error.P:
+                return True
+    return False
 
 
 def _engine_model(state):

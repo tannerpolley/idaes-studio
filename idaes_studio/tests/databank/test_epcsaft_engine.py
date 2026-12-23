@@ -476,7 +476,9 @@ def test_switch_method_in_place(studio_project_dir):
         before = call("run_diagnostics", checks=["jacobian", "property_reference"])
         assert before["report"]["jacobian"]["condition_number"]
         assert before["report"]["property_checks"] == []
-        assert before["report"]["warnings"][0]["message"] == "No ePC-SAFT states to check."
+        assert before["report"]["warnings"][0]["message"] .startswith(
+            "No equipment uses an ePC-SAFT package yet."
+        )
         assert call("manifest")["property_packages"][0]["provenance"] is None
         spec = dict(method="epc_saft", components=keys)
         patch = dict(
@@ -509,7 +511,11 @@ def raise_limit(T):
     return dict(op="set_bounds", target="heater.outlet.temperature[0]", lb=50, ub=T)
 
 
-OUT_OF_RANGE = "A stream temperature left the heat capacity range."
+OUT_OF_RANGE = (
+    "The heat capacity data of Benzene apply from 50 to 1000 K. %s. "
+    "Change the stream temperature."
+)
+AT_1050 = OUT_OF_RANGE % "fs.heater.control_volume.properties_out[0.0] is at 1050 K"
 PATHS = ("initialize", "direct", "auto", "guided")
 
 
@@ -530,13 +536,13 @@ def test_unavailable_property_never_converges(path, studio_project_dir):
     with kernel(studio_project_dir) as call:
         result = run_path(call, path)
         assert result["status"] == "failed"
-        assert result["error"]["message"] == OUT_OF_RANGE
+        assert result["error"]["message"] == AT_1050
         duty = "result = fs.heater.heat_duty[0].value"
         # The value before the run, not the energy balance without its outlet.
         assert call("exec_kernel_python", code=duty)["result"] == 0
         # A Jacobian evaluated here would end the kernel.
         report = call("run_diagnostics", checks=["numerical", "jacobian"])["report"]
-        assert {w["message"] for w in report["warnings"]} == {OUT_OF_RANGE}
+        assert {w["message"] for w in report["warnings"]} == {AT_1050}
         # The last temperature with data solves.
         call("apply_patch", expected_rev=0, ops=[dict(op="set_spec", target=spec, value=1000)])
         result = run_path(call, path)
@@ -592,7 +598,10 @@ def test_failure_at_the_heat_capacity_limit(path, studio_project_dir):
     with kernel(studio_project_dir) as call:
         result = run_path(call, path)
     assert result["status"] in ("failed", "infeasible")
-    assert result["error"]["message"] == OUT_OF_RANGE
+    # The solver's trial temperatures are not the one that the duty needs.
+    assert result["error"]["message"] == OUT_OF_RANGE % (
+        "A stream temperature left this range"
+    )
 
 
 @pytest.mark.integration
@@ -609,6 +618,100 @@ def test_recovered_property_failure_is_not_blamed(studio_project_dir):
             log = (logs / result["job_id"] / "ipopt.log").read_text()
             assert "OutsideInterval" in log
             assert result["status"] == status and result["error"] is None
+
+
+def edits(T, pressure):
+    return [dict(op="set_spec", target="heater.outlet.temperature[0]", value=T)] + [
+        dict(op="set_spec", target=f"{f}.outlet.pressure[0]", value=pressure)
+        for f in ("f1", "f2")
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+@pytest.mark.parametrize(
+    "name, T, pressure",
+    [
+        ("propanol_benzene", 353, 3e5),
+        ("propanol_benzene", 400, 5e5),
+        ("benzene_toluene", 368, 3e5),
+    ],
+)
+def test_one_run_after_the_vapor_disappears(name, T, pressure, studio_project_dir):
+    keys, start, given, kij = CASES[name]
+    save_flowsheet_atomic(studio_project_dir, flowsheet(keys, start, given))
+    with kernel(studio_project_dir) as call:
+        assert call("solve", pipeline="auto")["status"] == "converged"
+        call("apply_patch", expected_rev=0, ops=edits(T, pressure))
+        result = call("solve", pipeline="auto")
+        assert result["status"] == "converged", result["error"]
+        assert result["run"]["stages"].count("reinitialize") == 1
+        code = """result = [
+    fs.flash.control_volume.properties_out[0].phase_frac["Vap"].value,
+    fs.heater.heat_duty[0].value]"""
+        vapor, duty = call("exec_kernel_python", code=code)["result"]
+        rows = call("run_diagnostics", checks=["property_reference"])["report"]
+        assert {r["status"] for r in rows["property_checks"]} == {"agrees"}
+    native = Native(keys, kij)
+    enthalpy = native.enthalpy(T, (0.5, 0.5), "liquid", pressure) - sum(
+        0.5 * native.enthalpy(Ti, (x, 1 - x), "liquid", pressure) for x, Ti in FEEDS
+    )
+    # The smoothed equilibrium leaves up to 1e-5 of vapor in a liquid.
+    assert vapor < 2e-5 and duty == pytest.approx(enthalpy, rel=5e-5)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_message_has_no_values_of_the_last_solution(studio_project_dir):
+    keys, start, *_ = CASES["propanol_benzene"]
+    save_flowsheet_atomic(studio_project_dir, flowsheet(keys, start))
+    with kernel(studio_project_dir) as call:
+        assert call("solve", pipeline="auto")["status"] == "converged"
+        solved = call("export_values")
+        call("apply_patch", expected_rev=0, ops=edits(534, 6e6))
+        result = call("solve", pipeline="auto")
+        assert result["status"] == "failed"
+        assert "no distinct liquid at 546.59 K and 6000000 Pa" in result["error"]["message"]
+        call("apply_patch", expected_rev=1, ops=edits(534, 3e5))
+        message = call("solve", pipeline="direct")["error"]["message"]
+        assert "no distinct liquid when solving from the last solution" in message
+        # Both failures keep the values of the last solution.
+        kept = call("export_values")
+        name = "fs.flash.control_volume.heat[0.0]"
+        assert kept[name]["value"] == solved[name]["value"]
+        # The feed itself has no vapor, so another start cannot help.
+        call("apply_patch", expected_rev=2, ops=edits(start, 1e6))
+        result = call("solve", pipeline="auto")
+        assert "no distinct vapor at 310.00 K and 1000000 Pa" in result["error"]["message"]
+        assert "reinitialize" not in result["run"]["stages"]
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_liquid_package_under_pressure(studio_project_dir):
+    """The state that a package with both phases refuses above."""
+    keys, *_ = CASES["propanol_benzene"]
+    specs = [
+        s if "pressure" not in s["target"] else fix(s["target"], 1e6)
+        for s in feed("source", keys, 0.7, 310, 1)
+    ]
+    doc = FlowsheetDocument(
+        property_packages={"thermo": package(components=keys, phases="L")},
+        units=dict(source=block("Feed"), heater=block("Heater")),
+        arcs=dict(s=dict(source="source.outlet", destination="heater.inlet")),
+        specs=[*specs, fix("heater.outlet.temperature[0]", 353)],
+    )
+    save_flowsheet_atomic(studio_project_dir, doc)
+    with kernel(studio_project_dir) as call:
+        result = call("solve", pipeline="auto")
+        assert result["status"] == "converged", result["error"]
+        code = "result = fs.heater.heat_duty[0].value"
+        duty = call("exec_kernel_python", code=code)["result"]
+    native = Native(keys, 0.02)
+    expected = native.enthalpy(353, (0.7, 0.3), "liquid", 1e6) - native.enthalpy(
+        310, (0.7, 0.3), "liquid", 1e6
+    )
+    assert duty == pytest.approx(expected, rel=1e-8)
 
 
 def _state(keys, z, T, phases="VL"):

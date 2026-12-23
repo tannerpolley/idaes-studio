@@ -81,4 +81,6 @@ def build_model(doc, project_dir, *, hooks=None):
             TransformationFactory("network.expand_arcs").apply_to(model)
     tracker.run(model, model._studio_hooks.custom_constraints)
     apply_specs(model, doc, initial=True)
+    # Whether the values come from an earlier solution.
+    model._studio_solved = False
     return model

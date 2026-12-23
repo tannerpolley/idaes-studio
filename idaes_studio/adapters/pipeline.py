@@ -18,6 +18,7 @@ from math import isclose
 
 from pyomo.common.collections import ComponentMap
 from pyomo.contrib.pynumero.asl import AmplInterface
+from pyomo.contrib.solver.common.util import NoSolutionError
 from pyomo.environ import (
     Block,
     ConcreteModel,
@@ -43,7 +44,11 @@ from idaes.core.solvers.homotopy import homotopy as continue_solution
 from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
 from idaes_studio.contracts.mcp_io import ParetoPoint
-from idaes_studio.databank.epcsaft_store import evaluation_error
+from idaes_studio.databank.epcsaft_store import (
+    depends_on_start,
+    evaluation_error,
+    solve_error,
+)
 from idaes_studio.kernel.checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
@@ -218,7 +223,10 @@ def own_scaling(m):
         yield
     finally:
         own = getattr(m, "_studio_scaling", ComponentMap())
-        own.update(i for i in _scaling_factors(m).items() if i[0] not in existing)
+        for component, factor in _scaling_factors(m).items():
+            if component not in existing:
+                # A restored snapshot can bring back a factor of an earlier run.
+                own.setdefault(component, set()).add(factor)
         m._studio_scaling = own
 
 
@@ -228,7 +236,7 @@ def drop_own_scaling(m):
     for suffix in m.component_objects(Suffix):
         if suffix.local_name == "scaling_factor":
             for component, factor in list(suffix.items()):
-                if own.get(component) == factor:
+                if factor in own.get(component, ()):
                     del suffix[component]
 
 
@@ -266,6 +274,55 @@ def _scale(m, hooks, runtime):
         runtime.stage("skip_jacobian_inequalities")
         return
     auto.scale_constraints_by_jacobian_norm(m)
+
+
+_FAILED = ("failed", "infeasible")
+
+
+def _solve_or_reinitialize(m, rt, prepare, solve):
+    """Solve from the last solution. If that fails, initialize and solve once more.
+
+    An edit can move a stream into another phase region, where the last solution
+    is a poor start. Both attempts begin with the committed values and the current
+    specifications.
+    """
+
+    def attempt(**kwargs):
+        rt.property_error = rt.termination = None
+        offset = rt.log_offset()
+        try:
+            prepare(**kwargs)
+            return solve(), None
+        except Exception as exc:
+            rt.property_error = solve_error(rt.log_text(offset), m, str(exc))
+            numerical = RuntimeError, ArithmeticError, NoSolutionError
+            if rt.property_error is None and not isinstance(exc, numerical):
+                raise
+            return "failed", exc
+
+    status, error = attempt()
+    if status not in _FAILED:
+        return status
+    restore_checkpoint(m, rt.checkpoint)
+    first = status, rt.termination, rt.property_error
+    if rt.property_error is not None:
+        if not depends_on_start(m, rt.property_error):
+            return status
+        first = *first[:2], rt.property_error.without_state()
+    rt.stage(f"restart_{status}" + (f"_{rt.termination}" if rt.termination else ""))
+    rt.stage("reinitialize")
+    drop_own_scaling(m)
+    status, retry_error = attempt(force=True)
+    if status not in _FAILED:
+        return status
+    restore_checkpoint(m, rt.checkpoint)
+    if retry_error is not None and rt.property_error is None:
+        # An initializer that fails without a cause says less than the first failure.
+        rt.stage("reinitialize_failed")
+        if error is not None and first[2] is None:
+            raise retry_error
+        status, rt.termination, rt.property_error = first
+    return status
 
 
 def _precheck(m, mode):
@@ -332,21 +389,41 @@ def run_solve_pipeline(
         if warm_start is not None:
             rt.stage("warm_start")
             apply_partial_warm_start(m, warm_start)
-        if initialize or (
+
+        unset = any(
+            v.value is None for v in m.component_data_objects(Var, active=True)
+        )
+        from_start = initialize or (
+            pipeline == "auto" and initialize is not False and unset
+        )
+
+        def prepare(force=False):
+            if from_start or force:
+                rt.stage("initialize")
+                with rt.legacy_ipopt():
+                    initialize_flowsheet(
+                        m,
+                        hooks=hooks,
+                        **(initialize if isinstance(initialize, dict) else {}),
+                    )
+            if pipeline == "auto":
+                with own_scaling(m):
+                    _scale(m, hooks, rt)
+
+        def solve():
+            return rt.primary(
+                m, options=options, require_duals=mode == "optimize" or require_duals
+            )
+
+        if (
             pipeline == "auto"
+            and warm_start is sweep is homotopy is None
             and initialize is not False
-            and any(v.value is None for v in m.component_data_objects(Var, active=True))
+            and not from_start
+            and getattr(m, "_studio_solved", False)
         ):
-            rt.stage("initialize")
-            with rt.legacy_ipopt():
-                initialize_flowsheet(
-                    m,
-                    hooks=hooks,
-                    **(initialize if isinstance(initialize, dict) else {}),
-                )
-        if pipeline == "auto":
-            with own_scaling(m):
-                _scale(m, hooks, rt)
+            return _solve_or_reinitialize(m, rt, prepare, solve)
+        prepare()
         if sweep is not None:
             return _sweep(m, rt, options=options, **sweep)
         if homotopy is not None:
@@ -359,10 +436,17 @@ def run_solve_pipeline(
             for var, target in zip(variables, targets):
                 var.fix(target)
         if pipeline != "homotopy":
-            status = rt.primary(
-                m, options=options, require_duals=mode == "optimize" or require_duals
-            )
-            if status not in ("failed", "infeasible") or homotopy is None:
+            offset = rt.log_offset()
+            try:
+                status = solve()
+            except Exception as exc:
+                rt.property_error = solve_error(rt.log_text(offset), m, str(exc))
+                raise
+            finally:
+                error = rt.property_error
+                if pipeline == "direct" and error and depends_on_start(m, error):
+                    rt.property_error = error.without_state()
+            if status not in _FAILED or homotopy is None:
                 return status
             rt.stage(f"primary_{status}_{rt.termination}")
         elif homotopy is None:

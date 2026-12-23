@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -301,8 +302,9 @@ def test_solve_error(ending, expected):
     else:
         assert message == (
             "The Engine found no distinct vapor at 299.78 K and 3000000 Pa. "
-            "Check the stream conditions, and for a component above its critical "
-            "temperature."
+            "Cold liquid under pressure, hot gas and mixtures with a compound above "
+            "its critical temperature can have only one phase. Change the stream "
+            "conditions, or use a liquid-only or vapor-only package."
         )
     assert epcsaft_store.solve_error("EXIT: Restoration Failed!") is None
     # An initializer raises the message, and the log ends with an earlier success.
@@ -311,3 +313,25 @@ def test_solve_error(ending, expected):
     assert "heat capacity" in epcsaft_store.solve_error(
         "epcsaft_property:OutsideInterval:2:1: thermochemistry interval at T=1010 K"
     )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "direct, name",
+    [
+        (dict(url="file:///home/me/epcsaft", vcs_info=dict(vcs="git", commit_id="a" * 40)), "commit " + "a" * 40),
+        (dict(url="https://example.org/e.git", vcs_info=dict(vcs="git", commit_id="main")), "installed:0.2.2"),
+        (None, "installed:0.2.2"),
+    ],
+)
+def test_identity_of_a_git_install(direct, name, monkeypatch):
+    engine = SimpleNamespace(
+        __version__="0.2.2", provenance=lambda: ("installed:0.2.2", "f" * 64)
+    )
+    text = direct and json.dumps(direct)
+    monkeypatch.setitem(sys.modules, "epcsaft", engine)
+    monkeypatch.setattr(
+        epcsaft_store, "distribution", lambda _: SimpleNamespace(read_text=lambda _: text)
+    )
+    identity = epcsaft_store.engine_identity.__wrapped__()
+    assert identity == f"epcsaft 0.2.2 ({name}, SHA-256 {'f' * 64})"

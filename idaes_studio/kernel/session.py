@@ -287,6 +287,7 @@ class KernelSession:
                     doc, self.project_dir, hooks=self.model._studio_hooks
                 )
                 summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
+                model._studio_solved = self.model._studio_solved
             except Exception as exc:
                 raise _Fault("BUILD_ERROR", str(exc)) from exc
         undo = (
@@ -471,6 +472,7 @@ class KernelSession:
                 specs=self.document.model_dump()["specs"],
             )
             if req.action == "restore":
+                model._studio_solved = True
                 self._publish_state(model)
             return output
         if method == "catalog_search":
@@ -491,6 +493,7 @@ class KernelSession:
             report = apply_partial_warm_start(
                 model, {"__metadata__": {"other": {"variables": params["variables"]}}}
             )
+            model._studio_solved = True
             self._publish_state(model)
             return report
         raise ValueError(f"Unknown kernel method {method!r}")
@@ -598,6 +601,11 @@ class KernelSession:
                 if run.mode != self.document.mode:
                     apply_partial_warm_start(self.model, capture_checkpoint(model))
                     model = self.model
+                if run.status == "converged":
+                    if isinstance(req, io.SolveFlowsheetInput):
+                        model._studio_solved = True
+                    elif not req.targets:
+                        model._studio_solved = False
                 self._publish_state(model)
         return output
 
