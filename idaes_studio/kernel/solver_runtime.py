@@ -36,6 +36,7 @@ from idaes_studio.databank.epcsaft_store import (
 )
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
+from idaes_studio.kernel.specs import scaling_refusal
 
 # The last message of a log that ends on it.
 _EVALUATION_STOP = re.compile(r"Error evaluating[^\n]*(?:\n\t[^\n]*)*\s*\Z")
@@ -264,6 +265,11 @@ class SolverRuntime:
             self.cancel_file = self.job_dir / "cancel"
             self.job_id = job_id
             self._accept_cancel = True
+        if refusal := scaling_refusal(m):
+            # Refuse within the job, so that it is recorded like any failed run.
+            def operation(_):
+                raise ValueError(refusal)
+
         started = datetime.now(timezone.utc)
         start = time.monotonic()
         self.deadline = start + timeout_s

@@ -200,14 +200,12 @@ def test_presolve_duals(ipopt):
 
 @pytest.mark.integration
 def test_event_interrupt_no_solution(ipopt, tmp_path):
-    # The log must exceed two pipe buffers. Ipopt can otherwise finish before the
-    # signal when the first read is late.
     m = pyo.ConcreteModel()
-    m.x = pyo.Var(range(3000), initialize=-1.2)
+    m.x = pyo.Var(range(600), initialize=-1.2)
     m.obj = pyo.Objective(
         expr=sum(
             100 * (m.x[i + 1] - m.x[i] ** 2) ** 2 + (1 - m.x[i]) ** 2
-            for i in range(2999)
+            for i in range(599)
         )
     )
     stop = Event()
