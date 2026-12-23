@@ -43,17 +43,17 @@ export function CompoundChange({
   );
 }
 
-/** The next step after Apply. */
+/** The next step after Apply. The notice can outlast it, so it states no live count. */
 export function changeNotice(result: PatchResult, nameOf: NameOf) {
   const missing = paths(result, "unspecified");
   const text: string[] = [];
   if (missing.length) {
     const names = missing.slice(0, 4).map((path) => pathLabel(path, nameOf));
     if (missing.length > 4) names.push(`${missing.length - 4} more`);
-    text.push(`Still to specify: ${names.join(", ")}.`);
+    text.push(
+      `Compounds changed. Before you run, specify: ${names.join(", ")}.`,
+    );
   }
-  if (result.dof_after)
-    text.push(`Degrees of Freedom: ${result.dof_after}. It must be 0 to run.`);
   if (missing.length || paths(result, "removed_specs").length)
     text.push(
       "Other values did not change. Check that the mole fractions of each feed add up to 1.",

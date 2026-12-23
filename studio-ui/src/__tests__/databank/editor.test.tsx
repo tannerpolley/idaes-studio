@@ -424,7 +424,7 @@ it("lists removed specifications before Apply and what to specify after it", asy
   expect(dry_run).toBeFalsy();
   expect(ops[0].config.$databank.components).toEqual(["water", aromatic.id]);
   expect(useStudioStore.getState().notice?.text).toBe(
-    `Still to specify: ${label}. Degrees of Freedom: 1. It must be 0 to run. ` +
+    `Compounds changed. Before you run, specify: ${label}. ` +
       "Other values did not change. Check that the mole fractions of each feed add up to 1.",
   );
 });
