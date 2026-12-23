@@ -12,10 +12,13 @@
 #################################################################################
 """Lightweight gallery inventory. Only workers execute recipe imports."""
 
+from copy import deepcopy
 from dataclasses import dataclass, field
+from hashlib import sha256
 from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
+import re
 
 
 @dataclass(frozen=True)
@@ -218,6 +221,78 @@ def stage(recipe, target_dir):
         (target / "hooks.py").write_text(code, encoding="utf-8")
     canvas = read_canvas(recipe.id)
     if canvas is not None:
+        # The cache holds the user's layout. Only the template declares transfers.
+        canvas = {k: v for k, v in canvas.items() if k != "transfers"}
+        if "transfers" in doc.canvas:
+            canvas["transfers"] = deepcopy(doc.canvas["transfers"])
         doc = doc.model_copy(update={"canvas": canvas})
     save_flowsheet_atomic(target, doc)
     return doc
+
+
+def shipped_transfers(project_dir):
+    """Transfers of the template whose hooks.py this project uses unchanged.
+
+    Compares bytes only. Project code is never imported or executed.
+    """
+    from idaes_studio.workspace import load_flowsheet
+    from idaes_studio.workspace.project import project_path
+
+    try:
+        hooks = project_path(project_dir, "hooks.py")
+        if not hooks.is_file():
+            return []
+        digest = sha256(hooks.read_bytes()).digest()
+    except (OSError, ValueError):
+        return []
+    for recipe in recipes():
+        if not recipe.workspace:
+            continue
+        template = Path(__file__).resolve().parent / recipe.workspace
+        source, shipped = template / "flowsheet.yaml", template / "hooks.py"
+        if (
+            source.is_file()
+            and shipped.is_file()
+            and sha256(shipped.read_bytes()).digest() == digest
+        ):
+            if transfers := load_flowsheet(source).canvas.get("transfers"):
+                return transfers
+    return []
+
+
+def _endpoint(path):
+    parts = path.split(".")
+    if parts[0] == "fs" and len(parts) > 2:
+        parts = parts[1:]
+    return parts[0], ".".join(parts[1:])
+
+
+def display_canvas(document, topology, transfers):
+    """Canvas to draw, with template transfers a project saved before they existed.
+
+    The document is never changed, so the addition cannot reach the project files.
+    """
+    if "transfers" in document.canvas or not transfers:
+        return document.canvas
+    units = topology.get("units", {})
+    arcs = [(a.source, a.destination) for a in document.arcs.values()]
+    arcs += [(a["source"], a["destination"]) for a in topology.get("arcs", {}).values()]
+    connected = {_endpoint(path) for arc in arcs for path in arc}
+
+    def free(path, inlet):
+        unit, port = _endpoint(path)
+        # Topology lists port names only. The canvas tells their direction this way.
+        return (
+            port in units.get(unit, {}).get("ports", ())
+            and bool(re.search(r"inlet|feed|in\d*$", port, re.IGNORECASE)) == inlet
+            and (unit, port) not in connected
+        )
+
+    applicable = [
+        t
+        for t in transfers
+        if free(t["source"], False) and free(t["destination"], True)
+    ]
+    if not applicable:
+        return document.canvas
+    return {**document.canvas, "transfers": deepcopy(applicable)}
