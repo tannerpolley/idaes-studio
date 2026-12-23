@@ -22,7 +22,7 @@ from pyomo.environ import (
     units as pyo_units,
     value,
 )
-from pyomo.network import SequentialDecomposition
+from pyomo.network import Arc, SequentialDecomposition
 
 from idaes.core import UnitModelBlockData
 from idaes.core.initialization import BlockTriangularizationInitializer
@@ -36,6 +36,7 @@ from idaes_studio.kernel.checkpoint import (
     capture_checkpoint,
     restore_checkpoint,
 )
+from idaes_studio.workspace.schema import is_acyclic
 
 
 def _component(m, target):
@@ -57,12 +58,39 @@ def _units(m):
     ]
 
 
+def _connected_units(m):
+    """Return the units on an acyclic network, or nothing if it needs another order."""
+    edges = []
+    for arc in m.component_data_objects(Arc):
+        units = [port.parent_block() for port in arc.ports]
+        if not arc.directed or any(
+            not isinstance(unit, UnitModelBlockData) or _top_unit(unit) is not unit
+            for unit in units
+        ):
+            return []
+        edges.append([unit.name for unit in units])
+    return {name for edge in edges for name in edge} if is_acyclic(edges) else []
+
+
+def _top_unit(block):
+    top = block
+    while (block := block.parent_block()) is not None:
+        if isinstance(block, UnitModelBlockData):
+            top = block
+    return top
+
+
 def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hooks=None):
     """Initialize selected blocks or the flowsheet, returning the strategies used."""
     options = options or {}
     hook = getattr(hooks, "custom_init", None)
+    isolated = []
     if strategy == "auto":
         strategy = "hook" if hook else "unit_default"
+        # Downstream units need the upstream state as their starting point.
+        if not hook and not targets and (connected := _connected_units(m)):
+            strategy = "sequential"
+            isolated = [u for u in _units(m) if _top_unit(u).name not in connected]
     if strategy == "hook":
         if hook is None:
             raise ValueError("hooks.custom_init is required")
@@ -91,9 +119,19 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
         decomposition = SequentialDecomposition()
         decomposition.options.tear_method = "Wegstein"
         decomposition.options.select_tear_method = "heuristic"
-        decomposition.run(
-            m, lambda unit: initialize(unit) if not blocks or unit in blocks else None
-        )
+        free = [v for v in m.component_data_objects(Var) if not v.fixed]
+        try:
+            decomposition.run(
+                m,
+                lambda unit: initialize(unit) if not blocks or unit in blocks else None,
+            )
+        except Exception:
+            # Pyomo leaves the inlets it passed values to fixed after a failure.
+            for v in free:
+                v.unfix()
+            raise
+        for unit in isolated:
+            initialize(unit)
     else:
         for unit in blocks or _units(m):
             initialize(unit)

@@ -23,7 +23,7 @@ from ..costing.codegen import check_export, render_costing
 from ..distillation.codegen_support import column_reference, render_column
 from .project import atomic_write_text, project_path
 from .resolver import _checked_ref, _merge, directive, split_ref
-from .schema import FlowsheetDocument, load_flowsheet
+from .schema import FlowsheetDocument, is_acyclic, load_flowsheet
 from .units_parse import render_units
 
 
@@ -127,6 +127,20 @@ def _optimization(opt):
     yield f"m.objective = pyo.Objective(expr={expr}, sense=pyo.{sense})"
 
 
+def _connected_units(doc):
+    """Match the kernel, which initializes an acyclic network in flow order."""
+    edges = [
+        [end.removeprefix("fs.").split(".") for end in (arc.source, arc.destination)]
+        for arc in doc.arcs.values()
+    ]
+    if doc.initialization.get("targets") or any(
+        len(end) != 2 or end[0] not in doc.units for edge in edges for end in edge
+    ):
+        return set()
+    edges = [[end[0] for end in edge] for edge in edges]
+    return {name for edge in edges for name in edge} if is_acyclic(edges) else set()
+
+
 def _topology(doc, expr):
     body = []
     for section in (doc.property_packages, doc.reaction_packages, doc.units):
@@ -164,6 +178,7 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
         ]
     )
     strategy = doc.initialization.get("strategy", "auto")
+    connected = _connected_units(doc) if strategy == "auto" else set()
     if strategy == "hook":
         body.append("hooks.custom_init(m)")
     else:
@@ -177,10 +192,28 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
             )
         indent = "    " if strategy == "auto" else ""
         targets = doc.initialization.get("targets") or list(doc.units)
-        body.append(f"{indent}for name in {targets!r}:")
-        options = doc.initialization.get("options", {}) if strategy == "legacy" else {}
-        arguments = f"**{options!r}" if options else ""
-        body.append(f"{indent}    fs.find_component(name).initialize({arguments})")
+        if connected or strategy == "sequential":
+            expr.imports.add("from pyomo.network import SequentialDecomposition")
+            chosen = [name.removeprefix("fs.") for name in targets]
+            body.extend(
+                [
+                    f"{indent}sequence = SequentialDecomposition("
+                    "tear_method='Wegstein', select_tear_method='heuristic')",
+                    f"{indent}sequence.run(m, lambda unit: unit.initialize() "
+                    f"if unit.local_name in {chosen!r} else None)",
+                ]
+            )
+            # Units without connections still need their own initialization.
+            targets = [k for k in targets if connected and k not in connected]
+        if targets:
+            options = (
+                doc.initialization.get("options", {}) if strategy == "legacy" else {}
+            )
+            arguments = f"**{options!r}" if options else ""
+            body.append(f"{indent}for name in {targets!r}:")
+            body.append(f"{indent}    fs.find_component(name).initialize({arguments})")
+        elif not connected and strategy != "sequential":
+            body.append(f"{indent}pass")
     body.extend(['if hasattr(hooks, "custom_scaling"):', "    hooks.custom_scaling(m)"])
     if doc.mode == "optimize":
         body.extend(_optimization(doc.optimization))

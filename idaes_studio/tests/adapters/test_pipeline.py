@@ -163,3 +163,74 @@ def test_sequential_and_block_triangular():
     m.c = pyo.Constraint(expr=m.x**2 == 9)
     initialize_flowsheet(m, "block_triangular")
     assert m.x.value == pytest.approx(3)
+
+
+def _network(recycle=False):
+    """Ideal benzene and toluene through two heaters, with one unit on its own."""
+    from idaes.core import FlowsheetBlock
+    from idaes.models.properties.modular_properties.base.generic_property import (
+        GenericParameterBlock,
+    )
+    from idaes.models.unit_models import Heater
+    from idaes_studio.databank.expand import materialize_config
+    from pyomo.network import Arc
+
+    m = pyo.ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.thermo = GenericParameterBlock(
+        **materialize_config(
+            dict(method="ideal", components=["benzene", "toluene"], phases="V")
+        )
+    )
+    # The downstream unit comes first.
+    for name in ("second", "first", "alone"):
+        m.fs.add_component(name, Heater(property_package=m.fs.thermo))
+    m.fs.arc = Arc(source=m.fs.first.outlet, destination=m.fs.second.inlet)
+    if recycle:
+        m.fs.back = Arc(source=m.fs.second.outlet, destination=m.fs.first.inlet)
+    pyo.TransformationFactory("network.expand_arcs").apply_to(m)
+    for unit, T in ((m.fs.first, 400), (m.fs.alone, 420)):
+        unit.inlet.flow_mol.fix(7)
+        unit.inlet.pressure.fix(1e5)
+        unit.inlet.temperature.fix(T)
+        unit.inlet.mole_frac_comp[0, "benzene"].fix(0.3)
+        unit.inlet.mole_frac_comp[0, "toluene"].fix(0.7)
+        unit.outlet.temperature.fix(T + 50)
+    m.fs.second.heat_duty.fix(1000)
+    return m
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_auto_initializes_in_flow_order(runtime):
+    m = _network()
+    strategy = initialize_flowsheet(m)
+    inlet = m.fs.second.inlet
+    assert inlet.temperature[0].value == pytest.approx(450)
+    assert inlet.flow_mol[0].value == pytest.approx(7)
+    assert inlet.mole_frac_comp[0, "benzene"].value == pytest.approx(0.3)
+    # A unit without connections is initialized too.
+    assert m.fs.alone.heat_duty[0].value > 1000
+    assert strategy == ["sequential"] and not inlet.temperature[0].fixed
+    # Recycles, targets and hooks keep the previous behavior.
+    assert initialize_flowsheet(_network(recycle=True)) == ["unit_default"]
+    assert initialize_flowsheet(_network(), targets=["alone"]) == ["unit_default"]
+    calls = []
+    hooks = SimpleNamespace(custom_init=calls.append)
+    assert initialize_flowsheet(m, hooks=hooks) == ["hook"] and calls == [m]
+
+
+@pytest.mark.component
+def test_failed_flow_order_releases_inlets():
+    m = _network()
+    m.fs.first.default_initializer = m.fs.second.default_initializer = None
+    m.fs.first.initialize = lambda: None
+
+    def fail():
+        raise RuntimeError("no solution")
+
+    m.fs.second.initialize = fail
+    fixed = {v.name for v in m.component_data_objects(pyo.Var) if v.fixed}
+    with pytest.raises(RuntimeError, match="no solution"):
+        initialize_flowsheet(m)
+    assert fixed == {v.name for v in m.component_data_objects(pyo.Var) if v.fixed}
