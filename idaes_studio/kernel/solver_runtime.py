@@ -36,11 +36,64 @@ from idaes_studio.databank.epcsaft_store import (
     uses_engine,
 )
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
-from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
+from idaes_studio.kernel.ipopt import (
+    IterationStream,
+    ManagedIpopt,
+    ensure_ipopt_shim,
+    parse_iteration,
+)
 from idaes_studio.kernel.specs import scaling_refusal
 
 # The last message of a log that ends on it.
 _EVALUATION_STOP = re.compile(r"Error evaluating[^\n]*(?:\n\t[^\n]*)*\s*\Z")
+_EQUILIBRIUM_BOUNDARY = re.compile(
+    r"epcsaft_equilibrium:phase_boundary_not_differentiable:[^:\n]+:"
+    r"\s*(?P<detail>[^\n]+?)(?:\s+controls=\[[^\n]*)?$",
+    re.MULTILINE,
+)
+_ABSENT_SOLID = re.compile(
+    r"\bsolid\s+(?P<solid>.+?)\s+is absent at the solved state\b"
+)
+_COMPETING_EVAL_FAILURE = re.compile(
+    r"epcsaft_property:|epcsaft_equilibrium:(?!phase_boundary_not_differentiable:)"
+    r"|Error evaluating (?:constraint|objective)\s+\d+:|can't evaluate\b"
+)
+
+
+def _equilibrium_boundary_error(log: str) -> str | None:
+    """Explain a terminal IPOPT stop caused by an equilibrium phase-boundary refusal.
+
+    Anchored to the current attempt's terminal Invalid-number exit. A recovered
+    trial (step cutback or later iteration row), a different EXIT, or a later
+    competing evaluation failure returns None.
+    """
+    last_run = log[log.rfind("This program contains Ipopt") + 1 :]
+    match = None
+    for match in _EQUILIBRIUM_BOUNDARY.finditer(last_run):
+        pass
+    if match is None:
+        return None
+    before_exit, sep, ending = last_run[match.end() :].partition("EXIT:")
+    if not sep or "Invalid number" not in ending:
+        return None
+    if "Cutting back alpha" in before_exit or _COMPETING_EVAL_FAILURE.search(
+        before_exit
+    ):
+        return None
+    if any(parse_iteration(line) is not None for line in before_exit.splitlines()):
+        return None
+    absent = _ABSENT_SOLID.search(match["detail"].strip())
+    if absent:
+        reason = f"solid {absent['solid']} is absent at the solved state"
+        return (
+            "The solver stopped because equilibrium derivatives could not be "
+            f"evaluated at a phase boundary ({reason}). "
+            "Initialize the flowsheet or run Auto."
+        )
+    return (
+        "The solver stopped because equilibrium derivatives could not be "
+        "evaluated at a phase boundary. Initialize the flowsheet or run Auto."
+    )
 
 
 class _Interrupted(Exception):
@@ -204,23 +257,33 @@ class SolverRuntime:
             return "cancelled"
         if condition == TerminationCondition.maxTimeLimit:
             return "timeout"
+        attempt_log = self.log_text(offset)
         if result.solution_status == SolutionStatus.noSolution:
             # Ipopt can stop on an evaluation error before it writes a solution.
-            reason = _EVALUATION_STOP.search(self.log_text(offset))
-            self.solver_error = (
-                reason[0].strip()
-                if reason
-                else getattr(result.extra_info, "solver_message", None)
-            )
+            reason = _EVALUATION_STOP.search(attempt_log)
+            if reason:
+                self.solver_error = f"Ipopt returned no solution. {reason[0].strip()}"
+            elif condition == TerminationCondition.error:
+                self.solver_error = _equilibrium_boundary_error(attempt_log)
+            if self.solver_error is None:
+                detail = getattr(result.extra_info, "solver_message", None)
+                if detail:
+                    self.solver_error = f"Ipopt returned no solution. {detail}"
         elif load_failed_iterate or engine:
             result.solution_loader.load_vars()
             # The final iterate can show which property limit stopped the solver.
             if engine:
-                self.property_error = solve_error(self.log_text(offset), m)
+                self.property_error = solve_error(attempt_log, m)
             self._keep_iterate(load_failed_iterate, start)
         if engine and self.property_error is None:
             # A failure at the start leaves no iterate.
-            self.property_error = solve_error(self.log_text(offset), m)
+            self.property_error = solve_error(attempt_log, m)
+        if (
+            self.property_error is None
+            and self.solver_error is None
+            and condition == TerminationCondition.error
+        ):
+            self.solver_error = _equilibrium_boundary_error(attempt_log)
         if condition in (
             TerminationCondition.provenInfeasible,
             TerminationCondition.locallyInfeasible,
@@ -318,7 +381,7 @@ class SolverRuntime:
             except Exception as exc:
                 status = "failed"
                 # An earlier solve in this run did not end it.
-                self.termination = self.branch_error = None
+                self.termination = self.branch_error = self.solver_error = None
                 error = ErrorDetail(
                     code="SOLVE_FAILED", message=str(exc) or type(exc).__name__
                 )
@@ -336,7 +399,7 @@ class SolverRuntime:
                 elif error is None and self.solver_error:
                     error = ErrorDetail(
                         code="SOLVE_FAILED",
-                        message=f"Ipopt returned no solution. {self.solver_error}",
+                        message=self.solver_error,
                     )
             # Last, because a trial point in the log can also name a property limit.
             if status == "failed" and self.branch_error:
