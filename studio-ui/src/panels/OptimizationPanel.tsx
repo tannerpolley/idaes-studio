@@ -22,7 +22,7 @@ import {
   visibleProjection,
 } from "../state/studioStore";
 import ParetoChart from "./ParetoChart";
-import { Binding, Dual, extra } from "./EquationInspector";
+import { atBound, Binding, Dual, extra } from "./EquationInspector";
 import { ResultsNotice } from "./workspace/ResultsNotice";
 type Optimization = {
   objective?: SetObjectiveOp & { illustrative?: boolean };
@@ -84,25 +84,25 @@ export function ObjectiveDisplay({ model }: Model) {
   );
 }
 
-/**
- * True only when the value is clearly inside its limits. A gap within solver
- * precision, a violated limit or an unknown value is not called inactive.
- */
-function isInactive(e: EquationInfo, model: ModelProjection | null) {
-  if (!e.active) return true;
+/** Distinguish clear misses from slack and values close to either limit. */
+function limitReading(e: EquationInfo, model: ModelProjection | null) {
+  if (!e.active) return { status: "inactive" };
   const body = extra(model, "equation_bodies", e.name);
-  if (typeof body !== "number") return false;
-  const inside = (gap: number, limit: number) =>
-    gap > Math.max(1e-8, 1e-6 * Math.max(Math.abs(body), Math.abs(limit)));
-  return (
-    (e.lb == null || inside(body - e.lb, e.lb)) &&
-    (e.ub == null || inside(e.ub - body, e.ub))
-  );
+  if (typeof body !== "number" || !Number.isFinite(body))
+    return { status: "unknown" };
+  if (atBound(e, body)) return { status: "bound" };
+  const tolerance = (limit: number) =>
+    Math.max(1e-8, 1e-6 * Math.max(Math.abs(body), Math.abs(limit)));
+  const lower = e.lb == null ? Infinity : (body - e.lb) / tolerance(e.lb);
+  const upper = e.ub == null ? Infinity : (e.ub - body) / tolerance(e.ub);
+  const gap = Math.min(lower, upper);
+  if (gap < -1) return { status: "missed", body };
+  return { status: gap > 1 ? "inactive" : "near" };
 }
 
 /**
  * Inequality limits with their shadow prices, both in the model's own units.
- * `activeOnly` leaves out limits that are clearly not reached.
+ * `activeOnly` uses the same active bounds as the equation inspector.
  */
 export function LimitsDisplay({
   model,
@@ -112,12 +112,10 @@ export function LimitsDisplay({
   const saved = optimization(model).inequalities ?? [];
   const kpis = Object.keys(model?.topology?.kpis ?? {});
   const objective = kpis.length === 1 ? objectiveUnit(model, kpis[0]) : null;
-  const rows =
-    model?.equations?.filter(
-      (e) =>
-        (e.lb ?? null) !== (e.ub ?? null) &&
-        !(activeOnly && isInactive(e, model)),
-    ) ?? [];
+  const rows = (model?.equations ?? [])
+    .filter((e) => (e.lb ?? null) !== (e.ub ?? null))
+    .map((e) => ({ e, reading: limitReading(e, model) }))
+    .filter(({ reading }) => !activeOnly || reading.status === "bound");
   // A simulation does not contain the saved limits, so show them as entered.
   const absent = activeOnly
     ? []
@@ -136,7 +134,7 @@ export function LimitsDisplay({
           {measurement(c.value, c.units)}
         </div>
       ))}
-      {rows.some((e) => e.dual != null) &&
+      {rows.some(({ e }) => e.dual != null) &&
         (state ? (
           <p>
             Shadow prices <span className="tag uc">{state}</span>
@@ -147,7 +145,7 @@ export function LimitsDisplay({
             rises by one unit, near this solution.
           </p>
         ))}
-      {rows.map((e) => {
+      {rows.map(({ e, reading }) => {
         const target = saved.find((c) => "fs." + c.name === e.name)?.target;
         const unit = unitName(e.units);
         return (
@@ -159,7 +157,15 @@ export function LimitsDisplay({
               {unit === "—" ? "" : " " + unit}
             </span>{" "}
             <Binding equation={e} model={model} />
-            {isInactive(e, model) && <small>· Not active</small>}{" "}
+            {reading.status === "inactive" && <small>· Not active</small>}
+            {reading.status === "near" && <small>· Near limit</small>}
+            {reading.status === "unknown" && <small>· Value unavailable</small>}
+            {reading.status === "missed" && reading.body != null && (
+              <small title={String(reading.body)}>
+                Not met · now {rounded(reading.body)}
+                {unit === "—" ? "" : " " + unit}
+              </small>
+            )}{" "}
             <Dual {...e} objective={objective} />
           </div>
         );

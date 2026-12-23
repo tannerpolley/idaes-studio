@@ -90,6 +90,15 @@ export function extra(
     ? map[name]
     : null;
 }
+export function atBound(equation: EquationInfo, body: number) {
+  // Match the model adapter's active-bound tolerances.
+  return [equation.lb, equation.ub].some(
+    (b) =>
+      b != null &&
+      Math.abs(body - b) <=
+        Math.max(1e-8, 1e-9 * Math.max(Math.abs(body), Math.abs(b))),
+  );
+}
 export function Binding({
   equation,
   model,
@@ -104,14 +113,9 @@ export function Binding({
     typeof body !== "number"
   )
     return null;
-  // Match the model adapter's active-bound tolerances.
-  const atBound = [equation.lb, equation.ub].some(
-    (b) =>
-      b != null &&
-      Math.abs(body - b) <=
-        Math.max(1e-8, 1e-9 * Math.max(Math.abs(body), Math.abs(b))),
-  );
-  return atBound ? <span className="dual">Active bound</span> : null;
+  return atBound(equation, body) ? (
+    <span className="dual">Active bound</span>
+  ) : null;
 }
 type Target = "variables" | "equations";
 const statuses = ["All", "Specified", "Calculated", "At a Limit"] as const;
@@ -356,11 +360,7 @@ function VariableChips({ names, paths }: { names: string[]; paths: boolean }) {
   return (
     <div className="inspection-links">
       {(all ? names : names.slice(0, 12)).map((name) => (
-        <button
-          type="button"
-          key={name}
-          onClick={() => showVariable(name)}
-        >
+        <button type="button" key={name} onClick={() => showVariable(name)}>
           {paths ? name : qualified(name)}
         </button>
       ))}

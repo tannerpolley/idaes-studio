@@ -240,18 +240,36 @@ it("keeps a limit typed in kPa on the model's Pa basis, like its price", () => {
   expect(page.textContent).not.toMatch(/kPa|2\.5 bar/);
   // 0.5 mPa from a 250 kPa limit is solver precision, not an inactive limit.
   expect(text).not.toContain("Not active");
+  expect(text).toContain("Near limit");
+  expect(text).not.toContain("Active bound");
 });
-it("does not call a violated limit inactive", () => {
+it("shows the value that exceeds a maximum in the limit's units", () => {
   const model = hda();
   Object.assign(model.topology!.equation_bodies as object, {
-    "fs.loss_max": 0.3,
+    "fs.loss_max": 0.5771162,
   });
   show(model);
+  expect(entry(/Hydrogen Loss/)).toContain("Not met · now 0.577116 mol/s");
   expect(entry(/Hydrogen Loss/)).not.toMatch(/Not active|Active bound/);
 });
+it("shows a missed minimum on the model basis and excludes it from active limits", () => {
+  const model = hda();
+  model.equations = [row({ name: "fs.p_min", lb: 60000, units: PA })];
+  model.topology!.equation_bodies = { "fs.p_min": 50000 };
+  setStudio({ projection: model, ...converged });
+  const { rerender } = render(<LimitsDisplay model={model} />);
+  expect(entry(/P Min/)).toContain("Not met · now 50000 Pa");
+  rerender(<LimitsDisplay model={model} activeOnly />);
+  expect(screen.getByText("No active limits")).toBeTruthy();
+});
 it("offers only the reached limits, for the summary", () => {
-  setStudio({ projection: hda(), ...converged });
-  const { container } = render(<LimitsDisplay model={hda()} activeOnly />);
+  const model = hda();
+  model.equations!.push(row({ name: "fs.p_max", ub: 250000, units: PA }));
+  Object.assign(model.topology!.equation_bodies as object, {
+    "fs.p_max": 249999.9995,
+  });
+  setStudio({ projection: model, ...converged });
+  const { container } = render(<LimitsDisplay model={model} activeOnly />);
   expect(container.querySelectorAll(".entry")).toHaveLength(1);
   expect(entry(/Hydrogen Loss/)).toContain("Active bound");
 });
