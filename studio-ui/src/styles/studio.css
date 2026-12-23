@@ -377,7 +377,7 @@ details button {
 .canvas:is([data-stale], [data-unverified])
   :is(.unit footer, .energy-stream b, .stream-callout .readings) {
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 0.85;
   font-style: italic;
 }
 .badges {
