@@ -8,8 +8,9 @@ import {
   patch,
   showError,
 } from "../state/studioStore";
-import { formatStreamName, label } from "../utils/engineeringFormat";
+import { formatStreamName, label, message } from "../utils/engineeringFormat";
 import { parseError } from "../utils/errors";
+import { fixedLimitViolation } from "../utils/limitWarnings";
 import {
   displayUnit,
   fromDisplay,
@@ -143,6 +144,9 @@ function Conditions({
     fail("");
   }
   const editable = rows.some((r) => r.variable);
+  const previewWarnings = (preview?.warnings ?? []).filter(
+    (w) => !/degrees?\s+of\s+freedom/i.test(w),
+  );
   return (
     <div className="sp stream-conditions">
       <strong>
@@ -197,24 +201,54 @@ function Conditions({
               </span>
             </div>
           );
+        const unit = displayUnit(raw, system);
+        const draftValue = draft[key];
+        const modelValue =
+          draftValue === undefined
+            ? value
+            : draftValue === ""
+              ? null
+              : fromDisplay(+draftValue, unit, raw);
+        const violation = fixedLimitViolation(
+          modelValue,
+          variable.lb,
+          variable.ub,
+        );
+        const limitText = violation
+          ? (violation.side === "below"
+              ? "Below minimum "
+              : "Above maximum ") +
+            String(
+              Number(toDisplay(violation.limit, raw, system).toPrecision(6)),
+            ) +
+            (unit !== "—" ? " " + unit : "")
+          : null;
         return (
-          <label className="condition" key={key}>
-            {title}
-            <span>
-              <input
-                type="number"
-                aria-label={title}
-                step="any"
-                disabled={locked || busy}
-                value={draft[key] ?? shown}
-                onChange={(e) => {
-                  reset();
-                  setDraft({ ...draft, [key]: e.target.value });
-                }}
-              />
-              {displayUnit(raw, system)}
-            </span>
-          </label>
+          <div className="condition-row" key={key}>
+            <label className="condition">
+              {title}
+              <span>
+                <input
+                  type="number"
+                  aria-label={title}
+                  aria-invalid={limitText ? "true" : undefined}
+                  step="any"
+                  disabled={locked || busy}
+                  value={draftValue ?? shown}
+                  onChange={(e) => {
+                    reset();
+                    setDraft({ ...draft, [key]: e.target.value });
+                  }}
+                />
+                {unit}
+              </span>
+            </label>
+            {limitText && (
+              <p className="spec-warn uc" role="status">
+                {limitText}
+              </p>
+            )}
+          </div>
         );
       })}
       {editable && (
@@ -233,6 +267,12 @@ function Conditions({
                   : request
                     ? "Checking specifications…"
                     : "")}
+            {preview?.ok &&
+              previewWarnings.map((w, i) => (
+                <p className="spec-warn uc" key={i}>
+                  {message(w)}
+                </p>
+              ))}
           </output>
           <div className="condition-actions">
             <button

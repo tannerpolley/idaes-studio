@@ -21,6 +21,7 @@ import {
   type StudioState,
 } from "../state/studioStore";
 import { label } from "../utils/engineeringFormat";
+import { fixedLimitWarnings } from "../utils/limitWarnings";
 import { failureHeadline, solveSummary, stageLabel } from "../utils/solve";
 import { runAction } from "./MenuBar";
 
@@ -71,6 +72,35 @@ function current(s: StudioState): Strip | null {
       hint: "Open Diagnostics",
       action: () => commands.openResults("Diagnostics"),
     };
+  const drafts = Object.keys(s.specDrafts).length;
+  const draftStrip: Strip = {
+    tone: "draft",
+    Icon: Pencil,
+    text: `${drafts} uncommitted edit${drafts === 1 ? "" : "s"}`,
+    hint: "Open Calculation Parameters",
+    action: () =>
+      setStudio({
+        activeCenterTab: "Flowsheet",
+        inspectorOpen: true,
+        activeRightTab: "Calculation Parameters",
+      }),
+  };
+  const limitWarnings = fixedLimitWarnings(
+    s.diagnostics ?? s.projection?.diagnostics,
+  );
+  if (limitWarnings.length > 0)
+    return drafts
+      ? draftStrip
+      : {
+          tone: "danger",
+          Icon: TriangleAlert,
+          text:
+            limitWarnings.length === 1
+              ? "1 specification outside limits"
+              : `${limitWarnings.length} specifications outside limits`,
+          hint: "Open Diagnostics to inspect and correct",
+          action: () => commands.openResults("Diagnostics"),
+        };
   // An edit or restored snapshot after a failed solve also needs a new solve.
   if (failed || isStale(s))
     return {
@@ -81,20 +111,7 @@ function current(s: StudioState): Strip | null {
       action: () => runAction(commands.solve),
       disabled: isLocked(s) || isEmptyFlowsheet(s.projection),
     };
-  const drafts = Object.keys(s.specDrafts).length;
-  if (drafts)
-    return {
-      tone: "draft",
-      Icon: Pencil,
-      text: `${drafts} uncommitted edit${drafts === 1 ? "" : "s"}`,
-      hint: "Open Calculation Parameters",
-      action: () =>
-        setStudio({
-          activeCenterTab: "Flowsheet",
-          inspectorOpen: true,
-          activeRightTab: "Calculation Parameters",
-        }),
-    };
+  if (drafts) return draftStrip;
   if (last?.status === "converged")
     return {
       tone: "ok",

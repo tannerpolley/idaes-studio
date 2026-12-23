@@ -73,7 +73,7 @@ export function message(text: string) {
     .replace(/\bMCP:[\w.-]+/gi, "AI Assistant")
     .replace(/(?:idaes|custom)\.[\w.]+:\w+/g, catalogName)
     .replace(/\b[A-Z][a-z]+(?:[A-Z][A-Za-z0-9]*)+\b/g, catalogName)
-    .replace(/\bfs\.[\w.]+(?:\[[^\]]*\])?/g, qualified)
+    .replace(/\bfs\.[\w]+(?:\[[^\]]*\])?(?:\.[\w]+(?:\[[^\]]*\])?)*/g, qualified)
     .replace(/\b(?:[aAsS]\d+|\w+_\w+|[A-Z]+\d+|BENZ|FUEL)\b/g, (k) =>
       Object.hasOwn(tags, k)
         ? tags[k]
@@ -101,6 +101,7 @@ const labels: Record<string, string> = {
   solve_started: "Simulation started",
   solve_finished: "Simulation finished",
   run_diagnostics: "Run Diagnostics",
+  fixed_out_of_bounds: "Specification Outside Limits",
   enthalpy_balances: "Energy Balance",
   energy_balances: "Energy Balance",
   material_balances: "Material Balance",

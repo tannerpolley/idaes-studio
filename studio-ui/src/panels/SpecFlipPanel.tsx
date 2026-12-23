@@ -30,6 +30,10 @@ import {
   type SpecDraft,
 } from "../state/studioStore";
 import { parseError } from "../utils/errors";
+import {
+  fixedLimitViolation,
+  hasFixedLimitViolation,
+} from "../utils/limitWarnings";
 import { SourceLink } from "./ProjectFilesPanel";
 
 function fields(v: VariableInfo): Required<SpecDraft> {
@@ -120,6 +124,7 @@ export default function SpecFlipPanel({
   const filtered = vars.filter(
     (v) =>
       (advanced ||
+        hasFixedLimitViolation(v) ||
         (!isInternal(v.name) && (unit || (v.fixed && isKeySpec(v.name))))) &&
       (qualified(v.name) + " " + v.name)
         .toLowerCase()
@@ -389,13 +394,15 @@ export default function SpecFlipPanel({
           const ubNum = d.ub === "" ? NaN : Number(d.ub);
 
           let boundWarning: string | null = null;
-          if (hasDraft && Number.isFinite(valNum)) {
-            if (Number.isFinite(lbNum) && valNum < lbNum) {
+          if ((hasDraft || d.fixed) && Number.isFinite(valNum)) {
+            const violation = fixedLimitViolation(valNum, lbNum, ubNum);
+            if (violation) {
               boundWarning =
-                "Below minimum " + formatWarnNum(convert(lbNum, base, selected));
-            } else if (Number.isFinite(ubNum) && valNum > ubNum) {
-              boundWarning =
-                "Above maximum " + formatWarnNum(convert(ubNum, base, selected));
+                (violation.side === "below"
+                  ? "Below minimum "
+                  : "Above maximum ") +
+                formatWarnNum(convert(violation.limit, base, selected)) +
+                (selected !== "—" ? " " + selected : "");
             }
           }
 

@@ -49,6 +49,7 @@ const kinds: Record<IssueKind | ActionKind | HazardItem["code"], string> = {
   badly_scaled_variable: "Poorly scaled variable",
   badly_scaled_equation: "Poorly scaled equation",
   at_bound: "Variable at a limit",
+  fixed_out_of_bounds: "Fixed specification outside limits",
   large_residual: "Large equation imbalance",
   initialization_failed: "Initialization failed",
   solver_failure: "Solver failed",
@@ -87,7 +88,9 @@ export function plain(value: string) {
   if (Object.hasOwn(names, value)) return names[value];
   return value
     .replace(/\b[a-z]+(?:[A-Z]\w+)+\b/g, termination)
-    .replace(/\bfs\.[\w.]+(?:\[[^\]]*\])?|\b\w+_\w+\b/g, (key) =>
+    .replace(
+      /\bfs\.[\w]+(?:\[[^\]]*\])?(?:\.[\w]+(?:\[[^\]]*\])?)*|\b\w+_\w+\b/g,
+      (key) =>
       Object.hasOwn(names, key)
         ? names[key]
         : message(key).replaceAll("_", " "),

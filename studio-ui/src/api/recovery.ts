@@ -198,6 +198,7 @@ export type IssueKind =
   | "badly_scaled_variable"
   | "badly_scaled_equation"
   | "at_bound"
+  | "fixed_out_of_bounds"
   | "large_residual"
   | "initialization_failed"
   | "solver_failure"

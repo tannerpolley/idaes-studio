@@ -119,6 +119,21 @@ it("formats standalone unit and stream references in diagnostics", () => {
   expect(message("StoichiometricReactor custom.membrane:H2Membrane")).toBe(
     "Stoichiometric Reactor Hydrogen Recovery Membrane",
   );
+  expect(
+    message(
+      "fs.Feed.properties[0.0].pressure is fixed at 200000000 Pa, above its upper limit of 100000000 Pa.",
+    ),
+  ).toBe(
+    "Feed · Pressure is fixed at 200000000 Pa, above its upper limit of 100000000 Pa.",
+  );
+  expect(
+    message(
+      "fs.Feed.properties[0.0].enth_mol is fixed at -50000 J/mol, below its lower limit of 0 J/mol.",
+    ),
+  ).toBe(
+    "Feed · Molar Enthalpy is fixed at -50000 J/mol, below its lower limit of 0 J/mol.",
+  );
+  expect(label("fixed_out_of_bounds")).toBe("Specification Outside Limits");
 });
 
 it("names mass-basis properties and preserves chemical formulas", () => {

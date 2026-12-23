@@ -17,6 +17,7 @@ import {
   message,
   qualified,
 } from "../utils/engineeringFormat";
+import { fixedLimitWarnings } from "../utils/limitWarnings";
 import { AdvisorIssueList } from "./recovery/AdvisorIssueList";
 import { RecoverySection } from "./recovery/RecoveryWizard";
 import { useRecovery } from "./recovery/useRecovery";
@@ -36,15 +37,22 @@ function dofGuidance(
   dof: number | null | undefined,
   empty: boolean,
   hasDmImbalance: boolean,
+  limitWarningCount: number,
 ): string | null {
   if (empty) {
     return "Empty flowsheet — add equipment and specifications to run diagnostics.";
   }
   if (dof == null) return null;
   if (dof === 0) {
-    return hasDmImbalance
-      ? "Square overall, but structurally imbalanced — inspect the underspecified and overspecified blocks below."
-      : "Model is square — ready to simulate.";
+    if (hasDmImbalance) {
+      return "Square overall, but structurally imbalanced — inspect the underspecified and overspecified blocks below.";
+    }
+    if (limitWarningCount > 0) {
+      return limitWarningCount === 1
+        ? "Model is square, but 1 fixed specification is outside its limits — adjust it before simulating."
+        : `Model is square, but ${limitWarningCount} fixed specifications are outside their limits — adjust them before simulating.`;
+    }
+    return "Model is square — ready to simulate.";
   }
   if (dof > 0) {
     return dof === 1
@@ -184,7 +192,8 @@ export default function DiagnosticsPanel() {
     (report?.dm?.underconstrained?.length ?? 0) > 0 ||
       (report?.dm?.overconstrained?.length ?? 0) > 0,
   );
-  const guidance = dofGuidance(dof, empty, hasDmImbalance);
+  const limitWarningCount = fixedLimitWarnings(report).length;
+  const guidance = dofGuidance(dof, empty, hasDmImbalance, limitWarningCount);
 
   return (
     <div className="sp diag-panel">

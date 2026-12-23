@@ -14,6 +14,7 @@ import type {
 import { api } from "../api/http";
 import { message } from "../utils/engineeringFormat";
 import { parseError } from "../utils/errors";
+import { fixedLimitWarnings } from "../utils/limitWarnings";
 export const menus = [
   "File",
   "Edit",
@@ -65,7 +66,11 @@ export type NoticeAction =
   | "files"
   | "reload";
 
-export type Notice = { text: string; action?: NoticeAction };
+export type Notice = {
+  text: string;
+  action?: NoticeAction;
+  source?: "limit_warnings";
+};
 
 export type SpecDraft = {
   fixed?: boolean;
@@ -157,6 +162,7 @@ export interface StudioState {
   error: string | null;
   errorAction: NoticeAction | null;
   notice: Notice | null;
+  dismissedLimitKey?: string | null;
   pendingAction: string | null;
   projectName: string | null;
   connected: boolean;
@@ -221,6 +227,7 @@ export const initialState: StudioState = {
   error: null,
   errorAction: null,
   notice: null,
+  dismissedLimitKey: null,
   pendingAction: null,
   projectName: null,
   connected: false,
@@ -517,7 +524,12 @@ export function setNotice(notice: Notice | null) {
   setStudio({ notice });
 }
 export function clearNotice() {
-  setStudio({ notice: null });
+  setStudio((s) => ({
+    notice: null,
+    ...(s.notice?.source === "limit_warnings"
+      ? { dismissedLimitKey: `${s.rev}:${s.notice.text}` }
+      : {}),
+  }));
 }
 export function setInspectorOpen(inspectorOpen: boolean) {
   try {
@@ -547,6 +559,21 @@ export async function refreshModel() {
         specDrafts = Object.fromEntries(kept);
       }
     }
+    const limitWarnings = fixedLimitWarnings(model.diagnostics);
+    let notice = s.notice;
+    let dismissedLimitKey = s.dismissedLimitKey ?? null;
+    if (limitWarnings.length > 0) {
+      const text = limitWarnings.map((w) => message(w.message)).join(" · ");
+      const key = `${model.rev}:${text}`;
+      if (dismissedLimitKey !== key) {
+        notice = { text, action: "diagnostics", source: "limit_warnings" };
+      }
+    } else {
+      dismissedLimitKey = null;
+      if (s.notice?.source === "limit_warnings") {
+        notice = null;
+      }
+    }
     return {
       projection: model,
       rev: model.rev,
@@ -556,8 +583,33 @@ export async function refreshModel() {
         model.diagnostics ?? (model.rev === s.rev ? s.diagnostics : null),
       needsResync: false,
       specDrafts,
+      notice,
+      dismissedLimitKey,
     };
   });
+}
+export function applyPatchWarnings(rawWarnings?: string[]) {
+  const warnings = (rawWarnings ?? []).filter(
+    (w) => !/degrees?\s+of\s+freedom/i.test(w),
+  );
+  if (warnings.length > 0) {
+    const isLimit = warnings.some((w) => / limit of /i.test(w));
+    setStudio({
+      notice: {
+        text: warnings.map((w) => message(w)).join(" · "),
+        ...(isLimit
+          ? { action: "diagnostics" as const, source: "limit_warnings" as const }
+          : {}),
+      },
+      ...(isLimit ? { dismissedLimitKey: null } : {}),
+    });
+  } else {
+    setStudio((cur) =>
+      cur.notice?.source === "limit_warnings"
+        ? { notice: null, dismissedLimitKey: null }
+        : cur,
+    );
+  }
 }
 export async function patch(...ops: [FlowsheetOp, ...FlowsheetOp[]]) {
   const s = useStudioStore.getState();
@@ -566,14 +618,7 @@ export async function patch(...ops: [FlowsheetOp, ...FlowsheetOp[]]) {
   const result = await api.patch({ expected_rev: s.rev, ops });
   if (!result.ok)
     throw new Error(result.errors?.[0]?.message ?? "Edit rejected");
-  const warnings = (result.warnings ?? []).filter(
-    (w) => !/degrees?\s+of\s+freedom/i.test(w),
-  );
-  if (warnings.length > 0) {
-    setStudio({
-      notice: { text: warnings.map((w) => message(w)).join(" · ") },
-    });
-  }
+  applyPatchWarnings(result.warnings);
   if (result.dof_after !== undefined) {
     setStudio((cur) =>
       cur.projection

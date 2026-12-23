@@ -22,6 +22,7 @@ import {
   showError,
   useStudioStore,
 } from "../state/studioStore";
+import { fixedLimitWarnings } from "../utils/limitWarnings";
 
 function ProjectMenu({ name, busy }: { name: string | null; busy: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -75,6 +76,7 @@ export function TopCommandBar() {
   const state = useStudioStore();
   const {
     projection,
+    diagnostics,
     undoDepth,
     redoDepth,
     activeJob,
@@ -87,6 +89,9 @@ export function TopCommandBar() {
   const locked = pending || isLocked(state);
   const empty = isEmptyFlowsheet(projection);
   const dof = projection?.dof;
+  const limitCount = fixedLimitWarnings(
+    diagnostics ?? projection?.diagnostics,
+  ).length;
   async function execute(work: () => Promise<unknown>) {
     setPending(true);
     try {
@@ -114,7 +119,15 @@ export function TopCommandBar() {
       <button
         className={
           "dof " +
-          (empty || dof == null ? "" : dof === 0 ? "ok" : dof > 0 ? "uc" : "oc")
+          (empty || dof == null
+            ? ""
+            : dof === 0
+              ? limitCount > 0
+                ? "oc"
+                : "ok"
+              : dof > 0
+                ? "uc"
+                : "oc")
         }
         onClick={() => commands.openResults("Diagnostics")}
       >
@@ -125,7 +138,9 @@ export function TopCommandBar() {
             (dof == null
               ? "—"
               : dof === 0
-                ? "0 (Ready)"
+                ? limitCount > 0
+                  ? `0 (${limitCount === 1 ? "1 input out of range" : `${limitCount} inputs out of range`})`
+                  : "0 (Ready)"
                 : dof > 0
                   ? "+" + dof + " (Underspecified)"
                   : dof + " (Overspecified)")}
