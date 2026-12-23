@@ -86,3 +86,30 @@
   display: grid;
   gap: 8px;
 }
+.transfer-edge path {
+  fill: none;
+}
+.transfer-edge .wall {
+  stroke: var(--pipe);
+  stroke-width: 5.5;
+}
+.transfer-edge .bore {
+  stroke: var(--bg);
+  stroke-width: 2.6;
+}
+.transfer-edge .head {
+  fill: var(--bg);
+  stroke: var(--pipe);
+  stroke-width: 1.6;
+}
+.transfer-label {
+  position: absolute;
+  pointer-events: all;
+  font-size: calc(11px * var(--label-scale, 1));
+  font-style: italic;
+  line-height: 1.2;
+  padding: 1px 4px;
+  background: var(--bg);
+  color: var(--pipe);
+  white-space: nowrap;
+}

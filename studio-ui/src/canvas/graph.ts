@@ -29,6 +29,8 @@ export type Unit = {
   client?: string;
   converged?: boolean;
   connected?: string[];
+  /** Ports joined by a transfer that model code makes. */
+  transferred?: string[];
   power?: boolean;
   /** Ports a stream being dragged could end on. Unset when none is. */
   targets?: string[];
@@ -52,6 +54,43 @@ export function endpoint(path: string) {
   const parts = path.split(".");
   if (parts[0] === "fs" && parts.length > 2) parts.shift();
   return [parts.shift()!, parts.join(".")];
+}
+export type Transfer = {
+  name: string;
+  source: string;
+  destination: string;
+  note?: string;
+};
+/**
+ * Material that model code hands from one unit to another without a stream.
+ * Projects declare it with their canvas settings; anything malformed is skipped.
+ */
+export function transfersOf(canvas: unknown, graph: Graph): Transfer[] {
+  const declared = (canvas as { transfers?: unknown } | null | undefined)
+    ?.transfers;
+  if (!Array.isArray(declared)) return [];
+  function port(path: unknown, role: Port["role"]) {
+    if (typeof path !== "string") return null;
+    const [id, name] = endpoint(path);
+    return graph.units.some(
+      (u) =>
+        u.name === id &&
+        u.ports.some((p) => p.name === name && p.role === role),
+    )
+      ? id + "." + name
+      : null;
+  }
+  const transfers = new Map<string, Transfer>();
+  for (const item of declared) {
+    const source = port(item?.source, "outlet"),
+      destination = port(item?.destination, "inlet");
+    if (!source || !destination) continue;
+    const name = "transfer__" + source + "__" + destination;
+    if (transfers.has(name)) continue;
+    const note = typeof item.note === "string" ? item.note.trim() : "";
+    transfers.set(name, { name, source, destination, ...(note && { note }) });
+  }
+  return [...transfers.values()];
 }
 // S0 deliberately leaves topology open. Accept keyed workspace maps and projection lists.
 function entries<T extends { name: string }>(value: unknown): T[] {

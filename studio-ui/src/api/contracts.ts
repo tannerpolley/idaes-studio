@@ -529,6 +529,7 @@ export interface SolveFinished {
   job_id: string;
   kind?: ("solve" | "initialize") | null;
   primal_infeasibility?: number | null;
+  results_rev?: number | null;
   rev: number;
   seq: number;
   state_seq: number;

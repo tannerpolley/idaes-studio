@@ -72,6 +72,8 @@ class SolveFinished(_JobEvent):
     iterations: Revision | None = None
     primal_infeasibility: float | None = None
     iterate_recovered: bool = False
+    # Revision the values now held were last converged at. Null: not known solved.
+    results_rev: Revision | None = None
 
 
 class DiagnosticsUpdated(_Envelope):

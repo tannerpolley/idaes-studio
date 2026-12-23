@@ -383,6 +383,86 @@ def test_finish_event_reports_the_true_outcome(project):
         assert event.kind == "initialize" and event.iterations is None
 
 
+@pytest.mark.integration
+def test_stopped_runs_report_where_the_restored_values_were_solved(project):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    with client_for(project, allow_exec=True) as client:
+
+        def status():
+            return client.get("/api/status").json()
+
+        def values():
+            return [v["value"] for v in client.get("/api/model").json()["variables"]]
+
+        def edit(x):
+            op = dict(op="set_spec", target="x", value=x)
+            post(client, "patch", expected_rev=status()["rev"], ops=[op])
+
+        def finish(expected, **fields):
+            output = post(client, "solve", pipeline="direct", **fields)
+            event = status()["last_finished"]
+            assert event["job_id"] == output["job_id"]
+            assert event["status"] == expected
+            return event["results_rev"]
+
+        def stopped():
+            before = values()
+            results_rev = finish("timeout", timeout_s=0.001)
+            assert values() == before
+            return results_rev
+
+        def solved():
+            results_rev = finish("converged")
+            assert results_rev == status()["rev"]
+            return results_rev
+
+        assert stopped() is None  # never solved
+        first, at_first = solved(), values()
+        assert stopped() == first == status()["rev"]
+        edit(9)
+        assert stopped() == stopped() == first < status()["rev"]
+        second, at_second = solved(), values()
+        assert stopped() == second
+
+        # Undo and redo bring back values together with where they were solved.
+        for action, results_rev, expected in [
+            ("undo", first, at_first),
+            ("redo", second, at_second),
+        ]:
+            post(client, action)
+            assert values() == expected and stopped() == results_rev < status()["rev"]
+
+        # A failed run leaves no known solution, until an undo restores one.
+        edit(-4)
+        assert finish("infeasible") is None and stopped() is None
+        post(client, "undo")
+        assert values() == at_second and stopped() == second
+
+        # A reload transfers the values, unless asked not to.
+        post(client, "reload")
+        assert values() == at_second and stopped() == second
+        post(client, "reload", preserve_values=False)
+        assert status()["last_finished"] is None and stopped() is None
+
+        # Replaced at the same revision by values of unknown origin.
+        solved()
+        name = post(client, "snapshots", action="save")["snapshots"][0]["name"]
+        edit(16)
+        post(client, "snapshots", action="restore", name=name)
+        assert stopped() is None
+        solved()
+        post(client, "exec", code="fs.y.set_value(11)", commit_mode="keep")
+        assert stopped() is None
+
+        # Undoing to values from before the first solve is not a solved state.
+        post(client, "reload", preserve_values=False)
+        edit(25)
+        solved()
+        post(client, "undo")
+        assert stopped() is None
+
+
 @pytest.mark.unit
 def test_finish_event_omits_facts_that_do_not_describe_the_solve():
     run = SolveRunRecord(
@@ -476,7 +556,7 @@ def objective(m):
         event = until(ws, "solve_finished")[-1]
         assert event.status == event.termination_condition == "cancelled"
         assert event.iterations is not None and event.primal_infeasibility is None
-        assert not event.iterate_recovered
+        assert not event.iterate_recovered and event.results_rev is None
         assert client.get("/api/model").json() == before
         assert (
             post(client, "inspect", target="variables", limit=1)["projection"][
@@ -484,6 +564,45 @@ def objective(m):
             ][0]["value"]
             == -1.2
         )
+
+
+@pytest.mark.integration
+def test_cancelled_solve_reports_where_the_restored_values_were_solved(project):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    # Starts at the optimum for a=1. a=-3 takes IPOPT seconds.
+    (project / "hooks.py").write_text("""import pyomo.environ as pyo
+def post_build(m):
+    m.fs.a = pyo.Var(initialize=1)
+    m.fs.x = pyo.Var(range(3000), initialize=1)
+def objective(m):
+    x = m.fs.x
+    return sum(100*(x[i+1]-x[i]**2)**2+(m.fs.a-x[i])**2 for i in range(2999))
+""")
+    spec = dict(op="set_spec", target="a", value=-3)
+    save_flowsheet_atomic(
+        project,
+        FlowsheetDocument(mode="optimize", specs=[dict(target="a", value=1)]),
+    )
+    with client_for(project) as client, client.websocket_connect(
+        "ws://127.0.0.1:8910/ws"
+    ) as ws:
+
+        def cancelled():
+            job = post(client, "solve", pipeline="direct", wait=False)
+            until(ws, "solve_iteration")
+            assert post(client, "cancel", job_id=job["job_id"])["cancelled"]
+            event = until(ws, "solve_finished")[-1]
+            assert event.status == "cancelled"
+            return event.results_rev
+
+        output = post(client, "solve", pipeline="direct")
+        assert output["status"] == "converged", output
+        assert until(ws, "solve_finished")[-1].results_rev == 0
+        post(client, "patch", expected_rev=0, ops=[spec])
+        before = client.get("/api/model").json()
+        assert cancelled() == cancelled() == 0
+        assert client.get("/api/model").json() == before
 
 
 @pytest.mark.integration

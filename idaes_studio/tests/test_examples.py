@@ -129,6 +129,14 @@ def test_solved_example(tmp_path, monkeypatch, recipe_id):
             events[-1].status == "converged"
             and events[-1].job_id == "example:" + recipe.id
         )
+
+        def stopped():
+            post(client, "solve", pipeline="direct", timeout_s=0.001)
+            event = client.get("/api/status").json()["last_finished"]
+            assert event["status"] == "timeout"
+            return event["results_rev"]
+
+        assert stopped() == events[-1].results_rev == loaded["rev"]
         if recipe.id == "btx_demo":
             assert loaded["needs_layout"]
             canvas = {"positions": {"M01": {"x": 1, "y": 2}}}
@@ -154,6 +162,7 @@ def test_solved_example(tmp_path, monkeypatch, recipe_id):
                 json.dump(values, stream)
             changed = post(client, "examples/load", id=recipe.id)
             assert not changed["solved"] and not changed["needs_layout"]
+            assert stopped() is None
             missing = "fs.M01.mixed_state[0.0].temperature"
             del values[missing]
             with gzip.open(
