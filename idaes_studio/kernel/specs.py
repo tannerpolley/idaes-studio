@@ -16,6 +16,10 @@ from dataclasses import dataclass, field
 from math import isclose
 
 import pyomo.environ as pyo
+from pyomo.core.base.block import BlockData
+from pyomo.core.base.componentuid import ComponentUID
+from pyomo.core.base.indexed_component import IndexedComponent, normalize_index
+from pyomo.core.expr.numvalue import NumericValue
 
 from idaes.core.scaling import (
     del_scaling_factor,
@@ -33,6 +37,50 @@ def find_target(model, path):
     if obj is None or obj.is_indexed():
         raise ValueError(f"Expected a scalar component or explicit index at {path!r}")
     return obj
+
+
+def _resolve_decision(model, path):
+    """Name the variable a decision refers to, or say why there is none.
+
+    find_target would build a missing state property, which changes the model.
+    Only look up what a block already holds, including IDAES object references.
+    """
+    try:
+        steps = ComponentUID(path.removeprefix("fs."))._cids
+    except (AssertionError, LookupError, OSError, ValueError):
+        return {"reason": "missing"}
+    obj = model.fs
+    for name, index in steps:
+        if isinstance(obj, BlockData):
+            found = obj.component(name) if name else None
+            obj = vars(obj).get(name) if found is None else found
+        else:
+            obj = getattr(obj, name, None) if name else None
+        if obj is None:
+            return {"reason": "missing"}
+        if index:
+            if any(isinstance(i, slice) or i is Ellipsis for i in index):
+                return {"reason": "ambiguous"}
+            index = normalize_index(index)
+            # Subscripting a sparse component can create the member.
+            if not isinstance(obj, IndexedComponent) or index not in obj:
+                return {"reason": "missing"}
+            obj = obj[index]
+    indexed = isinstance(obj, IndexedComponent) and obj.is_indexed()
+    member = next(iter(obj.values()), None) if indexed else obj
+    if not isinstance(member, NumericValue) or not member.is_variable_type():
+        return {"reason": "not_variable"}
+    if indexed:
+        return {"reason": "ambiguous"}
+    return {"name": obj.name}
+
+
+def decision_targets(model):
+    """Map each decision, as spelled in the document, to its model variable."""
+    overrides = getattr(model, "_studio_overrides", None)
+    if overrides is None:
+        return {}
+    return {path: _resolve_decision(model, path) for path in overrides.decisions}
 
 
 def _number(obj, value, units):
@@ -65,6 +113,8 @@ class _Overrides:
     objective: bool = False
     dual: bool = False
     hook_expr: object = None
+    # Decisions as spelled in the document, in either mode.
+    decisions: tuple = ()
     # Limit violations that kept custom_scaling from running when the model was built.
     unscaled: list = field(default_factory=list)
 
@@ -110,7 +160,11 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
                 if not obj.fixed:
                     free[path] = obj.value
     _restore(model, old)
-    state = _Overrides(hook_expr=old.hook_expr, unscaled=old.unscaled)
+    state = _Overrides(
+        hook_expr=old.hook_expr,
+        unscaled=old.unscaled,
+        decisions=tuple(doc.optimization.decisions),
+    )
     model._studio_overrides = state
     for spec in doc.specs:
         if spec.op == "scale_spec":

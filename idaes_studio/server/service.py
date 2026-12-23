@@ -139,7 +139,9 @@ class StudioService:
         key = self.supervisor.generation, self.loaded_fingerprint
         if self._transfers_key != key:
             self._transfers = catalog.shipped_transfers(self.project_dir)
+            self._objective_units = catalog.shipped_objective_units(self.project_dir)
             self._transfers_key = key
+        catalog.label_objective(document, view.topology, self._objective_units)
         view.topology["canvas"] = catalog.display_canvas(
             document, view.topology, self._transfers
         )
@@ -679,6 +681,12 @@ class StudioService:
             self._snapshot_path(name)
             view = await asyncio.to_thread(self.supervisor.snapshot_projection, name)
             view.topology["optimization"] = self.document.optimization.model_dump()
+            # The preview kernel ran the hooks.py now on disk.
+            catalog.label_objective(
+                self.document,
+                view.topology,
+                catalog.shipped_objective_units(self.project_dir),
+            )
             return view
 
     async def export_python(self, request=None, *, actor="human", **fields):
