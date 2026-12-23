@@ -7,6 +7,7 @@ import {
   dutyBox,
   dutyLine,
   placeLabel,
+  placeLabels,
   routeAll,
   unitBoxes,
 } from "../../canvas/routing";
@@ -199,6 +200,48 @@ describe("stream labels", () => {
           { x: end, y: 0 },
         ]),
       ).toMatchObject({ x: end / 2, y: 0 });
+    expect(placeLabel([{ x: 12, y: 34 }], 40)).toMatchObject({
+      x: 12,
+      y: 34,
+      dx: 0,
+      dy: -1,
+    });
+  });
+  it("handles coincident connected ports inside another unit box without throwing", () => {
+    const graph = graphOf({
+      rev: 1,
+      state_seq: 1,
+      dof: 0,
+      struct_hash: "x",
+      topology: {
+        units: {
+          A: { ports: ["outlet"] },
+          B: { ports: ["inlet"] },
+          C: { ports: ["inlet"] },
+        },
+        arcs: [{ name: "a01", source: "A.outlet", destination: "B.inlet" }],
+      },
+    });
+    const at: Record<string, Point> = {
+      A: { x: 100, y: 100 },
+      B: { x: 216, y: 100 },
+      C: { x: 160, y: 100 },
+    };
+    const boxes = graph.units.flatMap((u) => unitBoxes(u, at[u.name]));
+    const routes = routeAll({
+      links: graph.arcs,
+      units: graph.units,
+      at,
+      boxes,
+    });
+    expect(routes.a01.length).toBeGreaterThanOrEqual(2);
+    const places = placeLabels(routes, () => 24, {
+      boxes,
+      lines: Object.values(routes),
+      bounds: { l: 0, t: 0, r: 500, b: 400 },
+    });
+    expect(Number.isFinite(places.a01.x)).toBe(true);
+    expect(Number.isFinite(places.a01.y)).toBe(true);
   });
   it("slide clear of a crossing line and stay in view", () => {
     const crossing = [

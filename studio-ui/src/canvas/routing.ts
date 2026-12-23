@@ -107,6 +107,7 @@ function tidy(points: Point[]) {
       out.pop();
     out.push(p);
   }
+  if (out.length === 1 && points.length >= 2) out.push(out[0]);
   return out;
 }
 /** Corners of a square-cornered smooth-step path. */
@@ -196,6 +197,7 @@ function findRoute(
     cost = Infinity;
   function consider(corners: Point[]) {
     const points = tidy(corners);
+    if (points.length < 2) return;
     let value = pathLength(points) + bendCost * points.length;
     if (value >= cost) return;
     value += hitCost * conflicts(points, boxes, []).hits;
@@ -426,7 +428,20 @@ export function placeLabel(
       }
     }
   }
-  return best!;
+  if (best) return best;
+  const p = points[0] ?? { x: 0, y: 0 };
+  return {
+    x: p.x,
+    y: p.y,
+    dx: 0,
+    dy: -1,
+    box: {
+      l: p.x - labelWidth / 2,
+      r: p.x + labelWidth / 2,
+      t: p.y - labelGap - labelHeight,
+      b: p.y - labelGap,
+    },
+  };
 }
 /** Labels for every route, each clear of the ones placed before it. */
 export function placeLabels(
