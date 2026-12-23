@@ -280,15 +280,20 @@ class KernelSession:
         rev, seq = self.rev + int(not layout), self.state_seq + int(change)
         struct_hash = compute_struct_hash(doc, self._signature)
         before = model_dof(self.model)
-        summary = {"ops": [op.op for op in request.ops], "rebuilt": structural}
         model = self.model
+        # custom_scaling belongs on a new model, so rebuild one that lacks it.
+        unscaled = model._studio_overrides.unscaled
+        structural = structural or bool(change and unscaled)
+        summary = {"ops": [op.op for op in request.ops], "rebuilt": structural}
         checkpoint = capture_checkpoint(model) if change else None
         if structural:
             try:
                 model = build_model(
                     doc, self.project_dir, hooks=self.model._studio_hooks
                 )
-                summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
+                # Values of an unscaled model must not replace the hook's start.
+                if not unscaled:
+                    summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
             except Exception as exc:
                 raise _Fault("BUILD_ERROR", str(exc)) from exc
         undo = (
@@ -306,7 +311,12 @@ class KernelSession:
                 apply_specs(model, doc, changed_values=values)
             after = model_dof(model)
             # Moving equipment must not repeat a warning about a specification.
-            warnings = limit_warnings(model, doc) if change else []
+            # A released decision no longer warns but can still hold scaling back.
+            warnings = []
+            if change:
+                warnings += model._studio_overrides.unscaled or limit_warnings(
+                    model, doc
+                )
             if after < 0 or (doc.mode == "simulate" and after):
                 warnings.append(
                     f"Model has {after} degrees of freedom in {doc.mode} mode"
