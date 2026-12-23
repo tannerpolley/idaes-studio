@@ -20,8 +20,9 @@ from pyomo.network import Port
 from idaes.core import PhysicalParameterBlock
 from idaes_studio.databank import store
 
-# These lists hold port names, which may equal the name of a compound.
+# These hold port or stream names, which may equal the name of a compound.
 _PORT_NAMES = ("inlet_list", "outlet_list")
+_PORT_SETS = ("outlet_idx", "streams")
 
 
 def _compounds(block):
@@ -56,9 +57,14 @@ def _package(obj):
 
 
 def _indices(obj):
+    """Index values of a component and its blocks, without port names."""
     while obj is not None:
         index = obj.index() if hasattr(obj, "index") else None
-        yield from index if isinstance(index, tuple) else (index,)
+        index = index if isinstance(index, tuple) else (index,)
+        sets = list(obj.parent_component().index_set().subsets())
+        if len(sets) == len(index):
+            index = [i for i, s in zip(index, sets) if s.local_name not in _PORT_SETS]
+        yield from index
         obj = obj.parent_block()
 
 
@@ -230,22 +236,26 @@ class CompoundChange:
 
     def unspecified(self, model):
         """Free variables of new compounds beside those the user specified."""
-        result = []
+        result = {}
         for spec in self.before.specs:
             names, obj = self._owner(spec.target)
-            if spec.op != "set_spec" or not spec.fixed or obj is None:
+            if spec.op != "set_spec" or not spec.fixed:
+                continue
+            # A later entry may have released the variable.
+            if not getattr(obj, "fixed", False):
                 continue
             index = set(_indices(obj))
             for name in names:
                 old, new = self.changes.get(name, ((), ()))
                 for key in index & set(old):
                     for added in (k for k in new if k not in old):
+                        # The compound follows a port of the same name.
                         path = re.sub(
-                            rf"(?<=[\[,\s'\"]){re.escape(key)}(?=[\],\s'\"])",
-                            added,
+                            rf"(.*[\[,\s'\"]){re.escape(key)}(?=[\],\s'\"])",
+                            rf"\g<1>{added}",
                             spec.target,
                         )
                         var = _find(model.fs, path)
                         if var is not None and var.is_variable_type() and not var.fixed:
-                            result.append(path)
-        return list(dict.fromkeys(result))
+                            result.setdefault(var.name, path)
+        return list(result.values())

@@ -330,6 +330,65 @@ def test_equipment_settings_are_named(studio_project_dir):
         kernel.apply_patch(change)
 
 
+@pytest.mark.parametrize(
+    "split, path, removed",
+    [
+        ("totalFlow", "S1.split_fraction[0,benzene]", False),
+        ("componentFlow", "S1.split_fraction[0,benzene,toluene]", False),
+        ("componentFlow", "S1.split_fraction[0,benzene,benzene]", True),
+    ],
+)
+def test_outlet_named_after_a_compound(split, path, removed, studio_project_dir):
+    kernel = session(studio_project_dir)
+    config = {
+        "property_package": {"$ref": "a"},
+        "outlet_list": ["benzene", "toluene"],
+        "split_basis": {
+            "$ref": "idaes.models.unit_models.separator:SplittingType." + split
+        },
+    }
+    add = dict(op="add_unit", name="S1", type_id=UNIT + "Separator", config=config)
+    kernel.apply_patch(PatchRequest(expected_rev=0, ops=[add, fix(path, 0.3)]))
+    change = update("a", ["toluene", "ethanol"])
+    result = kernel.apply_patch(PatchRequest(expected_rev=1, ops=[change]))
+    summary = result.diff_summary
+    assert summary.get("removed_specs", []) == ([path] if removed else [])
+    # Only the compound is replaced, not the outlet.
+    added = "S1.split_fraction[0,benzene,ethanol]"
+    expected = [added] if split == "componentFlow" else []
+    assert summary.get("unspecified", []) == expected
+    assert targets(studio_project_dir) == ([] if removed else [path])
+
+
+def test_decision_on_an_outlet_named_after_a_compound(studio_project_dir):
+    path = "S1.split_fraction[0,benzene]"
+    kernel = session(studio_project_dir)
+    config = {
+        "property_package": {"$ref": "a"},
+        "outlet_list": ["benzene", "toluene"],
+    }
+    add = dict(op="add_unit", name="S1", type_id=UNIT + "Separator", config=config)
+    kernel.apply_patch(PatchRequest(expected_rev=0, ops=[add]))
+    kernel.document.optimization.decisions.append(path)
+    change = PatchRequest(expected_rev=1, ops=[update("a", ["toluene", "ethanol"])])
+    assert kernel.apply_patch(change).ok
+
+
+def test_released_specification_is_not_requested(studio_project_dir):
+    outlet = "H1.outlet.mole_frac_comp[0,benzene]"
+    specs = [
+        fix(INLET, 0.2),
+        dict(op="unfix_spec", target=INLET),
+        fix(outlet, 0.2),
+        # Another spelling of the same variable.
+        fix("fs.H1.outlet.mole_frac_comp[0.0,'benzene']", 0.2),
+    ]
+    kernel = session(studio_project_dir, specs=specs)
+    assert swap(kernel).diff_summary["unspecified"] == [
+        "H1.outlet.mole_frac_comp[0,ethanol]"
+    ]
+
+
 def test_stream_between_packages_is_named(studio_project_dir):
     arcs = dict(s=dict(source="H1.outlet", destination="H2.inlet"))
     kernel = session(studio_project_dir, arcs=arcs)
