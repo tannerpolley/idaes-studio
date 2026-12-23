@@ -1,8 +1,10 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import type { ComponentType } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SolveFinished, WsEvent } from "../../api/contracts";
 import { api, type Status } from "../../api/http";
 import SolverChart from "../../panels/SolverChart";
+import StreamTable from "../../panels/workspace/StreamTable";
 import SummaryReport from "../../panels/workspace/SummaryReport";
 import { StatusStrip } from "../../shell/StatusStrip";
 import {
@@ -199,6 +201,82 @@ it("keeps saying a stopped run restored earlier values until the next edit", () 
   );
   act(() => setStudio({ rev: 4 }));
   expect(document.body.textContent).toBe("");
+});
+
+const outOfDate = "Results out of date: edited since last solve";
+
+describe.each(["cancelled", "timeout"] as const)("a %s run", (status) => {
+  const stop = (change: Partial<SolveFinished> = {}) =>
+    finish({ job_id: "b", seq: 30, status, rev: 4, state_seq: 4, ...change });
+  /** The same event reaches a page live, after a gap, or from the status. */
+  const paths: Record<string, (e: SolveFinished) => Promise<void> | void> = {
+    live: (e) => {
+      send(finish(), start("b", 20));
+      setStudio({ rev: e.rev, stateSeq: e.state_seq });
+      send(e);
+    },
+    "missed converged event": (e) => {
+      setStudio({ rev: e.rev, stateSeq: e.state_seq });
+      send(e);
+    },
+    reload: (e) => {
+      setStudio({ rev: e.rev, stateSeq: e.state_seq });
+      serve({ rev: e.rev, state_seq: e.state_seq, last_finished: e });
+      return refreshStatus();
+    },
+  };
+  const shown = (View: ComponentType) => {
+    render(<View />);
+    const text = document.body.textContent!;
+    cleanup();
+    return text;
+  };
+
+  it.each(Object.keys(paths))("warns by the solved revision: %s", async (path) => {
+    await paths[path](stop({ results_rev: 3 }));
+    expect(state()).toMatchObject({ resultsRev: 3, lastSolve: { status } });
+    expect(shown(StatusStrip)).toBe(outOfDate);
+    expect(shown(StreamTable)).toContain(outOfDate);
+    // The reason stays next to the warning.
+    const reason = status === "timeout" ? "Timed out" : "Stopped";
+    expect(shown(SummaryReport)).toContain(outOfDate);
+    expect(shown(SummaryReport)).toContain(reason);
+    expect(shown(SolverChart)).toContain("Results out of date");
+    expect(shown(SolverChart)).toContain(reason);
+
+    // Unchanged since the solve.
+    setStudio(initialState, true);
+    await paths[path](stop({ results_rev: 4 }));
+    expect(isStale(state())).toBe(false);
+    expect(shown(StatusStrip)).toContain("earlier values were restored");
+    expect(shown(StreamTable)).not.toContain("out of date");
+  });
+
+  it.each(Object.keys(paths))("has no solved values: %s", async (path) => {
+    await paths[path](stop({ results_rev: null }));
+    expect(state().resultsRev).toBeNull();
+    expect(shown(StreamTable)).not.toContain("out of date");
+  });
+
+  it("keeps what the page knew when an older server omits the revision", async () => {
+    await paths.live(stop());
+    expect(state().resultsRev).toBe(3);
+    setStudio(initialState, true);
+    await paths.reload(stop());
+    expect(state().resultsRev).toBeNull();
+  });
+
+  it("stays stale over repeated stops until a solve converges", async () => {
+    await paths.reload(stop({ results_rev: 3 }));
+    send(start("c", 40), stop({ job_id: "c", seq: 50, results_rev: 3 }));
+    expect(shown(StatusStrip)).toBe(outOfDate);
+    const solved = finish({ seq: 60, rev: 4, state_seq: 4, results_rev: 4 });
+    send(solved);
+    expect(isStale(state())).toBe(false);
+    setStudio(initialState, true);
+    await paths.reload(solved);
+    expect(isStale(state())).toBe(false);
+  });
 });
 
 it.each<[string, Partial<SolveFinished>, string, string]>([
