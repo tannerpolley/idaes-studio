@@ -72,8 +72,8 @@ export function message(text: string) {
   return text
     .replace(/\bMCP:[\w.-]+/gi, "AI Assistant")
     .replace(/(?:idaes|custom)\.[\w.]+:\w+/g, catalogName)
-    .replace(/\b[A-Z][a-z]+(?:[A-Z][A-Za-z0-9]*)+\b/g, catalogName)
     .replace(/\bfs\.[\w]+(?:\[[^\]]*\])?(?:\.[\w]+(?:\[[^\]]*\])?)*/g, qualified)
+    .replace(/\b[A-Z][a-z]+(?:[A-Z][A-Za-z0-9]*)+\b/g, catalogName)
     .replace(/\b(?:[aAsS]\d+|\w+_\w+|[A-Z]+\d+|BENZ|FUEL)\b/g, (k) =>
       Object.hasOwn(tags, k)
         ? tags[k]

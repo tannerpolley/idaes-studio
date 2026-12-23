@@ -162,7 +162,7 @@ export interface StudioState {
   error: string | null;
   errorAction: NoticeAction | null;
   notice: Notice | null;
-  dismissedLimitKey?: string | null;
+  announcedLimitKey: string | null;
   pendingAction: string | null;
   projectName: string | null;
   connected: boolean;
@@ -227,7 +227,7 @@ export const initialState: StudioState = {
   error: null,
   errorAction: null,
   notice: null,
-  dismissedLimitKey: null,
+  announcedLimitKey: null,
   pendingAction: null,
   projectName: null,
   connected: false,
@@ -524,12 +524,7 @@ export function setNotice(notice: Notice | null) {
   setStudio({ notice });
 }
 export function clearNotice() {
-  setStudio((s) => ({
-    notice: null,
-    ...(s.notice?.source === "limit_warnings"
-      ? { dismissedLimitKey: `${s.rev}:${s.notice.text}` }
-      : {}),
-  }));
+  setStudio({ notice: null });
 }
 export function setInspectorOpen(inspectorOpen: boolean) {
   try {
@@ -561,15 +556,15 @@ export async function refreshModel() {
     }
     const limitWarnings = fixedLimitWarnings(model.diagnostics);
     let notice = s.notice;
-    let dismissedLimitKey = s.dismissedLimitKey ?? null;
+    let announcedLimitKey = s.announcedLimitKey;
     if (limitWarnings.length > 0) {
       const text = limitWarnings.map((w) => message(w.message)).join(" · ");
-      const key = `${model.rev}:${text}`;
-      if (dismissedLimitKey !== key) {
+      if (announcedLimitKey !== text) {
         notice = { text, action: "diagnostics", source: "limit_warnings" };
+        announcedLimitKey = text;
       }
     } else {
-      dismissedLimitKey = null;
+      announcedLimitKey = null;
       if (s.notice?.source === "limit_warnings") {
         notice = null;
       }
@@ -584,7 +579,7 @@ export async function refreshModel() {
       needsResync: false,
       specDrafts,
       notice,
-      dismissedLimitKey,
+      announcedLimitKey,
     };
   });
 }
@@ -594,19 +589,25 @@ export function applyPatchWarnings(rawWarnings?: string[]) {
   );
   if (warnings.length > 0) {
     const isLimit = warnings.some((w) => / limit of /i.test(w));
-    setStudio({
-      notice: {
-        text: warnings.map((w) => message(w)).join(" · "),
-        ...(isLimit
-          ? { action: "diagnostics" as const, source: "limit_warnings" as const }
-          : {}),
-      },
-      ...(isLimit ? { dismissedLimitKey: null } : {}),
+    const text = warnings.map((w) => message(w)).join(" · ");
+    setStudio((cur) => {
+      if (isLimit) {
+        if (cur.announcedLimitKey === text) return cur;
+        return {
+          notice: {
+            text,
+            action: "diagnostics",
+            source: "limit_warnings",
+          },
+          announcedLimitKey: text,
+        };
+      }
+      return { notice: { text } };
     });
   } else {
     setStudio((cur) =>
       cur.notice?.source === "limit_warnings"
-        ? { notice: null, dismissedLimitKey: null }
+        ? { notice: null, announcedLimitKey: null }
         : cur,
     );
   }

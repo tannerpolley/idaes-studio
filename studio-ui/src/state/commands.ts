@@ -154,6 +154,7 @@ export async function saveSnapshot(name?: string) {
 export async function restoreSnapshot(name: string) {
   return withPending("Restoring snapshot…", async () => {
     const result = await api.snapshots({ action: "restore", name });
+    setStudio({ announcedLimitKey: null });
     await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
     setStudio((s) => ({
       ...(s.notice?.source === "limit_warnings"
@@ -178,6 +179,7 @@ export async function reloadWorkspace() {
     if (!response.ok) {
       throw new Error(response.status + " " + (await response.text()));
     }
+    setStudio({ announcedLimitKey: null });
     await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
     setStudio((s) => ({
       ...(s.notice?.source === "limit_warnings"

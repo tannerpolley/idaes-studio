@@ -87,12 +87,12 @@ const names: Record<string, string> = {
 export function plain(value: string) {
   if (Object.hasOwn(names, value)) return names[value];
   return value
-    .replace(/\b[a-z]+(?:[A-Z]\w+)+\b/g, termination)
     .replace(
       /\bfs\.[\w]+(?:\[[^\]]*\])?(?:\.[\w]+(?:\[[^\]]*\])?)*|\b\w+_\w+\b/g,
       (key) =>
-      Object.hasOwn(names, key)
-        ? names[key]
-        : message(key).replaceAll("_", " "),
-    );
+        Object.hasOwn(names, key)
+          ? names[key]
+          : message(key).replaceAll("_", " "),
+    )
+    .replace(/\b[a-z]+(?:[A-Z]\w+)+\b/g, termination);
 }

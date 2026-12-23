@@ -31,6 +31,7 @@ import {
 } from "../state/studioStore";
 import { parseError } from "../utils/errors";
 import {
+  fixedLimitComponents,
   fixedLimitViolation,
   hasFixedLimitViolation,
 } from "../utils/limitWarnings";
@@ -87,6 +88,8 @@ export default function SpecFlipPanel({
   engineeringOnly = false,
 }: { engineeringOnly?: boolean } = {}) {
   const model = useStudioStore(visibleProjection);
+  const storeProjection = useStudioStore((s) => s.projection);
+  const storeDiagnostics = useStudioStore((s) => s.diagnostics);
   const manifest = useStudioStore((s) => s.manifest);
   const unit = useStudioStore((s) => s.selectedUnitId);
   const unitSystem = useStudioStore((s) => s.unitSystem);
@@ -94,6 +97,16 @@ export default function SpecFlipPanel({
   const drafts = useStudioStore((s) => s.specDrafts);
   const displayUnits = useStudioStore((s) => s.displayUnits);
   const storeLocked = useStudioStore(isLocked);
+  const diagnostics =
+    model === storeProjection
+      ? (storeDiagnostics ?? model?.diagnostics)
+      : model?.diagnostics;
+  const limitComponents = useMemo(
+    () => (diagnostics ? fixedLimitComponents(diagnostics) : null),
+    [diagnostics],
+  );
+  const isSavedLimitViolation = (v: VariableInfo) =>
+    limitComponents ? limitComponents.has(v.name) : hasFixedLimitViolation(v);
 
   // The focused number field. `text` is shown verbatim while the model-unit
   // draft still equals `draft`, the value that text produced.
@@ -124,7 +137,7 @@ export default function SpecFlipPanel({
   const filtered = vars.filter(
     (v) =>
       (advanced ||
-        hasFixedLimitViolation(v) ||
+        isSavedLimitViolation(v) ||
         (!isInternal(v.name) && (unit || (v.fixed && isKeySpec(v.name))))) &&
       (qualified(v.name) + " " + v.name)
         .toLowerCase()
@@ -393,8 +406,10 @@ export default function SpecFlipPanel({
           const lbNum = d.lb === "" ? NaN : Number(d.lb);
           const ubNum = d.ub === "" ? NaN : Number(d.ub);
 
+          const checkSavedViolation =
+            d.fixed && (!limitComponents || limitComponents.has(v.name));
           let boundWarning: string | null = null;
-          if ((hasDraft || d.fixed) && Number.isFinite(valNum)) {
+          if ((hasDraft || checkSavedViolation) && Number.isFinite(valNum)) {
             const violation = fixedLimitViolation(valNum, lbNum, ubNum);
             if (violation) {
               boundWarning =

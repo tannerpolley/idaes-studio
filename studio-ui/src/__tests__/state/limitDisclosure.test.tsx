@@ -10,6 +10,7 @@ import {
 import type {
   DiagnosticsReport,
   ModelProjection,
+  SolveFinished,
   StudioManifest,
   WarningItem,
 } from "../../api/contracts";
@@ -27,14 +28,17 @@ import { Toast } from "../../shell/Toast";
 import { TopCommandBar } from "../../shell/TopCommandBar";
 import * as commands from "../../state/commands";
 import {
+  applyWsEvent,
   initialState,
   patch,
   refreshModel,
   setStudio,
   useStudioStore,
 } from "../../state/studioStore";
+import { message } from "../../utils/engineeringFormat";
 import {
   FIXED_OUT_OF_BOUNDS_CODE,
+  fixedLimitComponents,
   fixedLimitViolation,
   fixedLimitWarnings,
   hasFixedLimitViolation,
@@ -187,6 +191,17 @@ describe("limitWarnings helper", () => {
         ],
       }),
     ).toEqual([pressureWarning]);
+    expect(
+      fixedLimitComponents({
+        dof: 0,
+        warnings: [
+          { code: "other", components: ["fs.Other.x"], message: "unrelated" },
+          pressureWarning,
+          enthWarning,
+        ],
+      }),
+    ).toEqual(new Set([pressureName, enthName]));
+    expect(fixedLimitComponents(null)).toEqual(new Set());
   });
 });
 
@@ -269,15 +284,122 @@ describe("initial open, chrome, diagnostics, and notice lifecycle", () => {
     expect(toast2.textContent).toContain("Feed · Pressure");
     expect(toast2.textContent).toContain("Feed · Molar Enthalpy");
 
-    // Dismiss button records dismissedLimitKey.
+    // Dismiss button clears the toast while announcedLimitKey stays set, so an
+    // unrelated higher-rev refresh with identical warning text does not re-toast.
     fireEvent.click(within(toast2).getByRole("button", { name: "Dismiss" }));
     expect(useStudioStore.getState().notice).toBeNull();
-    expect(useStudioStore.getState().dismissedLimitKey).toContain("2:");
+    expect(useStudioStore.getState().announcedLimitKey).toContain(
+      "Feed · Pressure",
+    );
+    expect(useStudioStore.getState().announcedLimitKey).toContain(
+      "Feed · Molar Enthalpy",
+    );
+
+    const model3 = makeModel(3, 3, {
+      dof: 0,
+      warnings: [pressureWarning, enthWarning],
+    });
+    vi.spyOn(api, "model").mockResolvedValueOnce(model3);
+    await act(async () => {
+      await refreshModel();
+    });
+    expect(useStudioStore.getState().rev).toBe(3);
+    expect(useStudioStore.getState().notice).toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
   });
+
+  it.each([
+    [
+      "timeout",
+      "Timed out: earlier values were restored",
+      "Solver timed out; previous values were restored",
+    ],
+    [
+      "cancelled",
+      "Stopped: earlier values were restored",
+      "Run stopped; previous values were restored",
+    ],
+  ] as const)(
+    "shows %s outcome in StatusStrip and preserves solver Toast across refreshModel when a limit warning is active",
+    async (status, stripText, toastText) => {
+      const model = makeModel(1, 1, { dof: 0, warnings: [pressureWarning] });
+      vi.spyOn(api, "model").mockResolvedValueOnce(model);
+      await refreshModel();
+
+      render(
+        <>
+          <StatusStrip />
+          <Toast />
+        </>,
+      );
+
+      expect(document.querySelector(".status-strip")!.textContent).toBe(
+        "1 specification outside limits",
+      );
+
+      const finished: SolveFinished = {
+        type: "solve_finished",
+        seq: 10,
+        rev: 1,
+        state_seq: 1,
+        actor: "human",
+        job_id: "job-1",
+        status,
+        kind: "solve",
+        termination_condition: status,
+        results_rev: null,
+        timestamp: "2026-12-23T00:00:05Z",
+      };
+      act(() => {
+        setStudio((s) => applyWsEvent(s, finished));
+      });
+
+      // Follow-up refreshModel() returns the same active limit warning.
+      vi.spyOn(api, "model").mockResolvedValueOnce(model);
+      await act(async () => {
+        await refreshModel();
+      });
+
+      expect(document.querySelector(".status-strip")!.textContent).toBe(
+        stripText,
+      );
+      expect(screen.getByRole("status").textContent).toBe(toastText);
+      expect(useStudioStore.getState().notice).toEqual({ text: toastText });
+    },
+  );
 
   it("distinguishes unavailable diagnostics from limit violations", async () => {
     vi.spyOn(recoveryApi, "jobs").mockResolvedValue([]);
-    const modelNoDiag = makeModel(1, 1, null);
+    const modelNoDiag = makeModel(1, 1, null, [
+      {
+        name: pressureName,
+        value: 50000000,
+        lb: 10000,
+        ub: 100000000,
+        units: "Pa",
+        fixed: true,
+        unit: "Feed",
+      },
+      {
+        name: enthName,
+        value: 50000,
+        lb: 0,
+        ub: 100000,
+        units: "J/mol",
+        fixed: true,
+        unit: "Feed",
+      },
+      {
+        name: tempName,
+        value: 600,
+        lb: 273.15,
+        ub: 600,
+        units: "K",
+        fixed: true,
+        active_bound: "ub" as const,
+        unit: "Feed",
+      },
+    ]);
     vi.spyOn(api, "model").mockResolvedValueOnce(modelNoDiag);
     await refreshModel();
 
@@ -475,6 +597,25 @@ describe("initial open, chrome, diagnostics, and notice lifecycle", () => {
     });
     expect(useStudioStore.getState().notice?.text).toContain("Feed · Pressure");
 
+    // Explicit reload re-surfaces even a previously dismissed limit warning.
+    setStudio({ notice: null });
+    vi.spyOn(api, "model").mockResolvedValueOnce(
+      makeModel(6, 6, { dof: 0, warnings: [pressureWarning] }),
+    );
+    vi.spyOn(api, "status").mockResolvedValueOnce({
+      rev: 6,
+      state_seq: 6,
+      undo_depth: 0,
+      redo_depth: 0,
+    });
+    vi.spyOn(api, "manifest").mockResolvedValueOnce(feedManifest);
+    await commands.reloadWorkspace();
+    expect(useStudioStore.getState().notice).toMatchObject({
+      action: "diagnostics",
+      source: "limit_warnings",
+    });
+    expect(useStudioStore.getState().notice?.text).toContain("Feed · Pressure");
+
     // Snapshot restore with OOB snapshot preserves limit_warnings notice instead of "Snapshot restored".
     vi.spyOn(api, "snapshots").mockResolvedValueOnce({});
     vi.spyOn(api, "model").mockResolvedValueOnce(
@@ -554,8 +695,117 @@ describe("SpecFlipPanel, StreamPopover, VariableInspector, and AdvisorIssueList"
     expect(within(rows[0] as HTMLElement).queryByRole("status")).toBeNull();
   });
 
-  it("flags saved OOB inputs and displays formatted non-DoF preview warnings in StreamPopover", async () => {
-    const model = makeModel(1, 1, { dof: 0, warnings: [pressureWarning] });
+  it("does not auto-promote or flag deactivated block variables absent from diagnostics.warnings in SpecFlipPanel", () => {
+    const deactivatedEnth = "fs.Bypass.properties[0.0].enth_mol";
+    const model = makeModel(
+      1,
+      1,
+      { dof: 0, warnings: [pressureWarning] },
+      [
+        {
+          name: pressureName,
+          value: 200000000,
+          lb: 10000,
+          ub: 100000000,
+          units: "Pa",
+          fixed: true,
+          unit: "Feed",
+        },
+        {
+          name: deactivatedEnth,
+          value: -50000,
+          lb: 0,
+          ub: 100000,
+          units: "J/mol",
+          fixed: true,
+          unit: "Bypass",
+        },
+      ],
+    );
+    setStudio({
+      projection: model,
+      manifest: feedManifest,
+      rev: 1,
+      stateSeq: 1,
+      unitSystem: "Metric",
+      selectedUnitId: null,
+    });
+    render(<SpecFlipPanel />);
+
+    // Only active violation is shown; deactivated non-key variable is not auto-promoted.
+    expect(screen.getByText(/Feed\s+·\s+Pressure/)).toBeTruthy();
+    expect(screen.queryByText(/Bypass\s+·\s+Molar Enthalpy/)).toBeNull();
+
+    // Even when advanced variables are expanded, the deactivated variable shows
+    // no saved bound warning until the user drafts an edit.
+    fireEvent.click(screen.getByLabelText("Show advanced / internal variables"));
+    const rows = document.querySelectorAll(".spec-row");
+    expect(rows).toHaveLength(2);
+    const bypassRow = rows[1] as HTMLElement;
+    const bypassInput = within(bypassRow).getByLabelText(
+      "Value",
+    ) as HTMLInputElement;
+    expect(bypassInput.getAttribute("aria-invalid")).toBeNull();
+    expect(within(bypassRow).queryByRole("status")).toBeNull();
+
+    fireEvent.change(bypassInput, { target: { value: "-10" } });
+    expect(bypassInput.getAttribute("aria-invalid")).toBe("true");
+    expect(within(bypassRow).getByRole("status").textContent).toBe(
+      "Below minimum 0 kJ/kmol",
+    );
+  });
+
+  it("renders non-default fixed OOB Feed.enth_mol in StreamPopover and suppresses duplicate SI preview warnings while keeping other warnings", async () => {
+    const highEnthWarning: WarningItem = {
+      code: FIXED_OUT_OF_BOUNDS_CODE,
+      components: [enthName],
+      message: `${enthName} is fixed at 40510.52 J/mol, above its upper limit of 40000 J/mol.`,
+    };
+    const deactivatedFeedVar = "fs.Feed.deactivated_block.aux_enth";
+    const model = makeModel(
+      1,
+      1,
+      { dof: 0, warnings: [pressureWarning, highEnthWarning] },
+      [
+        {
+          name: pressureName,
+          value: 200000000,
+          lb: 10000,
+          ub: 100000000,
+          units: "Pa",
+          fixed: true,
+          unit: "Feed",
+        },
+        {
+          name: enthName,
+          value: 40510.52,
+          lb: 0,
+          ub: 40000,
+          units: "J/mol",
+          fixed: true,
+          unit: "Feed",
+        },
+        {
+          name: tempName,
+          value: 600,
+          lb: 273.15,
+          ub: 600,
+          units: "K",
+          fixed: true,
+          active_bound: "ub" as const,
+          unit: "Feed",
+        },
+        {
+          name: deactivatedFeedVar,
+          value: 999999,
+          lb: 0,
+          ub: 100,
+          units: "J/mol",
+          fixed: true,
+          unit: "Feed",
+        },
+      ],
+    );
     setStudio({
       projection: model,
       manifest: feedManifest,
@@ -575,6 +825,8 @@ describe("SpecFlipPanel, StreamPopover, VariableInspector, and AdvisorIssueList"
       warnings: [
         "Model has 0 degrees of freedom",
         `${pressureName} is fixed at 250000000 Pa, above its upper limit of 100000000 Pa.`,
+        `${enthName} is fixed at 40510.52 J/mol, above its upper limit of 40000 J/mol.`,
+        "fs.Heater.heat_duty[0.0] is fixed at 2000000 W, above its upper limit of 1000000 W.",
       ],
     });
 
@@ -584,16 +836,49 @@ describe("SpecFlipPanel, StreamPopover, VariableInspector, and AdvisorIssueList"
     expect(pressureInput.getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Above maximum 1000 bar")).toBeTruthy();
 
+    // Non-default fixed OOB Feed.enth_mol is appended as an editable input with inline warning.
+    const enthInput = screen.getByLabelText(
+      "Molar Enthalpy",
+    ) as HTMLInputElement;
+    expect(enthInput.disabled).toBe(false);
+    expect(enthInput.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Above maximum 40000 kJ/kmol")).toBeTruthy();
+
+    // Deactivated variable absent from diagnostics.warnings is not surfaced.
+    expect(screen.queryByLabelText(/Aux Enth/i)).toBeNull();
+
     // Valid active bound temperature (600 K === ub) is not flagged invalid.
     const tempInput = screen.getByLabelText("Temperature") as HTMLInputElement;
     expect(tempInput.getAttribute("aria-invalid")).toBeNull();
 
     fireEvent.change(pressureInput, { target: { value: "2500" } });
-    await screen.findByText(
-      "Feed · Pressure is fixed at 250000000 Pa, above its upper limit of 100000000 Pa.",
-    );
-    expect(screen.getByText("Degrees of Freedom 0 → 0")).toBeTruthy();
+    await screen.findByText("Degrees of Freedom 0 → 0");
+
+    // Other-variable warning is preserved and formatted cleanly.
+    expect(
+      screen.getByText(
+        "Heater · Heat Duty is fixed at 2000000 W, above its upper limit of 1000000 W.",
+      ),
+    ).toBeTruthy();
+    // Duplicate SI warnings for rows already showing inline warnings and DoF warnings are suppressed.
+    expect(screen.queryByText(/250000000 Pa/)).toBeNull();
+    expect(screen.queryByText(/40510\.52 J\/mol/)).toBeNull();
     expect(screen.queryByText(/Model has 0 degrees of freedom/)).toBeNull();
+  });
+
+  it("formats CamelCase and lowerCamelCase fs. variable paths cleanly without leaking raw segments or termination text", () => {
+    const formatted = message(
+      "fs.SteamFeed.properties[0.0].pressure is fixed at 40000000 Pa, above its upper limit of 35000000 Pa.",
+    );
+    expect(formatted).toBe(
+      "Steam Feed · Pressure is fixed at 40000000 Pa, above its upper limit of 35000000 Pa.",
+    );
+    expect(formatted).not.toContain(".properties[0");
+
+    const plainLabel = plain("fs.feedUnit.properties[0.0].pressure");
+    expect(plainLabel).toBe("Feed Unit · Pressure");
+    expect(plainLabel).not.toContain(".properties[0");
+    expect(plainLabel).not.toContain("Solver stopped");
   });
 
   it("distinguishes fixed OOB limits from valid active bounds in VariableInspector", async () => {

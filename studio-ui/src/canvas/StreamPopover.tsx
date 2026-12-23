@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/http";
-import type { FlowsheetOp, PatchResult } from "../api/contracts";
+import type { FlowsheetOp, PatchResult, VariableInfo } from "../api/contracts";
 import {
   useStudioStore,
   valuesLabel,
@@ -10,7 +10,11 @@ import {
 } from "../state/studioStore";
 import { formatStreamName, label, message } from "../utils/engineeringFormat";
 import { parseError } from "../utils/errors";
-import { fixedLimitViolation } from "../utils/limitWarnings";
+import {
+  fixedLimitComponents,
+  fixedLimitViolation,
+  hasFixedLimitViolation,
+} from "../utils/limitWarnings";
 import {
   displayUnit,
   fromDisplay,
@@ -46,7 +50,8 @@ function Conditions({
   close?: () => void;
   selection: ReturnType<typeof useSelection>;
 }) {
-  const { arc, energy, model, system, equipment, graph, locked } = selection;
+  const { arc, energy, model, diagnostics, system, equipment, graph, locked } =
+    selection;
   const state = useStudioStore(valuesLabel);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PatchResult>();
@@ -59,11 +64,17 @@ function Conditions({
       graph.units.find((u) => u.name === source)
     )?.type_id ?? "",
   );
+  const limitComponents = diagnostics
+    ? fixedLimitComponents(diagnostics)
+    : null;
+  const isSavedLimitViolation = (v: VariableInfo) =>
+    limitComponents ? limitComponents.has(v.name) : hasFixedLimitViolation(v);
   const duty =
     energy && model?.variables?.find((v) => v.name === energy.variable);
   const [fixed, fix] = useState(!!duty?.fixed);
-  const rows = energy
-    ? [
+  const rows = (() => {
+    if (energy)
+      return [
         {
           key: energy.kind,
           title: energyName(energy),
@@ -71,8 +82,9 @@ function Conditions({
           value: duty?.value,
           raw: duty?.units ?? "W",
         },
-      ]
-    : ["temperature", "pressure", "flow_mol", "vapor_frac"].map((key) => {
+      ];
+    const base = ["temperature", "pressure", "flow_mol", "vapor_frac"].map(
+      (key) => {
         const matches = feed
           ? (model?.variables?.filter(
               (v) =>
@@ -91,7 +103,29 @@ function Conditions({
           value: variable?.value ?? arc?.stream?.values?.[key],
           raw: variable?.units ?? arc?.stream?.units?.[key],
         };
-      });
+      },
+    );
+    if (!feed || !source) return base;
+    const seen = new Set(
+      base.flatMap((r) => (r.variable ? [r.variable.name] : [])),
+    );
+    const extra = (model?.variables ?? [])
+      .filter(
+        (v) =>
+          endpoint(v.name)[0] === source &&
+          !seen.has(v.name) &&
+          v.fixed &&
+          isSavedLimitViolation(v),
+      )
+      .map((v) => ({
+        key: v.name,
+        title: label(v.name),
+        variable: v,
+        value: v.value,
+        raw: v.units,
+      }));
+    return [...base, ...extra];
+  })();
   const changes: FlowsheetOp[] = [];
   let invalid = false;
   for (const { key, variable, raw, value } of rows) {
@@ -143,10 +177,81 @@ function Conditions({
     setPreview(undefined);
     fail("");
   }
-  const editable = rows.some((r) => r.variable);
-  const previewWarnings = (preview?.warnings ?? []).filter(
-    (w) => !/degrees?\s+of\s+freedom/i.test(w),
-  );
+  const rowViews = rows.map(({ key, title, variable, raw, value }) => {
+    const shown =
+      value == null
+        ? ""
+        : String(Number(toDisplay(value, raw, system).toPrecision(12)));
+    const open = !!(
+      variable &&
+      (energy ? fixed : variable.fixed || draft[key] !== undefined)
+    );
+    const unit = displayUnit(raw, system);
+    const draftValue = draft[key];
+    const drafted =
+      draftValue !== undefined || (!!energy && fixed !== !!variable?.fixed);
+    let limitText: string | null = null;
+    if (
+      open &&
+      variable &&
+      (drafted || !limitComponents || limitComponents.has(variable.name))
+    ) {
+      const modelValue =
+        draftValue === undefined
+          ? value
+          : draftValue === ""
+            ? null
+            : fromDisplay(+draftValue, unit, raw);
+      const violation = fixedLimitViolation(
+        modelValue,
+        variable.lb,
+        variable.ub,
+      );
+      if (violation) {
+        limitText =
+          (violation.side === "below" ? "Below minimum " : "Above maximum ") +
+          String(
+            Number(toDisplay(violation.limit, raw, system).toPrecision(6)),
+          ) +
+          (unit !== "—" ? " " + unit : "");
+      }
+    }
+    return {
+      key,
+      title,
+      variable,
+      raw,
+      value,
+      shown,
+      open,
+      unit,
+      draftValue,
+      limitText,
+    };
+  });
+  const inlineWarnedTargets = new Set<string>();
+  for (const row of rowViews) {
+    if (row.open && row.limitText && row.variable) {
+      inlineWarnedTargets.add(row.variable.name);
+      if (energy?.target) {
+        inlineWarnedTargets.add(energy.target);
+        inlineWarnedTargets.add(
+          energy.target.startsWith("fs.")
+            ? energy.target
+            : `fs.${energy.target}`,
+        );
+      }
+    }
+  }
+  const editable = rowViews.some((r) => r.variable);
+  const previewWarnings = (preview?.warnings ?? []).filter((w) => {
+    if (/degrees?\s+of\s+freedom/i.test(w)) return false;
+    const target = w.match(
+      /^\s*(fs\.[\w]+(?:\[[^\]]*\])?(?:\.[\w]+(?:\[[^\]]*\])?)*)(?=\s|$)/,
+    )?.[1];
+    if (target && inlineWarnedTargets.has(target)) return false;
+    return true;
+  });
   return (
     <div className="sp stream-conditions">
       <strong>
@@ -172,85 +277,69 @@ function Conditions({
           </span>
         )
       )}
-      {rows.map(({ key, title, variable, raw, value }) => {
-        const shown =
-          value == null
-            ? ""
-            : String(Number(toDisplay(value, raw, system).toPrecision(12)));
-        const open =
-          variable &&
-          (energy ? fixed : variable.fixed || draft[key] !== undefined);
-        if (!open)
+      {rowViews.map(
+        ({
+          key,
+          title,
+          variable,
+          raw,
+          value,
+          shown,
+          open,
+          unit,
+          draftValue,
+          limitText,
+        }) => {
+          if (!open)
+            return (
+              <div className="condition" key={key}>
+                {title}
+                <span>
+                  {formatQuantity(value, raw, system)}
+                  {variable && !energy && (
+                    <button
+                      aria-label={"Specify " + title}
+                      disabled={locked || busy}
+                      onClick={() => {
+                        reset();
+                        setDraft({ ...draft, [key]: shown });
+                      }}
+                    >
+                      Specify
+                    </button>
+                  )}
+                </span>
+              </div>
+            );
           return (
-            <div className="condition" key={key}>
-              {title}
-              <span>
-                {formatQuantity(value, raw, system)}
-                {variable && !energy && (
-                  <button
-                    aria-label={"Specify " + title}
+            <div className="condition-row" key={key}>
+              <label className="condition">
+                {title}
+                <span>
+                  <input
+                    type="number"
+                    aria-label={title}
+                    aria-invalid={limitText ? "true" : undefined}
+                    step="any"
                     disabled={locked || busy}
-                    onClick={() => {
+                    value={draftValue ?? shown}
+                    onChange={(e) => {
                       reset();
-                      setDraft({ ...draft, [key]: shown });
+                      setDraft({ ...draft, [key]: e.target.value });
                     }}
-                  >
-                    Specify
-                  </button>
-                )}
-              </span>
+                  />
+                  {unit}
+                </span>
+              </label>
+              {limitText && (
+                <p className="spec-warn uc" role="status">
+                  {limitText}
+                </p>
+              )}
             </div>
           );
-        const unit = displayUnit(raw, system);
-        const draftValue = draft[key];
-        const modelValue =
-          draftValue === undefined
-            ? value
-            : draftValue === ""
-              ? null
-              : fromDisplay(+draftValue, unit, raw);
-        const violation = fixedLimitViolation(
-          modelValue,
-          variable.lb,
-          variable.ub,
-        );
-        const limitText = violation
-          ? (violation.side === "below"
-              ? "Below minimum "
-              : "Above maximum ") +
-            String(
-              Number(toDisplay(violation.limit, raw, system).toPrecision(6)),
-            ) +
-            (unit !== "—" ? " " + unit : "")
-          : null;
-        return (
-          <div className="condition-row" key={key}>
-            <label className="condition">
-              {title}
-              <span>
-                <input
-                  type="number"
-                  aria-label={title}
-                  aria-invalid={limitText ? "true" : undefined}
-                  step="any"
-                  disabled={locked || busy}
-                  value={draftValue ?? shown}
-                  onChange={(e) => {
-                    reset();
-                    setDraft({ ...draft, [key]: e.target.value });
-                  }}
-                />
-                {unit}
-              </span>
-            </label>
-            {limitText && (
-              <p className="spec-warn uc" role="status">
-                {limitText}
-              </p>
-            )}
-          </div>
-        );
-      })}
+        },
+      )}
       {editable && (
         <>
           <output aria-live="polite">
@@ -351,6 +440,10 @@ export function useSelection() {
   const arc = graph.arcs.find((a) => a.name === state.selectedArcId);
   const duties = equipment.flatMap((u) => u.energy ?? []);
   const energy = duties.find((e) => e.id === state.selectedEnergyId);
+  const diagnostics =
+    model === state.projection
+      ? (state.diagnostics ?? model?.diagnostics)
+      : model?.diagnostics;
   const locked = !!(
     state.activeJob ||
     state.paretoPreviewSnapshot ||
@@ -359,6 +452,7 @@ export function useSelection() {
   );
   return {
     model,
+    diagnostics,
     graph,
     unit,
     details,

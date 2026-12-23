@@ -72,6 +72,20 @@ function current(s: StudioState): Strip | null {
       hint: "Open Diagnostics",
       action: () => commands.openResults("Diagnostics"),
     };
+  const stopped =
+    last != null &&
+    last.status !== "converged" &&
+    !failed &&
+    s.rev <= last.rev;
+  if (stopped && !isStale(s))
+    return {
+      tone: "stale",
+      Icon: History,
+      text: `${last.status === "timeout" ? "Timed out" : "Stopped"}: earlier values were restored`,
+      hint: "Open solver progress",
+      action: () =>
+        setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" }),
+    };
   const drafts = Object.keys(s.specDrafts).length;
   const draftStrip: Strip = {
     tone: "draft",
@@ -119,16 +133,6 @@ function current(s: StudioState): Strip | null {
       text: solveSummary(last),
       hint: "Open Summary Report",
       action: () => commands.openResults("Summary Report"),
-    };
-  // Only a cancelled or timed-out run is left.
-  if (last && s.rev <= last.rev)
-    return {
-      tone: "stale",
-      Icon: History,
-      text: `${last.status === "timeout" ? "Timed out" : "Stopped"}: earlier values were restored`,
-      hint: "Open solver progress",
-      action: () =>
-        setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" }),
     };
   if (isUnverified(s)) {
     const snapshot = activeRestoredSnapshot(s);

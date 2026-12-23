@@ -23,6 +23,18 @@ export function fixedLimitWarnings(
   );
 }
 
+export function fixedLimitComponents(
+  diagnostics?: DiagnosticsReport | null,
+): Set<string> {
+  const names = new Set<string>();
+  for (const w of fixedLimitWarnings(diagnostics)) {
+    for (const c of w.components ?? []) {
+      names.add(c);
+    }
+  }
+  return names;
+}
+
 export function fixedLimitViolation(
   value: number | null | undefined,
   lb: number | null | undefined,
