@@ -29,6 +29,7 @@ from pyomo.environ import Objective, value
 from idaes_studio.adapters.snapshots import SnapshotStore
 from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
 from idaes_studio.contracts.mcp_io import SolveRunRecord
+from idaes_studio.databank.epcsaft_store import solve_error
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
 
@@ -206,7 +207,8 @@ class SolverRuntime:
         struct_hash="",
         actor="kernel",
         require_duals=False,
-        operation=None
+        operation=None,
+        property_engines=None,
     ):
         """Run a primary solve or an entire staged operation under one checkpoint."""
         with self._lock:
@@ -248,6 +250,14 @@ class SolverRuntime:
                 error = ErrorDetail(
                     code="SOLVE_FAILED", message=str(exc) or type(exc).__name__
                 )
+            if status == "failed" and property_engines:
+                log = self.job_dir / "ipopt.log"
+                text = log.read_text(encoding="utf-8") if log.exists() else ""
+                if message := solve_error(text):
+                    details = {"solver": error.message} if error else {}
+                    error = ErrorDetail(
+                        code="SOLVE_FAILED", message=message, details=details
+                    )
             with self._lock:
                 if time.monotonic() >= self.deadline:
                     status = "timeout"
@@ -283,6 +293,7 @@ class SolverRuntime:
                 iterate_recovered=self.iterate_recovered,
                 pareto=self.pareto,
                 error=error,
+                property_engines=property_engines or {},
             )
             self.store.save_run(
                 run,

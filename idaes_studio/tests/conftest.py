@@ -12,9 +12,27 @@
 #################################################################################
 """Shared paths for Studio tests."""
 
+import os
 from pathlib import Path
 
 import pytest
+
+from idaes_studio.databank import epcsaft_store
+
+
+def pytest_report_header(config):
+    engine = epcsaft_store.capability()
+    return "ePC-SAFT Engine: " + (engine.reason or epcsaft_store.engine_identity())
+
+
+def pytest_runtest_setup(item):
+    if item.get_closest_marker("epcsaft") is None:
+        return
+    reason = epcsaft_store.capability().reason
+    if reason and os.environ.get("IDAES_STUDIO_REQUIRE_EPCSAFT") == "1":
+        pytest.fail(f"The ePC-SAFT Engine is required. {reason}", pytrace=False)
+    if reason:
+        pytest.skip(reason)
 
 
 @pytest.fixture

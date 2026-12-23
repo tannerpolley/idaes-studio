@@ -22,6 +22,7 @@ from pyomo.contrib.solver.common.results import SolutionStatus
 from pyomo.contrib.solver.solvers.ipopt import Ipopt
 
 from idaes_studio import databank
+from idaes_studio.databank import epcsaft_store, store
 from idaes_studio.adapters.pipeline import initialize_flowsheet
 from idaes_studio.kernel.builder import build_model
 from idaes_studio.workspace import (
@@ -47,6 +48,23 @@ def databank_dir(monkeypatch, mini_data):
         and not (Path(databank.__file__).parent / "data" / "compounds.json").exists()
     ):
         monkeypatch.setenv("IDAES_STUDIO_DATABANK_DIR", str(mini_data))
+
+
+@pytest.fixture
+def fake_engine(monkeypatch):
+    """Validate ePC-SAFT packages against a few records, with or without the Engine."""
+
+    def cas(key):
+        return store.compound_data(key)["cas"]
+
+    keys = ("benzene", "toluene", "ethanol", "n_butane", "water", "methane")
+    records = {cas(k): ("packet/1", k) for k in keys}
+    pairs = {frozenset(map(cas, ("ethanol", "n_butane"))): 0.028}
+    monkeypatch.setattr(
+        epcsaft_store, "capability", lambda: epcsaft_store.Capability(True, True, None)
+    )
+    monkeypatch.setattr(epcsaft_store, "_records", lambda: (records, pairs))
+    monkeypatch.setattr(epcsaft_store, "sources", dict)
 
 
 METHODS = ("ideal", "peng_robinson", "srk", "nrtl", "uniquac", "iapws95", "helmholtz")

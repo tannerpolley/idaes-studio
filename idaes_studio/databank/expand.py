@@ -15,8 +15,8 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from . import store
-from .contracts import CUBIC, PURE, Bounds, PackageSpec
+from . import epcsaft_store, store
+from .contracts import CUBIC, EOS, PURE, Bounds, PackageSpec
 
 M = "idaes.models.properties.modular_properties"
 H = "idaes.models.properties.general_helmholtz"
@@ -39,9 +39,16 @@ class Inline:
 
 
 @dataclass(frozen=True)
+class Call:
+    """Build the configuration with epcsaft_package.epcsaft_configuration."""
+
+    kwargs: dict
+
+
+@dataclass(frozen=True)
 class Expanded:
     type_id: str
-    tree: dict
+    tree: dict | Call
 
 
 def type_id(method):
@@ -54,7 +61,7 @@ def type_id(method):
 
 def correlations(spec, d):
     yield "cp_ig", d["cp_ig"]["t_range"]
-    if spec.method not in CUBIC and spec.phases != "V" and store.liquid_data(d):
+    if spec.method not in EOS and spec.phases != "V" and store.liquid_data(d):
         for name in ("psat", "cp_liq", "dens_liq"):
             yield name, d[name]["t_range"]
 
@@ -64,7 +71,9 @@ def default_bounds(spec):
     ranges = [r for d in data for r in correlations(spec, d)]
     lo = max(a for _, (a, _) in ranges)
     hi = min(b for name, (_, b) in ranges if name != "dens_liq")
-    if spec.method not in CUBIC and spec.phases != "V":
+    if spec.method == "epc_saft" and spec.phases == "VL":
+        hi = min(hi, min(d["tc"]["value"] for d in data) - 1.0)
+    if spec.method not in EOS and spec.phases != "V":
         # IDAES shares these bounds with bubble, dew and equilibrium temperatures.
         liquids = [d for d in data if store.liquid_data(d)]
         boiling = [d["tb"]["value"] for d in liquids if "tb" in d]
@@ -76,7 +85,7 @@ def default_bounds(spec):
             hi = max(hi, min(max(boiling) + 50.0, ceiling))
     return Bounds(
         temperature=(lo, max(lo, min(300, hi)), hi),
-        pressure=(5e4, 1e5, 1e7 if spec.method in CUBIC else 1e6),
+        pressure=(5e4, 1e5, 1e7 if spec.method in EOS else 1e6),
         flow=(0, 100, 1000),
     )
 
@@ -250,6 +259,12 @@ def expand(spec: PackageSpec) -> Expanded:
             )
         return Expanded(result.type_id, tree)
 
+    if spec.method == "epc_saft":
+        bounds = _state_bounds(spec, result.bounds)
+        return Expanded(
+            result.type_id, Call(epcsaft_store.package(spec, result.bips, bounds))
+        )
+
     cubic = spec.method in CUBIC
     phases = {}
     for key, cls in (("Liq", "LiquidPhase"), ("Vap", "VaporPhase")):
@@ -309,6 +324,10 @@ def materialize_config(spec_dict):
             return resolve_ref(v.ref)
         if isinstance(v, Units):
             return parse_units(v.expr)
+        if isinstance(v, Call):
+            from .epcsaft_package import epcsaft_configuration
+
+            return epcsaft_configuration(**visit(v.kwargs))
         if isinstance(v, Inline):
             return getattr(eos_activity, v.name)
         if isinstance(v, dict):

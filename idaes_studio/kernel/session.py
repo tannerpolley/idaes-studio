@@ -49,6 +49,7 @@ from idaes_studio.workspace import (
     load_flowsheet,
     save_flowsheet_atomic,
 )
+from idaes_studio.databank.epcsaft_store import property_engines, register_library
 from idaes_studio.workspace.project import project_path
 
 from .builder import build_model
@@ -223,6 +224,7 @@ class KernelSession:
         self.document = load_flowsheet(project_path(self.project_dir, "flowsheet.yaml"))
         self._signature = code_fingerprint(self.project_dir)
         self.struct_hash = compute_struct_hash(self.document, self._signature)
+        register_library()
         self.model = build_model(self.document, self.project_dir)
         self._cache = self._capture(
             self.model, self.document, self.rev, self.state_seq, self.struct_hash
@@ -537,6 +539,7 @@ class KernelSession:
             job_id=self._job_id,
             actor=self._actor,
             timeout_s=req.timeout_s,
+            property_engines=property_engines(self.document),
             **self._metadata(),
         )
         # Keep an unpublished job snapshot. S5 restores values on cancellation,
