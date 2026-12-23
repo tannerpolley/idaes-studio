@@ -26,6 +26,7 @@ from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondi
 from pyomo.contrib.solver.common.util import NoSolutionError
 from pyomo.environ import Objective, value
 
+from idaes_studio.adapters.conserved import branch_error
 from idaes_studio.adapters.snapshots import SnapshotStore
 from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
 from idaes_studio.contracts.mcp_io import SolveRunRecord
@@ -151,6 +152,7 @@ class SolverRuntime:
         self, m, *, options=None, require_duals=False, load_failed_iterate: bool = False
     ):
         self.restoration_rows = 0
+        self.branch_error = None
         self.stage("primary")
         solver = ManagedIpopt(
             on_iterations=self._iterations,
@@ -174,7 +176,11 @@ class SolverRuntime:
         self.iterations = result.extra_info.iteration_count
         if result.solution_status == SolutionStatus.optimal:
             result.solution_loader.load_solution()
-            return "converged"
+            self.branch_error = branch_error(m)
+            if self.branch_error is None:
+                return "converged"
+            self.iterate_recovered = True
+            return "failed"
         if condition == TerminationCondition.interrupted:
             return "cancelled"
         if condition == TerminationCondition.maxTimeLimit:
@@ -224,6 +230,7 @@ class SolverRuntime:
         start = time.monotonic()
         self.deadline = start + timeout_s
         self.stages, self.pareto = [], []
+        self.branch_error = None
         self.restoration_rows = 0
         self.iterate_recovered = False
         self.iterations = self.last_row = self.termination = None
@@ -243,6 +250,12 @@ class SolverRuntime:
                         require_duals=require_duals or mode == "optimize",
                     )
                 )
+                if status == "converged" and (message := branch_error(m)):
+                    # Initializers and continuation read solver results themselves.
+                    status, self.branch_error = "failed", message
+                    restore_checkpoint(m, before)
+                if status == "failed" and self.branch_error:
+                    error = ErrorDetail(code="SOLVE_FAILED", message=self.branch_error)
             except Exception as exc:
                 status = "failed"
                 error = ErrorDetail(

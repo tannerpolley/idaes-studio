@@ -19,7 +19,7 @@ from idaes import logger as idaeslog
 from idaes.core import StateBlockData
 from idaes.core.initialization import BlockTriangularizationInitializer
 from idaes.core.initialization.initializer_base import StoreState
-from idaes.core.util.model_serializer import from_json, to_json
+from idaes.core.util.model_serializer import to_json
 from idaes.models.properties.modular_properties.base.utility import (
     estimate_Tbub,
     estimate_Tdew,
@@ -32,6 +32,7 @@ from pyomo.core.expr.visitor import identify_components, identify_variables
 from pyomo.environ import Block, Constraint, Var, value
 from pyomo.network import Arc, SequentialDecomposition
 
+from idaes_studio.adapters.conserved import restore_specs, run_initializer
 from idaes_studio.adapters.pipeline import _component, _units
 
 from .contracts import TearSummary, UnitInitResult
@@ -44,7 +45,7 @@ def _preserve_specs(block):
     try:
         yield
     finally:
-        from_json(block, sd=state, wts=StoreState)
+        restore_specs(block, state)
 
 
 def _reset_invalid_start(unit):
@@ -73,7 +74,7 @@ def _unit(unit, rt):
     rt.stage(f"recovery:unit_initialize:{uid}")
     errors = []
     for method, initialize in (
-        ("default_initializer", lambda: unit.default_initializer().initialize(unit)),
+        ("default_initializer", lambda: run_initializer(unit.default_initializer(), unit)),
         ("legacy_initialize", lambda: unit.initialize(outlvl=idaeslog.WARNING)),
         (
             "block_triangularization",

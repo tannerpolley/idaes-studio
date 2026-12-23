@@ -38,6 +38,7 @@ from idaes.core.scaling import (
 )
 from idaes.core.solvers.homotopy import homotopy as continue_solution
 from idaes.core.util.model_statistics import degrees_of_freedom
+from idaes_studio.adapters.conserved import run_initializer
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
 from idaes_studio.contracts.mcp_io import ParetoPoint
 from idaes_studio.kernel.checkpoint import (
@@ -89,7 +90,7 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
         initializer = getattr(unit, "default_initializer", None)
         if initializer is not None and strategy != "legacy":
             try:
-                initializer(**options).initialize(unit)
+                run_initializer(initializer(**options), unit)
                 return
             except NotImplementedError:
                 if not hasattr(unit, "initialize"):
@@ -385,7 +386,7 @@ def _sweep(
             if error is None:
                 point.error = ErrorDetail(
                     code="CANCELLED" if result == "cancelled" else "SOLVE_FAILED",
-                    message=rt.termination or result,
+                    message=rt.branch_error or rt.termination or result,
                     details=rt.last_row.model_dump() if rt.last_row else {},
                 )
             restore_checkpoint(m, before)
