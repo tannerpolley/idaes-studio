@@ -163,11 +163,8 @@ function Conditions({
         </select>
       ) : (
         !editable && (
-          <span>
-            Calculated
-            {state && (
-              <em className="values-state"> · {state.toLowerCase()}</em>
-            )}
+          <span className={state ? "values-state" : undefined}>
+            {state ?? "Calculated"}
           </span>
         )
       )}

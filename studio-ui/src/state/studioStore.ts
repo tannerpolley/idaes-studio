@@ -276,8 +276,7 @@ export function valuesLabel(s: StudioState) {
   if (s.paretoPreviewSnapshot) return null;
   if (isStale(s)) return "Out of date";
   if (!isUnverified(s)) return null;
-  if (activeRestoredSnapshot(s)) return "Snapshot (unverified)";
-  return s.lastSolve ? "Not solved" : "Initial values";
+  return activeRestoredSnapshot(s) ? "Snapshot (unverified)" : "Not solved";
 }
 
 /** Record an outcome once, from the live event or the copy kept in the status. */

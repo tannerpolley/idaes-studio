@@ -1,4 +1,4 @@
-import { isTemperatureSpan } from "../utils/specs";
+import { isPackageVariable, isTemperatureSpan } from "../utils/specs";
 import { unitChoices } from "../utils/unitSystem";
 import {
   message,
@@ -77,6 +77,7 @@ export default function SpecFlipPanel({
   engineeringOnly = false,
 }: { engineeringOnly?: boolean } = {}) {
   const model = useStudioStore(visibleProjection);
+  const manifest = useStudioStore((s) => s.manifest);
   const unit = useStudioStore((s) => s.selectedUnitId);
   const unitSystem = useStudioStore((s) => s.unitSystem);
   const rev = useStudioStore((s) => s.rev);
@@ -305,7 +306,11 @@ export default function SpecFlipPanel({
         )}
         {filtered.slice(0, shown).map((v) => {
           const base = unitName(v.units);
-          const choices = isTemperatureSpan(v.name, v.units)
+          const choices = isTemperatureSpan(
+            v.name,
+            v.units,
+            isPackageVariable(v.name, manifest, model),
+          )
             ? [base]
             : unitChoices(v.units, unitSystem);
           const selected = displayUnits[v.name] ?? choices[0];

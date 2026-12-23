@@ -178,7 +178,13 @@ export default function SummaryReport() {
                       {formatQuantity(
                         v.value,
                         v.units,
-                        valueSystem(v.name, v.units, s.unitSystem),
+                        valueSystem(
+                          v.name,
+                          v.units,
+                          s.unitSystem,
+                          s.manifest,
+                          model,
+                        ),
                       )}
                     </td>
                   </tr>
@@ -201,9 +207,7 @@ export default function SummaryReport() {
                 : isUnverified(s)
                   ? activeRestoredSnapshot(s)
                     ? "Not solved (snapshot restored)"
-                    : s.lastSolve
-                      ? "Not solved"
-                      : "Not solved (initial values)"
+                    : "Not solved (unverified)"
                   : "Idle"}
         </p>
         {lastSolve?.message && <p>{lastSolve.message}</p>}

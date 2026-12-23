@@ -6,6 +6,7 @@ import {
   patch,
   showError,
   useStudioStore,
+  visibleProjection,
   type UnitSystem,
 } from "../state/studioStore";
 import {
@@ -54,6 +55,8 @@ function Page() {
   const { controls, paths, focus, data, variables } =
     useInspection("variables");
   const unitSystem = useStudioStore((s) => s.unitSystem);
+  const manifest = useStudioStore((s) => s.manifest);
+  const model = useStudioStore(visibleProjection);
   const locked = useStudioStore(
     (s) =>
       !!(
@@ -79,7 +82,13 @@ function Page() {
       {controls}
       {variables.map((v) => {
         const dual = extra(data ?? null, "variable_duals", v.name);
-        const system = valueSystem(v.name, v.units, unitSystem);
+        const system = valueSystem(
+          v.name,
+          v.units,
+          unitSystem,
+          manifest,
+          model,
+        );
         const status = v.fixed ? "Specified" : "Calculated";
         const bound =
           v.active_bound === "both"

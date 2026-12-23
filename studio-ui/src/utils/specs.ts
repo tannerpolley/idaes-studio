@@ -46,16 +46,39 @@ export function activeProcessSpecs(
   );
 }
 
-/** Kelvin that is a coefficient or a difference, so 0 °C is not its origin. */
-export const isTemperatureSpan = (name: string, units?: string | null) =>
-  unitName(units) === "K" &&
-  /(?:^|[._])coeff(?:_|\[|$)|(?:^|[._])delta_?T(?:_|\[|$)|delta_temperature/.test(
-    name,
+/** The variable itself, without the blocks that own it or its indices. */
+const leafName = (name: string) =>
+  name
+    .replace(/\[[^\]]*\]/g, "")
+    .split(".")
+    .at(-1)!;
+
+/**
+ * Kelvin that is a coefficient or a difference, so 0 °C is not its origin.
+ * A package holds such constants under any name, so there only a variable
+ * named as a temperature is one.
+ */
+export function isTemperatureSpan(
+  name: string,
+  units?: string | null,
+  isPackage = false,
+) {
+  if (unitName(units) !== "K") return false;
+  const leaf = leafName(name);
+  return (
+    /(?:^|_)coeff(?:_|$)|(?:^|_)delta_?T(?:_|$)|delta_temperature/.test(leaf) ||
+    (isPackage && !/^temperature(?:_|$)|^T(?:_|\d|$)/i.test(leaf))
   );
+}
 
 /** The unit system to show a named variable in. */
 export const valueSystem = (
   name: string,
   units: string | null | undefined,
   system: UnitSystem,
-): UnitSystem => (isTemperatureSpan(name, units) ? "SI" : system);
+  manifest: StudioManifest | null = null,
+  model?: ModelProjection | null,
+): UnitSystem =>
+  isTemperatureSpan(name, units, isPackageVariable(name, manifest, model))
+    ? "SI"
+    : system;

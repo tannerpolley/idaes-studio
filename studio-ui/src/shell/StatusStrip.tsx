@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import * as commands from "../state/commands";
+import { openSnapshots, snapshotsOpen } from "../state/navigation";
 import {
   activeRestoredSnapshot,
   isEmptyFlowsheet,
@@ -123,9 +124,9 @@ function current(s: StudioState): Strip | null {
         ? "Snapshot restored · not verified"
         : "Not solved · " +
           (ready
-            ? "initial values"
+            ? "unverified values"
             : s.projection!.dof > 0
-              ? "specifications needed"
+              ? "needs specs"
               : "overconstrained"),
       hint: snapshot ? `Restored “${label(snapshot.name)}”. ${next}` : next,
       action: ready
@@ -148,28 +149,34 @@ export function StatusStrip() {
     </>
   );
   return (
-    // Iterations change several times a second, so only announce settled states.
-    <div className="status-strip" aria-live={s.activeJob ? "off" : "polite"}>
-      {strip &&
-        (strip.action ? (
-          <button
-            className={strip.tone}
-            title={`${strip.text}. ${strip.hint}`}
-            disabled={strip.disabled}
-            onClick={strip.action}
-          >
-            {body}
-          </button>
-        ) : (
-          <span className={strip.tone} title={strip.text}>
-            {body}
-          </span>
-        ))}
+    <div className="status-strip">
+      {/* Iterations change several times a second: announce settled states. */}
+      <div
+        className="status-message"
+        aria-live={s.activeJob ? "off" : "polite"}
+      >
+        {strip &&
+          (strip.action ? (
+            <button
+              className={strip.tone}
+              title={`${strip.text}. ${strip.hint}`}
+              disabled={strip.disabled}
+              onClick={strip.action}
+            >
+              {body}
+            </button>
+          ) : (
+            <span className={strip.tone} title={strip.text}>
+              {body}
+            </span>
+          ))}
+      </div>
       {strip?.snapshots && (
         <button
           className="snapshots-link"
           title="Open saved snapshots"
-          onClick={() => setStudio({ leftRailOpen: true, leftRailTab: "Snapshots" })}
+          aria-expanded={snapshotsOpen(s)}
+          onClick={openSnapshots}
         >
           Snapshots
         </button>

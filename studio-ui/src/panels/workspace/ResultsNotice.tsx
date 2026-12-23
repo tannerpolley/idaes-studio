@@ -1,35 +1,35 @@
 import * as commands from "../../state/commands";
+import { openSnapshots, snapshotsOpen } from "../../state/navigation";
 import {
   isFullySpecified,
   isLocked,
   isStale,
   isUnverified,
-  setStudio,
   useStudioStore,
 } from "../../state/studioStore";
 import { runAction } from "../../shell/MenuBar";
 import { resultsNote } from "./StreamTable";
 import "./workspace.css";
 
-/** Says why the values are not the current solution and offers the next step. */
+/**
+ * Says why the values are not the current solution and offers the next step.
+ * Not a live region: the status strip already announces the same change.
+ */
 export function ResultsNotice() {
   const s = useStudioStore();
   const note = resultsNote(s);
   if (!note) return null;
   // The status strip above already reruns a model that was edited.
-  if (isStale(s))
-    return (
-      <p className="results-note" role="status">
-        {note}
-      </p>
-    );
-  const failed =
-    s.lastSolve?.status === "failed" || s.lastSolve?.status === "infeasible";
+  if (isStale(s)) return <p className="results-note">{note}</p>;
+  const last = s.lastSolve;
+  const failed = last?.status === "failed" || last?.status === "infeasible";
+  // An edit after the failure needs a new run, as the status strip says.
+  const activeFailure = failed && s.rev <= last.rev;
   return (
     <div className="results-note">
-      <span role="status">{note}</span>
+      <span>{note}</span>
       <span className="note-actions" data-no-copy>
-        {failed || !isFullySpecified(s) ? (
+        {activeFailure || !isFullySpecified(s) ? (
           <button
             type="button"
             onClick={() => commands.openResults("Diagnostics")}
@@ -50,7 +50,8 @@ export function ResultsNotice() {
         {!failed && isUnverified(s) && (
           <button
             type="button"
-            onClick={() => setStudio({ leftRailOpen: true, leftRailTab: "Snapshots" })}
+            aria-expanded={snapshotsOpen(s)}
+            onClick={openSnapshots}
           >
             Snapshots
           </button>

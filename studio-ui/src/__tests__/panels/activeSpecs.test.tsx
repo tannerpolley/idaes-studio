@@ -43,6 +43,9 @@ const constants = [
   fixed("fs.water_liq.H2O.temperature_crit", 647.096, "K"),
   fixed("fs.bt_pkg.benzene.temperature_crit", 562.2, "K"),
   fixed("fs.custom_eos.binary_tau", 412.5, "K"),
+  fixed("fs.custom_eos.NRTL_b[water,ethanol]", 0, "K"),
+  fixed("fs.custom_eos.UNIQUAC_b[water,ethanol]", -55.2, "K"),
+  fixed("fs.activity_coeff.water.temperature_crit", 647.1, "K"),
   fixed("fs.hda_rxn.reaction_R1.arrhenius_const", 6.3e10, "1/s"),
 ];
 const projection: ModelProjection = {
@@ -73,7 +76,7 @@ const manifest = {
     { name: "Feed1", type_id: "Feed" },
     { name: "Heater1", type_id: "Heater" },
   ],
-  property_packages: ["water_liq", "bt_pkg", "custom_eos"].map(pkg),
+  property_packages: ["water_liq", "bt_pkg", "custom_eos", "activity_coeff"].map(pkg),
   reaction_packages: [
     { name: "hda_rxn", type_id: "rxn", property_package: "bt_pkg" },
   ],
@@ -93,7 +96,7 @@ afterEach(() => {
 });
 
 const leaked =
-  /Coeff|Critical|Crit\b|Arrhenius|Tau|Water Liq|1414\.4|-42\.98|1687|230\.17|374\.|289\./i;
+  /Coeff|NRTL|UNIQUAC|-273|Critical|Crit\b|Arrhenius|Tau|Water Liq|1414\.4|-42\.98|1687|230\.17|374\.|289\./i;
 
 function rows() {
   const heading = screen.getByRole("heading", {
@@ -151,7 +154,7 @@ it("offers only process specifications for a continuation", () => {
       .map((o) => o.value);
   render(<ContinuationDialog onClose={() => {}} />);
   expect(options()).toHaveLength(equipment.length + 2);
-  expect(options().join()).not.toMatch(/water_liq|bt_pkg|custom_eos|hda_rxn/);
+  expect(options().join()).not.toMatch(/water_liq|bt_pkg|custom_eos|activity_coeff|hda_rxn/);
   cleanup();
   // Without any, it must not fall back to the package constants.
   setStudio({ projection: { ...projection, variables: constants } });
@@ -175,7 +178,20 @@ it("keeps package constants in the expert inspector, in kelvin", async () => {
   );
   expect(container.textContent).toContain("230.17 K");
   expect(container.textContent).toContain("647.13 K");
-  expect(container.textContent).not.toMatch(/1414\.4|-42\.98/);
+  expect(container.textContent).not.toMatch(/1414\.4|-42\.98|-273|139\.35/);
+  // Interaction parameters are differences whatever their name.
+  const value = (name: string) => {
+    const i = projection.variables!.findIndex((v) => v.name === name);
+    return container
+      .querySelectorAll("details")
+      [i].querySelector(".var-value")!.textContent;
+  };
+  expect(value("fs.custom_eos.binary_tau")).toBe("412.5 K");
+  expect(value("fs.custom_eos.NRTL_b[water,ethanol]")).toBe("0 K");
+  expect(value("fs.custom_eos.UNIQUAC_b[water,ethanol]")).toBe("-55.2 K");
+  expect(value("fs.activity_coeff.water.temperature_crit")).toBe(
+    "373.95 °C · 647.1 K",
+  );
   // A critical temperature is a real temperature.
   expect(entry("Water Liq")).toBeTruthy();
   expect(container.textContent).toContain("373.95 °C · 647.1 K");
@@ -191,6 +207,8 @@ it("edits a coefficient in its own unit", () => {
     .map((i) => i.value);
   expect(values[1]).toBe("1687.54");
   expect(values[4]).toBe("373.946");
+  // binary_tau, NRTL_b, UNIQUAC_b, then a real temperature.
+  expect(values.slice(6, 10)).toEqual(["412.5", "0", "-55.2", "373.95"]);
 });
 
 it.each<[string, UnitSystem, string]>([
@@ -205,8 +223,27 @@ it.each<[string, UnitSystem, string]>([
   ["fs.HX.delta_temperature_in[0.0]", "Metric", "298.15 K"],
   ["fs.pkg.H2O.pressure_sat_comp_coeff_B", "Field", "298.15 K"],
   ["fs.pkg.coeff_tau", "Metric", "298.15 K"],
+  // Only the variable's own name counts, not its package or its index.
+  ["fs.activity_coeff.water.temperature_crit", "Metric", "25 °C"],
+  ["fs.F.temperature[a.coeff_b]", "Metric", "25 °C"],
+  ["fs.F.coeff_b[a.temperature]", "Metric", "298.15 K"],
 ])("shows %s in %s", (name, system, text) => {
   expect(formatQuantity(298.15, "K", valueSystem(name, "K", system))).toBe(
     text,
   );
+});
+
+it.each<[string, string]>([
+  ["fs.custom_eos.NRTL_b[water,ethanol]", "298.15 K"],
+  ["fs.custom_eos.UNIQUAC_b[water,ethanol]", "298.15 K"],
+  ["fs.custom_eos.binary_tau", "298.15 K"],
+  ["fs.custom_eos.deltaT_ref", "298.15 K"],
+  ["fs.custom_eos.temperature_ref", "25 °C"],
+  ["fs.custom_eos.T_ref", "25 °C"],
+  ["fs.custom_eos.Tc", "298.15 K"],
+  // The same name on equipment is an ordinary temperature.
+  ["fs.Heater1.binary_tau", "25 °C"],
+])("reads the package parameter %s as %s", (name, text) => {
+  const system = valueSystem(name, "K", "Metric", manifest, projection);
+  expect(formatQuantity(298.15, "K", system)).toBe(text);
 });

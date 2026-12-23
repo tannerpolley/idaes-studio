@@ -93,7 +93,7 @@ export default function ThermalSheet() {
   );
 
   const staleNotice = stale ? (
-    <div className="stale-notice" role="status">
+    <div className="stale-notice">
       Results out of date — edited since last solve
     </div>
   ) : (

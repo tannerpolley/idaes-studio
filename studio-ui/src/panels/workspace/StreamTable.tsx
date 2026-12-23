@@ -32,8 +32,8 @@ export function resultsNote(s: StudioState) {
   if (!isUnverified(s)) return null;
   const snapshot = activeRestoredSnapshot(s);
   return snapshot
-    ? `Restored snapshot “${label(snapshot.name)}”: values are not verified by a solve`
-    : "Not solved: values shown are initial guesses";
+    ? `Restored snapshot “${label(snapshot.name)}”: calculated values are not verified by a solve`
+    : "Not solved: calculated values are not verified by a solve";
 }
 export function duties(s: StudioState) {
   const variables = new Map(

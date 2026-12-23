@@ -126,7 +126,12 @@
   min-width: 0;
   font-size: 12px;
 }
-.status-strip > * {
+.status-message {
+  display: flex;
+  min-width: 0;
+}
+.status-message > *,
+.status-strip > button {
   display: flex;
   align-items: center;
   gap: 6px;

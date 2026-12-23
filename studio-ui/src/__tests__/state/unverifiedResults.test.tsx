@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import type { EdgeProps } from "@xyflow/react";
@@ -11,9 +12,11 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelProjection, StudioManifest } from "../../api/contracts";
 import { api, type Status } from "../../api/http";
+import { FlowsheetCanvas } from "../../canvas/FlowsheetCanvas";
 import { StreamEdge, type StreamFlowEdge } from "../../canvas/StreamEdge";
 import { StreamPopover } from "../../canvas/StreamPopover";
 import ThermalSheet from "../../panels/editor/ThermalSheet";
+import SnapshotsPanel from "../../panels/SnapshotsPanel";
 import StreamsPanel from "../../panels/StreamsPanel";
 import StreamTable from "../../panels/workspace/StreamTable";
 import SummaryReport from "../../panels/workspace/SummaryReport";
@@ -34,10 +37,17 @@ import {
 
 vi.mock("@xyflow/react", async (original) => ({
   ...(await original<typeof import("@xyflow/react")>()),
-  useReactFlow: () => ({ screenToFlowPosition: (p: unknown) => p }),
+  useReactFlow: () => ({
+    screenToFlowPosition: (p: unknown) => p,
+    fitView: () => {},
+  }),
+  ReactFlow: () => null,
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => (
     <foreignObject>{children}</foreignObject>
   ),
+}));
+vi.mock("../../canvas/layoutEngine", () => ({
+  layoutGraph: async () => ({ positions: {}, routes: {} }),
 }));
 
 const outlet = {
@@ -154,9 +164,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const initial = "Not solved: values shown are initial guesses";
+const initial = "Not solved: calculated values are not verified by a solve";
 const restored =
-  "Restored snapshot “Hot Case”: values are not verified by a solve";
+  "Restored snapshot “Hot Case”: calculated values are not verified by a solve";
 const stale = "Results out of date: edited since last solve";
 const failed = "Did not converge: values shown are not a solution";
 const run = { ...solved, rev: 4 };
@@ -174,9 +184,9 @@ const cases: Record<string, Case> = {
   "reopened, never solved": {
     change: {},
     unverified: true,
-    strip: "Not solved · initial values",
+    strip: "Not solved · unverified values",
     note: initial,
-    label: "Initial values",
+    label: "Not solved",
     bar: "Not solved",
   },
   "restored snapshot": {
@@ -190,9 +200,9 @@ const cases: Record<string, Case> = {
   "edited after a restore": {
     change: { restoredSnapshot: snapshot, stateSeq: 8 },
     unverified: true,
-    strip: "Not solved · initial values",
+    strip: "Not solved · unverified values",
     note: initial,
-    label: "Initial values",
+    label: "Not solved",
     bar: "Not solved",
   },
   converged: {
@@ -224,7 +234,7 @@ const cases: Record<string, Case> = {
     unverified: true,
     strip: "1 uncommitted edit",
     note: initial,
-    label: "Initial values",
+    label: "Not solved",
     bar: "Not solved",
   },
   running: {
@@ -232,7 +242,7 @@ const cases: Record<string, Case> = {
     unverified: true,
     strip: "Solving flowsheet",
     note: initial,
-    label: "Initial values",
+    label: "Not solved",
     bar: "Running",
   },
   failed: {
@@ -320,7 +330,7 @@ describe.each(Object.entries(cases))("%s", (name, c) => {
     for (const View of [StreamTable, SummaryReport, StreamsPanel]) {
       const { text, outdated } = shown(View);
       if (c.note) expect(text).toContain(c.note);
-      else expect(text).not.toMatch(/initial guesses|not verified|out of date/);
+      else expect(text).not.toMatch(/not verified|out of date/i);
       if (hasStreams) expect(outdated).toBe(!!c.note);
     }
     const sheet = shown(ThermalSheet);
@@ -329,16 +339,38 @@ describe.each(Object.entries(cases))("%s", (name, c) => {
   });
 
   it.runIf(hasStreams)("is labelled when inspecting an outlet stream", () => {
-    const labels = /initial values|unverified|out of date|not solved/i;
+    const labels = /unverified|out of date|not solved/i;
     const callout = shown(Callout).text,
       popover = shown(Popover).text;
     if (c.label) {
       expect(callout).toContain(c.label);
-      expect(popover).toContain("Calculated · " + c.label.toLowerCase());
+      expect(popover).toContain(c.label);
+      expect(popover).not.toContain("Calculated");
     } else {
       expect(callout + popover).not.toMatch(labels);
       expect(popover).toContain("Calculated");
     }
+  });
+
+  it.runIf(hasStreams)("is marked on the canvas", async () => {
+    const { container } = render(<FlowsheetCanvas />);
+    await act(async () => {});
+    const canvas = container.querySelector("main.canvas")!;
+    expect(canvas.hasAttribute("data-unverified")).toBe(c.unverified);
+    expect(canvas.hasAttribute("data-stale")).toBe(c.label === "Out of date");
+  });
+
+  it.runIf(hasStreams)("never calls the values initial guesses", () => {
+    for (const View of [
+      StatusStrip,
+      StreamTable,
+      SummaryReport,
+      StreamsPanel,
+      ThermalSheet,
+      Callout,
+      Popover,
+    ])
+      expect(shown(View).text).not.toMatch(/initial (values|guess)/i);
   });
 });
 
@@ -379,12 +411,12 @@ describe("the next action", () => {
   });
 
   it.each([
-    [2, "simulate", "Not solved · specifications needed", "Open Diagnostics"],
+    [2, "simulate", "Not solved · needs specs", "Open Diagnostics"],
     [-1, "simulate", "Not solved · overconstrained", "Open Diagnostics"],
     [-1, "optimize", "Not solved · overconstrained", "Open Diagnostics"],
-    [0, "optimize", "Not solved · initial values", "Run Optimization"],
+    [0, "optimize", "Not solved · unverified values", "Run Optimization"],
     // Free variables are what an optimization adjusts.
-    [2, "optimize", "Not solved · initial values", "Run Optimization"],
+    [2, "optimize", "Not solved · unverified values", "Run Optimization"],
   ] as const)("with %i free variables to %s", (dof, mode, text, action) => {
     const solve = vi.spyOn(commands, "solve").mockResolvedValue(undefined);
     setStudio({ projection: { ...projection, dof, mode } });
@@ -409,6 +441,79 @@ describe("the next action", () => {
     }
   });
 
+  it("moves focus into the snapshots and says they are open", async () => {
+    const Drawer = () =>
+      useStudioStore((s) => s.leftRailOpen && s.leftRailTab === "Snapshots") ? (
+        <SnapshotsPanel />
+      ) : null;
+    vi.spyOn(api, "snapshots").mockResolvedValue({ snapshots: [] });
+    render(
+      <>
+        <Drawer />
+        <StatusStrip />
+        <StreamTable />
+      </>,
+    );
+    for (const place of [strip, note]) {
+      act(() => setStudio({ leftRailOpen: true, leftRailTab: "Palette" }));
+      const button = place().getByRole("button", { name: "Snapshots" });
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      // The second click finds the drawer already open.
+      for (let i = 0; i < 2; i++) {
+        button.focus();
+        fireEvent.click(button);
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        await waitFor(() =>
+          expect(document.activeElement).toBe(
+            screen.getByLabelText("Snapshot name"),
+          ),
+        );
+      }
+    }
+  });
+
+  it("announces a state once, without the buttons beside it", () => {
+    render(
+      <>
+        <StatusStrip />
+        <StreamTable />
+        <SummaryReport />
+        <StreamsPanel />
+        <ThermalSheet />
+      </>,
+    );
+    const live = () =>
+      [...document.querySelectorAll('[aria-live], [role="status"]')].map(
+        (el) => [el.getAttribute("aria-live"), el.textContent],
+      );
+    expect(live()).toEqual([["polite", "Not solved · unverified values"]]);
+    act(() => setStudio(cases["edited after a solve"].change));
+    expect(live()).toEqual([["polite", stale]]);
+    act(() => setStudio(cases.running.change));
+    expect(live()).toEqual([["off", "Solving flowsheet"]]);
+  });
+
+  it.each([
+    [0, "simulate", "Run Simulation"],
+    [2, "optimize", "Run Optimization"],
+    [2, "simulate", "Open Diagnostics"],
+  ] as const)(
+    "after an edit past a failure with %i free variables to %s",
+    (dof, mode, action) => {
+      const solve = vi.spyOn(commands, "solve").mockResolvedValue(undefined);
+      setStudio({
+        ...cases.failed.change,
+        rev: 5,
+        projection: { ...projection, rev: 5, dof, mode },
+      });
+      render(<StreamTable />);
+      const buttons = note().getAllByRole("button");
+      expect(buttons.map((b) => b.textContent)).toEqual([action]);
+      fireEvent.click(buttons[0]);
+      expect(solve).toHaveBeenCalledTimes(dof && mode === "simulate" ? 0 : 1);
+    },
+  );
+
   it("sends a failed run to Diagnostics", () => {
     setStudio(cases.failed.change);
     render(<StreamTable />);
@@ -418,6 +523,19 @@ describe("the next action", () => {
         .map((b) => b.textContent),
     ).toEqual(["Open Diagnostics"]);
   });
+});
+
+it("copies that a reopened model is not solved", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  render(<SummaryReport />);
+  screen.getByText("Solver: Not solved (unverified)");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Copy Report" }));
+  });
+  const text = writeText.mock.calls[0][0] as string;
+  expect(text).toContain(initial);
+  expect(text).toContain("Not solved (unverified)");
 });
 
 it("copies the status note without its buttons", async () => {
