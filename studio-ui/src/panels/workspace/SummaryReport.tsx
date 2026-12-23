@@ -27,10 +27,7 @@ export default function SummaryReport() {
     lastSolve = s.paretoPreviewSnapshot ? null : s.lastSolve;
   const energy = duties(s),
     iteration =
-      !s.paretoPreviewSnapshot &&
-      (s.activeJob || (s.solveStatus && lastSolve?.primalInfeasibility != null))
-        ? s.iterations.at(-1)
-        : null;
+      !s.paretoPreviewSnapshot && s.activeJob ? s.iterations.at(-1) : null;
   const specs =
     model?.variables?.filter((v) => v.fixed && !isInternal(v.name)) ?? [];
   const streams = (model?.streams ?? []).filter(

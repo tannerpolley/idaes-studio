@@ -44,15 +44,19 @@ export function stageLabel(stage: string): string {
 
 const TERMINATIONS: Record<string, string> = {
   iterationLimit: "IPOPT reached its iteration limit",
-  maxIterations: "IPOPT reached its iteration limit",
-  maxTimeLimit: "IPOPT reached its time limit",
   locallyInfeasible: "IPOPT found no feasible point nearby",
   provenInfeasible: "IPOPT reported that the model is infeasible",
-  infeasible: "IPOPT reported that the model is infeasible",
-  minStepLength: "IPOPT could not make further progress",
   unbounded: "IPOPT reported that the model is unbounded",
   error: "IPOPT stopped with an error",
   unknown: "IPOPT did not report why it stopped",
+};
+
+/** Outcomes of IDAES continuation; IPOPT's own names never overlap these. */
+const CONTINUATIONS: Record<string, string> = {
+  infeasible: "Continuation could not solve its starting point",
+  minStepLength: "Continuation reached its smallest step before the target",
+  maxEvaluations: "Continuation reached its step limit before the target",
+  other: "Continuation converged only with regularization, so it was not accepted",
 };
 
 /** IPOPT finished normally but Studio's own checks rejected the point. */
@@ -77,6 +81,12 @@ export function solveReason(s: LastSolve): string {
   if (s.status === "cancelled" || s.status === "timeout")
     return "Earlier values were restored.";
   if (s.status === "converged" || !s.termination) return "";
+  // Continuation leaves the values of whichever step it stopped at.
+  if (Object.hasOwn(CONTINUATIONS, s.termination))
+    return (
+      CONTINUATIONS[s.termination] +
+      (restored(s) ? ". The final iterate was saved for diagnosis." : ".")
+    );
   const why = failedChecks(s)
     ? "IPOPT met its convergence criteria, but the result failed the solution checks"
     : Object.hasOwn(TERMINATIONS, s.termination)

@@ -138,7 +138,7 @@ export default function SolverChart() {
   const outcomeDetail =
     lastSolve?.message ||
     error ||
-    (lastSolve?.iterations != null
+    (lastSolve?.iterations != null || lastSolve?.primalInfeasibility != null
       ? "The iteration history of this run is not available."
       : lastSolve?.status === "converged"
         ? "No solver iterations were recorded."

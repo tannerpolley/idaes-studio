@@ -220,6 +220,16 @@ it.each<[string, Partial<SolveFinished>, string, string]>([
     "IPOPT met its convergence criteria, but the result failed the solution checks.",
   ],
   [
+    "stopped during continuation",
+    {
+      status: "failed",
+      termination_condition: "minStepLength",
+      iterations: null,
+    },
+    "Did not converge: values shown are not a solution",
+    "Continuation reached its smallest step before the target.",
+  ],
+  [
     "unknown termination",
     { status: "failed", termination_condition: "licensingProblems" },
     "Did not converge: values shown are not a solution",
@@ -242,6 +252,8 @@ it.each<[string, Partial<SolveFinished>, string, string]>([
     const text = document.body.textContent!;
     if (View !== SolverChart) expect(text).toContain(headline);
     if (View !== StatusStrip) expect(text).toContain(reason);
+    // The rows here disagree with the outcome, so only the outcome may show.
+    expect(text).not.toMatch(/Iteration 42\b/);
     // The report's "Solver" line and chart legend never call it a residual.
     expect(text).not.toMatch(/\bresidual\b/i);
     const sentences = text.match(/[^.:]*values (?:shown|were)[^.:]*/g) ?? [];

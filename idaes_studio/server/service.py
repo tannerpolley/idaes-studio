@@ -69,9 +69,12 @@ def _solve_facts(run):
         and run.error is None
         and (not stopped or run.stages[-1:] == ["primary"])
     )
+    # The record counts only the last IPOPT call, so it is the run's count only
+    # when there was a single one.
+    single = run.stages.count("primary") == 1 and "homotopy" not in run.stages
     return dict(
         termination_condition=run.termination_condition if run.error is None else None,
-        iterations=run.iterations if measured else None,
+        iterations=run.iterations if measured and single else None,
         primal_infeasibility=run.max_residual if measured and not stopped else None,
         iterate_recovered=run.iterate_recovered
         and run.status in ("failed", "infeasible"),
@@ -537,6 +540,7 @@ class StudioService:
 
     async def _complete_job(self, future, output, actor, job_id):
         facts = {}
+        kind = "solve" if output is io.SolveFlowsheetOutput else "initialize"
         try:
             reply = await asyncio.wrap_future(future)
             await self.hub.finish_iterations()
@@ -546,6 +550,11 @@ class StudioService:
             if response.status not in ("cancelled", "timeout"):
                 await self._refresh(actor)
             facts = _solve_facts(getattr(response, "run", None))
+            if response.status == "converged" and not facts.get(
+                "termination_condition"
+            ):
+                # A guided run can stop after preparation, without solving.
+                kind = "initialize"
         except Exception as exc:
             error = (
                 exc.error
@@ -561,7 +570,7 @@ class StudioService:
             job_id=job_id,
             status=response.status,
             error=response.error,
-            kind="solve" if output is io.SolveFlowsheetOutput else "initialize",
+            kind=kind,
             **facts,
         )
         self._log(actor, f"Job {response.status}", job_id=job_id)

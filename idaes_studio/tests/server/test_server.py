@@ -270,7 +270,6 @@ def test_finish_event_reports_the_true_outcome(project):
         def solve(**fields):
             run = post(client, "solve", **fields)["run"]
             event = until(ws, "solve_finished")[-1]
-            print(event.model_dump_json())
             assert (event.job_id, event.status) == (run["job_id"], run["status"])
             assert event.kind == "solve"
             assert (
@@ -327,6 +326,32 @@ def test_finish_event_reports_the_true_outcome(project):
         assert event.status == "converged" and event.error is None
         described(run, event)
 
+        # A second IPOPT call polishes the result, so no single count is the run's.
+        guided = dict(pipeline="guided")
+        run, event = solve(
+            **guided, options={"studio_recovery": {"stages": ["solve"]}}
+        )
+        assert event.status == "converged" and event.kind == "solve"
+        assert run["stages"].count("primary") == 2 and event.iterations is None
+        assert event.primal_infeasibility == run["max_residual"]
+
+        # Preparation alone is not a solution of the edited model.
+        edit(dict(op="set_spec", target="x", value=16))
+        post(
+            client,
+            "solve",
+            **guided,
+            options={"studio_recovery": {"stages": ["unit_initialize"]}},
+        )
+        event = until(ws, "solve_finished")[-1]
+        assert event.status == "converged" and event.kind == "initialize"
+
+        # A real timeout, before the solver can finish.
+        run = post(client, "solve", pipeline="direct", timeout_s=0.001)["run"]
+        event = until(ws, "solve_finished")[-1]
+        assert event.status == run["status"] == "timeout"
+        assert event.primal_infeasibility is None and not event.iterate_recovered
+
         # New values at the same revision: the outcome is no longer current.
         name = post(client, "snapshots", action="save")["snapshots"][0]["name"]
         post(client, "snapshots", action="restore", name=name)
@@ -361,7 +386,8 @@ def test_finish_event_omits_facts_that_do_not_describe_the_solve():
     assert facts["iterations"] is None and facts["primal_infeasibility"] is None
     assert not facts["iterate_recovered"]
     # A later converged run may still carry the flag of a failed earlier attempt.
-    facts = _solve_facts(run.model_copy(update={"status": "converged"}))
+    solved = dict(status="converged", stages=["precheck", "primary"])
+    facts = _solve_facts(run.model_copy(update=solved))
     assert facts["iterations"] == 7 and not facts["iterate_recovered"]
 
 
