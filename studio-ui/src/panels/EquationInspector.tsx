@@ -19,6 +19,7 @@ import {
   visibleProjection,
   showError,
   setStudio,
+  isStale,
 } from "../state/studioStore";
 import { SourceLink } from "./ProjectFilesPanel";
 
@@ -109,6 +110,7 @@ const statuses = ["All", "Specified", "Calculated", "At a Limit"] as const;
 
 export function useInspection(target: Target) {
   const unit = useStudioStore((s) => s.selectedUnitId);
+  const stale = useStudioStore(isStale);
   const focus = useStudioStore((s) =>
     target === "variables" ? s.variableFocus : s.equationFocus,
   );
@@ -191,8 +193,14 @@ export function useInspection(target: Target) {
     : (result?.total ?? 0);
   const controls = (
     <div className="inspection-controls">
+      {stale && (
+        <div className="stale-notice" role="status">
+          Results out of date — edited since last solve
+        </div>
+      )}
       {focus ? (
         <button
+          type="button"
           onClick={() =>
             setStudio(
               target === "variables"
@@ -220,6 +228,7 @@ export function useInspection(target: Target) {
             <div className="inspection-options">
               {statuses.map((s) => (
                 <button
+                  type="button"
                   key={s}
                   aria-pressed={status === s}
                   onClick={() => {
@@ -245,12 +254,17 @@ export function useInspection(target: Target) {
             </label>
           )}
           <div className="line">
-            <button disabled={!offset} onClick={() => move(offset - limit)}>
+            <button
+              type="button"
+              disabled={!offset}
+              onClick={() => move(offset - limit)}
+            >
               Previous
             </button>
             {total ? offset + 1 : 0}–{Math.min(offset + limit, total)} of{" "}
             {total}
             <button
+              type="button"
               disabled={offset + limit >= total}
               onClick={() => move(offset + limit)}
             >
@@ -292,18 +306,23 @@ export default function EquationInspector() {
   return <Page key={useInspectionKey("equations")} />;
 }
 function Page() {
-  const { controls, paths, data, equations } = useInspection("equations");
+  const { controls, paths, focus, data, equations } =
+    useInspection("equations");
   return (
     <div className="sp inspection">
       {controls}
       {equations.map((e) => {
         const body = extra(data ?? null, "equation_bodies", e.name);
         return (
-          <details key={e.name} className="entry" open>
+          <details
+            key={e.name}
+            className={"entry" + (focus === e.name ? " focused" : "")}
+            open
+          >
             <summary>
               <strong>{paths ? e.name : qualified(e.name)}</strong>{" "}
               {!e.active && "Inactive"}{" "}
-              <span>
+              <span className="eq-residual">
                 Residual{" "}
                 {e.residual == null
                   ? "—"
@@ -329,12 +348,18 @@ function VariableChips({ names, paths }: { names: string[]; paths: boolean }) {
   return (
     <div className="inspection-links">
       {(all ? names : names.slice(0, 12)).map((name) => (
-        <button key={name} onClick={() => showVariable(name)}>
+        <button
+          type="button"
+          key={name}
+          onClick={() => showVariable(name)}
+        >
           {paths ? name : qualified(name)}
         </button>
       ))}
       {!all && names.length > 12 && (
-        <button onClick={() => expand(true)}>+{names.length - 12} more</button>
+        <button type="button" onClick={() => expand(true)}>
+          +{names.length - 12} more
+        </button>
       )}
     </div>
   );

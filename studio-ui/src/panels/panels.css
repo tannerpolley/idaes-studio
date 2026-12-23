@@ -5,7 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sp h3 {
-  margin: 18px 0 6px;
+  margin: 16px 0 6px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
@@ -43,10 +43,10 @@
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 4px;
   width: 100%;
-  height: 30px;
-  padding: 4px 7px;
+  height: 28px;
+  padding: 3px 6px;
   min-width: 0;
 }
 .sp label input {
@@ -65,6 +65,7 @@
   padding: 4px 7px;
   text-align: left;
   line-height: 1.3;
+  border-radius: 4px;
 }
 .sp button {
   border-color: var(--border);
@@ -130,6 +131,17 @@
   color: var(--ink);
   background: var(--accent);
 }
+.sp .stale-notice {
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--uc);
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--uc);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
 .sp .review {
   position: sticky;
   top: 0;
@@ -137,7 +149,7 @@
   border: 1px solid var(--border);
   padding: 10px;
   margin-top: 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   z-index: 1;
 }
 .sp .review .line {
@@ -244,7 +256,7 @@
 .sp.agent-modal {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
   color: var(--text);
   width: min(475px, 94vw);
   padding: 20px;
@@ -271,35 +283,147 @@
   margin: 5px 7px 5px 0;
   accent-color: var(--accent);
 }
+.sp.specifications {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: 0;
+}
+.specifications .spec-body {
+  flex: 1 0 auto;
+  padding-bottom: 12px;
+}
 .specifications h3:first-child {
   margin-top: 0;
 }
 .specifications input[type="search"] {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
-.specifications .entry strong {
+.specifications .spec-row {
+  padding: 4px 0;
+  display: grid;
+  gap: 2px;
+}
+.specifications .spec-row.has-draft {
+  border-left: 2px solid var(--accent);
+  padding-left: 6px;
+}
+.specifications .spec-head {
+  min-height: 24px;
+  gap: 6px;
+}
+.specifications .spec-head strong {
+  flex: 1;
+  min-width: 0;
   font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.specifications .line > select {
-  width: 105px;
+.specifications .spec-head select {
+  width: 92px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 11.5px;
   flex-shrink: 0;
 }
-.specifications .line + .line {
-  margin-top: 4px;
+.specifications .spec-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
 }
-.specifications .spec-values {
+.specifications .spec-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px auto;
+  gap: 4px;
+  align-items: center;
+}
+.specifications .spec-controls input,
+.specifications .spec-controls select {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+  margin: 0;
+}
+.specifications .spec-controls input[aria-invalid="true"] {
+  border-color: var(--uc);
+}
+.specifications .spec-limits-toggle {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.specifications .spec-limits-toggle.has-bounds,
+.specifications .spec-limits-toggle[aria-expanded="true"] {
+  color: var(--text);
+}
+.specifications .spec-limits {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 3px;
 }
-.specifications .spec-values select {
-  margin: 3px 0;
-  min-width: 82px;
-  flex: 0 0 auto;
+.specifications .spec-limits[hidden] {
+  display: none;
+}
+.specifications .spec-limits label {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+}
+.specifications .spec-limits input {
+  height: 24px;
+  padding: 0 6px;
+  margin: 0;
+}
+.specifications .spec-warn {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.specifications .spec-toggles {
+  margin-top: 8px;
+  display: grid;
+  gap: 2px;
+}
+.specifications .review.spec-commit-bar {
+  position: sticky;
+  bottom: 0;
+  top: auto;
+  margin: auto -12px 0;
+  padding: 8px 12px;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--raised);
+  z-index: 2;
+}
+.specifications .spec-commit-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.specifications .review.spec-commit-bar .line {
+  margin-top: 6px;
+}
+.specifications .review.spec-commit-bar button {
+  min-height: 26px;
+  padding: 3px 10px;
 }
 .specifications input[type="number"] {
   font-family: inherit;
-  padding: 4px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
 }
 .specifications input::-webkit-inner-spin-button {
   appearance: none;
@@ -321,7 +445,7 @@
   float: right;
   color: var(--muted);
   background: var(--raised);
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 1px 5px;
   font-size: 11px;
 }

@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
   fireEvent,
   waitFor,
 } from "@testing-library/react";
-import { initialState, setStudio } from "../../state/studioStore";
+import {
+  initialState,
+  setStudio,
+  useStudioStore,
+} from "../../state/studioStore";
 import editor from "../../panels/editor";
 import { StreamPopover } from "../../canvas/StreamPopover";
 import { api } from "../../api/http";
@@ -186,5 +191,113 @@ it("connects an open inlet to a free outlet using an unused stream name", () => 
         destination: arc.destination,
       },
     ],
+  });
+});
+
+it("formats ThermalSheet KPIs with unit conversion, hides unsolved 0 kW, shows stale notice, and jumps to Diagnostics", () => {
+  setStudio({
+    selectedUnitId: "H101",
+    unitSystem: "Metric",
+    rev: 4,
+    resultsRev: null,
+    solveStatus: null,
+    projection: {
+      ...projection,
+      rev: 4,
+      topology: {
+        units: [
+          {
+            name: "H101",
+            type_id: "Heater",
+            kpis: { T: 310, P: 2500000, Q: 0 },
+          },
+        ],
+        arcs: [],
+      },
+      variables: [
+        { name: energy.variable, value: 0, fixed: false, units: "W" },
+      ],
+    },
+    diagnostics: {
+      dof: 1,
+      unit_overlays: {
+        H101: { uc: ["fs.H101.T"], oc: [] },
+      },
+    },
+  });
+  const Thermal = editor["Thermal & Results"];
+  render(<Thermal />);
+  expect(screen.getByText("36.85 °C")).toBeTruthy();
+  expect(screen.getByText("25.0 bar")).toBeTruthy();
+  expect(screen.queryByText(/0 kW/)).toBeNull();
+  expect(screen.getByText("Heat Duty · —")).toBeTruthy();
+
+  act(() => setStudio({ resultsRev: 3 }));
+  expect(
+    screen.getByText("Results out of date — edited since last solve"),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Underconstrained · 1" }));
+  expect(useStudioStore.getState()).toMatchObject({
+    activeCenterTab: "Results & Reports",
+    activeResultSection: "Diagnostics",
+  });
+});
+
+it("links packages to thermodynamics and routes Delete Equipment through deleteItems", async () => {
+  const fetchSpy = vi
+    .fn()
+    .mockResolvedValue(new Response("specs:\n  - target: fs.H101.heat_duty[0]\n"));
+  vi.stubGlobal("fetch", fetchSpy);
+  setStudio({
+    selectedUnitId: "H101",
+    manifest: {
+      ...projection,
+      units: units.map((u) =>
+        u.name === "H101" ? { ...u, property_package: "hda_vle" } : u,
+      ),
+    },
+  });
+  const General = editor.General;
+  render(<General />);
+  fireEvent.click(screen.getByRole("button", { name: "HDA Vapor–Liquid" }));
+  expect(useStudioStore.getState().activeCenterTab).toBe(
+    "Compounds & Thermodynamics",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete Equipment" }));
+  await waitFor(() =>
+    expect(api.patch).toHaveBeenCalledWith({
+      expected_rev: 3,
+      ops: [
+        { op: "remove_spec", target: "fs.H101.heat_duty[0]" },
+        { op: "remove_arc", name: "a01" },
+        { op: "remove_unit", name: "H101" },
+      ],
+    }),
+  );
+  expect(useStudioStore.getState().selectedUnitId).toBeNull();
+});
+
+it("navigates to connected streams and equipment from ConnectionsSheet", () => {
+  setStudio({ selectedUnitId: "H101" });
+  render(<editor.Connections />);
+  fireEvent.click(screen.getByRole("button", { name: "Stream 1" }));
+  expect(useStudioStore.getState()).toMatchObject({
+    activeCenterTab: "Flowsheet",
+    selectedArcId: "a01",
+    activeRightTab: "Inlet / Outlet Streams",
+    inspectorOpen: true,
+  });
+
+  act(() => setStudio({ selectedUnitId: "H101", selectedArcId: null }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Toluene Feed · Outlet" }),
+  );
+  expect(useStudioStore.getState()).toMatchObject({
+    activeCenterTab: "Flowsheet",
+    selectedUnitId: "T_FEED",
+    activeRightTab: "Calculation Parameters",
+    inspectorOpen: true,
   });
 });
