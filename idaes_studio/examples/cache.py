@@ -42,6 +42,8 @@ def cache_dir(id):
 def _key(recipe):
     data = asdict(recipe)
     data.pop("category", None)
+    if not recipe.solver_options:
+        del data["solver_options"]
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 

@@ -12,8 +12,9 @@
 #################################################################################
 """Verify gallery isolation, solve provenance and transactional project changes."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 import gzip
+from hashlib import sha256
 import json
 import subprocess
 import sys
@@ -22,7 +23,10 @@ import time
 import pytest
 
 from idaes_studio.examples import catalog, cache, ecosystem
-from idaes_studio.workspace import init_project
+from idaes_studio.contracts.kernel_msgs import KernelRequest
+from idaes_studio.kernel.session import KernelSession
+from idaes_studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.workspace import init_project, load_flowsheet
 
 
 @pytest.mark.unit
@@ -59,6 +63,93 @@ assert not {"watertap","prommis","idaes_examples"}.intersection(sys.modules)
         ],
         check=True,
     )
+
+
+def _call(session, method, **params):
+    reply = session.handle(
+        KernelRequest(type="request", request_id=method, method=method, params=params)
+    )
+    assert reply.ok, reply.error
+    return reply.result
+
+
+@pytest.mark.unit
+def test_solver_options_change_only_their_own_cache_key():
+    """Adding the field must not discard the cached solutions of other examples."""
+    for recipe in catalog.recipes():
+        data = asdict(recipe)
+        del data["category"], data["solver_options"]
+        before = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+        assert (cache._key(recipe) == before) is (not recipe.solver_options), recipe.id
+
+
+@pytest.mark.component
+def test_user_solver_options_override_the_example(tmp_path, monkeypatch):
+    recipe = replace(
+        catalog.CORE[1], solver_options={"bound_push": 1e-10, "max_iter": 200}
+    )
+    catalog.stage(recipe, tmp_path)
+    used = []
+
+    def primary(self, m, *, options=None, **kwargs):
+        used.append(options)
+        return "converged"
+
+    monkeypatch.setattr(SolverRuntime, "primary", primary)
+    session = KernelSession(tmp_path)
+    try:
+        _call(session, "solve_flowsheet", pipeline="direct")
+        _call(
+            session, "solve_flowsheet", pipeline="direct", options={"bound_push": 1e-4}
+        )
+        saved = {"bound_push": 1e-6, "max_iter": 200}
+        _call(
+            session,
+            "apply_flowsheet_patch",
+            expected_rev=session.rev,
+            ops=[dict(op="update_solver_config", config={"options": saved})],
+        )
+    finally:
+        session.close()
+    session = KernelSession(tmp_path)
+    try:
+        _call(session, "solve_flowsheet", pipeline="direct")
+    finally:
+        session.close()
+    assert used == [recipe.solver_options, {"bound_push": 1e-4, "max_iter": 200}, saved]
+
+
+@pytest.mark.integration
+def test_phosphorus_removal_keeps_its_solved_start(tmp_path):
+    """IPOPT must not push the near-zero reaction rates away from the solution.
+
+    The direct pipeline leaves out Studio's scaling step, which WaterTAP 1.8 reactors
+    can stop with an error of their own.
+    """
+    pytest.importorskip("watertap")
+    recipe = next(r for r in catalog.recipes() if r.id == "asm2d_flowsheet")
+    catalog.stage(recipe, tmp_path)
+    assert load_flowsheet(tmp_path).solver == {"options": recipe.solver_options}
+    session = KernelSession(tmp_path)
+    try:
+        # Studio scales an opened example without initializing it. The scaler compares
+        # these with zero, which Pyomo refuses for an expression of parameters.
+        stoichiometry = session.model.fs.rxn_props.rate_reaction_stoichiometry
+        assert all((c == 0) in (True, False) for c in stoichiometry.values())
+        for method, params in (
+            ("initialize_flowsheet", {}),
+            ("solve_flowsheet", {"pipeline": "direct"}),
+        ):
+            result = _call(session, method, timeout_s=120, **params)
+            assert result["status"] == "converged", result
+        treated = session.model.fs.Treated
+        # Treated water in WaterTAP 1.8.0 test_asm2d_flowsheet.py, at its tolerance.
+        assert treated.flow_vol[0].value == pytest.approx(0.20921, rel=1e-4)
+        for component, expected in (("S_NH4", 1.3076e-5), ("S_PO4", 9.4822e-4)):
+            concentration = treated.conc_mass_comp[0, component].value
+            assert concentration == pytest.approx(expected, rel=1e-4)
+    finally:
+        session.close()
 
 
 @pytest.mark.integration
