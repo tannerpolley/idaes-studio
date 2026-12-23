@@ -136,6 +136,7 @@ export function PackageEditor({
           <CompoundPicker
             info={info}
             helmholtzOnly={draft.method === "helmholtz"}
+            epcSaft={draft.method === "epc_saft"}
             nameOf={nameOf}
             onResults={remember}
             selected={draft.components}
@@ -171,7 +172,11 @@ export function PackageEditor({
               <label>
                 Phases
                 <select
-                  value={draft.phases ?? method.phases[0]}
+                  value={
+                    draft.phases && method.phases.includes(draft.phases)
+                      ? draft.phases
+                      : method.phases[0]
+                  }
                   onChange={(e) =>
                     setDraft({
                       ...draft,
@@ -181,7 +186,7 @@ export function PackageEditor({
                 >
                   {method.phases.map((p) => (
                     <option key={p} value={p}>
-                      {phases[p]}
+                      {phases[p] ?? p}
                     </option>
                   ))}
                 </select>
@@ -191,7 +196,11 @@ export function PackageEditor({
               <label>
                 State basis
                 <select
-                  value={draft.state ?? method.states[0]}
+                  value={
+                    draft.state && method.states.includes(draft.state)
+                      ? draft.state
+                      : method.states[0]
+                  }
                   onChange={(e) =>
                     setDraft({
                       ...draft,
@@ -201,7 +210,7 @@ export function PackageEditor({
                 >
                   {method.states.map((s) => (
                     <option key={s} value={s}>
-                      {states[s]}
+                      {states[s] ?? s}
                     </option>
                   ))}
                 </select>
@@ -216,6 +225,7 @@ export function PackageEditor({
             />
           )}
           <InteractionTable
+            method={draft.method}
             nameOf={nameOf}
             rows={previous?.bips ?? []}
             sources={info.sources}

@@ -1,5 +1,10 @@
 import { NumberField } from "./RangeFields";
-import type { BipRecord, BipRow, SourceInfo } from "../../api/databank";
+import type {
+  BipRecord,
+  BipRow,
+  MethodId,
+  SourceInfo,
+} from "../../api/databank";
 import { sourceLabel } from "./labels";
 const headers = {
   kij: "kᵢⱼ",
@@ -11,12 +16,14 @@ const headers = {
 };
 type Field = keyof typeof headers;
 export function InteractionTable({
+  method,
   nameOf,
   rows,
   overrides,
   sources,
   onChange,
 }: {
+  method?: MethodId;
   nameOf: (id: string) => string;
   rows: BipRow[];
   overrides: BipRecord[];
@@ -78,7 +85,11 @@ export function InteractionTable({
                           </>
                         ) : (
                           cell.origin === "default" && (
-                            <small>Not in databank — treated as ideal</small>
+                            <small>
+                              {method === "epc_saft"
+                                ? "No sourced value, using 0"
+                                : "Not in databank — treated as ideal"}
+                            </small>
                           )
                         )}
                       </td>
