@@ -130,10 +130,13 @@ undecided. The check does not compare duty, enthalpy or density.
 - A pure compound cannot boil or condense in a package with both phases,
   because temperature and pressure do not fix the vapor fraction.
 - At an azeotrope the equations hardly determine the vapor fraction of a liquid
-  stream. In an exported script, a feed of the example at 3 bar shows 0.0016
-  instead of 0. Use **Check against Engine** in Studio for such streams. A feed
-  at an azeotrope can also fail to initialize, for example 1-propanol and toluene
-  with a 1-propanol mole fraction of 0.7 at 1 atm.
+  stream. For the example at 3 bar, an exported script shows 2.4e-6 instead of 0
+  for the second feed. It shows 0.0016 if the package has 353 K as its nominal
+  temperature. Use **Check against Engine** in Studio for such streams. A solve
+  with a feed near an azeotrope can also fail, for example the example at 2.5 bar
+  or 1-propanol and toluene with a 1-propanol mole fraction of 0.7 at 1 atm.
+- A first solve cannot initialize some compounds in traces, such as a mole
+  fraction of 1e-9. Use **Recover & Solve** for the first solve.
 - Temperatures must stay within the heat capacity data of every compound. The
   solve fails outside this range.
 - **Run** starts from the last solution. If that fails, it initializes the
