@@ -16,6 +16,7 @@ import {
   qualified,
   unitName,
 } from "../utils/engineeringFormat";
+import { fixedLimitViolation } from "../utils/limitWarnings";
 import { valueSystem } from "../utils/specs";
 import {
   Dual,
@@ -90,8 +91,14 @@ function Page() {
           model,
         );
         const status = v.fixed ? "Specified" : "Calculated";
-        const bound =
-          v.active_bound === "both"
+        const violation = v.fixed
+          ? fixedLimitViolation(v.value, v.lb, v.ub)
+          : null;
+        const bound = violation
+          ? violation.side === "above"
+            ? "Above upper limit"
+            : "Below lower limit"
+          : v.active_bound === "both"
             ? "At both limits"
             : v.active_bound === "lb"
               ? "At lower limit"

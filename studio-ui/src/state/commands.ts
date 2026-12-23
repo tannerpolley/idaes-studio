@@ -1,5 +1,6 @@
 import { api, sessionToken } from "../api/http";
 import {
+  applyPatchWarnings,
   patch,
   refreshModel,
   refreshStatus,
@@ -119,6 +120,7 @@ async function historyEdit(action: "undo" | "redo") {
   return withPending(action === "undo" ? "Undoing…" : "Redoing…", async () => {
     const result = await api[action]();
     if (!result.ok) throw Error(result.errors?.[0]?.message ?? "Edit failed");
+    applyPatchWarnings(result.warnings);
     scheduleStatus();
     await refreshModel();
     return result;
@@ -152,9 +154,12 @@ export async function saveSnapshot(name?: string) {
 export async function restoreSnapshot(name: string) {
   return withPending("Restoring snapshot…", async () => {
     const result = await api.snapshots({ action: "restore", name });
+    setStudio({ announcedLimitWarnings: [] });
     await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
     setStudio((s) => ({
-      notice: { text: "Snapshot restored" },
+      ...(s.notice?.source === "limit_warnings"
+        ? {}
+        : { notice: { text: "Snapshot restored" } }),
       restoredSnapshot: { name, rev: s.rev, stateSeq: s.stateSeq },
     }));
     return result;
@@ -174,11 +179,14 @@ export async function reloadWorkspace() {
     if (!response.ok) {
       throw new Error(response.status + " " + (await response.text()));
     }
+    setStudio({ announcedLimitWarnings: [] });
     await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
-    setStudio({
-      notice: { text: "Workspace reloaded" },
+    setStudio((s) => ({
+      ...(s.notice?.source === "limit_warnings"
+        ? {}
+        : { notice: { text: "Workspace reloaded" } }),
       restoredSnapshot: null,
-    });
+    }));
   });
 }
 

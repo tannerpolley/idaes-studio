@@ -22,6 +22,7 @@ from idaes.core.scaling import (
     get_scaling_factor,
     set_scaling_factor,
 )
+from idaes_studio.limits import fixed_limit_violation, format_limit_warning
 from idaes_studio.workspace import parse_units
 
 from .own_scaling import drop_own_scaling
@@ -177,16 +178,6 @@ def _optimize(model, opt, hooks, state):
     state.objective = True
 
 
-# IDAES derives pressure, duty and molar enthalpy from base units.
-_UNIT_NAMES = {
-    "None": "",
-    "dimensionless": "",
-    "kg/m/s**2": " Pa",
-    "kg*m**2/s**3": " W",
-    "kg*m**2/mol/s**2": " J/mol",
-}
-
-
 def limit_warnings(model, doc):
     """Describe each specified variable that is fixed outside its bounds or domain."""
     targets = {}
@@ -199,20 +190,10 @@ def limit_warnings(model, doc):
         if not obj.fixed or obj.value is None:
             continue
         lower, upper = obj.bounds
-        if lower is not None and obj.value < lower:
-            side, kind, limit = "below", "lower", lower
-        elif upper is not None and obj.value > upper:
-            side, kind, limit = "above", "upper", upper
-        else:
+        violation = fixed_limit_violation(obj.value, lower, upper)
+        if violation is None:
             continue
-        if isclose(obj.value, limit, rel_tol=1e-12):
-            continue
-        units = str(obj.get_units())
-        units = _UNIT_NAMES.get(units, f" {units}")
-        warnings.append(
-            f"{name} is fixed at {obj.value:.12g}{units}, "
-            f"{side} its {kind} limit of {limit:.12g}{units}."
-        )
+        warnings.append(format_limit_warning(name, violation, obj.get_units()))
     return warnings
 
 

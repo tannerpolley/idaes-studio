@@ -18,8 +18,31 @@ from hashlib import sha1
 import json
 import re
 
+from ..limits import (
+    FIXED_OUT_OF_BOUNDS_CODE,
+    fixed_limit_violation,
+    format_limit_unit,
+)
 from .contracts import AdvisorIssue, AdvisorReport, EvidenceMetric, RemediationAction
 from .mapping import owner_of, unit_label
+
+_QUANTITY_LABELS = {
+    "pressure": "Pressure",
+    "enth_mol": "Molar enthalpy",
+    "flow_mol": "Molar flow",
+    "flow_mass": "Mass flow",
+    "flow_vol": "Volumetric flow",
+    "temperature": "Temperature",
+    "heat_duty": "Heat duty",
+    "vapor_frac": "Vapor fraction",
+    "deltaP": "Pressure drop",
+    "mole_frac_comp": "Mole fraction",
+    "mass_frac_comp": "Mass fraction",
+    "split_fraction": "Split fraction",
+    "work_mechanical": "Mechanical work",
+    "efficiency_isentropic": "Isentropic efficiency",
+    "ratioP": "Pressure ratio",
+}
 
 _CHECKS = {
     "structural": "Model structure",
@@ -63,6 +86,14 @@ def _refs(variables=(), equations=()):
         for k, names in (("variable", variables), ("equation", equations))
         for n in names
     ]
+
+
+def _quantity_label(name):
+    leaf = re.sub(r"\[[^\]]*\]", "", name).rsplit(".", 1)[-1]
+    if leaf in _QUANTITY_LABELS:
+        return _QUANTITY_LABELS[leaf]
+    text = re.sub(r"\s+", " ", leaf.replace("_", " ")).strip()
+    return (text[0].upper() + text[1:]) if text else "Input"
 
 
 def build_advice(report, projection, document, latest_recovery, depth):
@@ -280,6 +311,104 @@ def build_advice(report, projection, document, latest_recovery, depth):
             global_actions.append(action("rescale_flowsheet"))
         for item in report.scaling.large_residuals:
             residuals[owner(item.name)].append((abs(item.value), item.name))
+
+    variables_by_name = {v.name: v for v in projection.variables}
+    oob_vars = []
+    seen_oob = set()
+    for warning in report.warnings:
+        if warning.code != FIXED_OUT_OF_BOUNDS_CODE:
+            continue
+        for name in warning.components:
+            v = variables_by_name.get(name) or variables.get(name.removeprefix("fs."))
+            if v is None or v.name in seen_oob:
+                continue
+            seen_oob.add(v.name)
+            oob_vars.append(v)
+
+    for v in oob_vars:
+        if not v.fixed or v.value is None:
+            continue
+        violation = fixed_limit_violation(v.value, v.lb, v.ub)
+        if violation is None:
+            continue
+        u = format_limit_unit(v.units)
+        val_str = f"{violation.value:.12g}{u}"
+        lim_str = f"{violation.limit:.12g}{u}"
+        lb, ub = violation.lower, violation.upper
+        consistent_bounds = lb is None or ub is None or lb <= ub
+        if not consistent_bounds:
+            explanation = (
+                f"Fixed at {val_str}, {violation.side} the {violation.kind} limit of {lim_str}. "
+                f"The lower limit ({lb:.12g}{u}) exceeds the upper limit ({ub:.12g}{u}); "
+                "adjust the variable bounds before setting a value."
+            )
+        elif lb is not None and ub is not None:
+            explanation = (
+                f"Fixed at {val_str}, {violation.side} the {violation.kind} limit of {lim_str}. "
+                f"Enter a value between {lb:.12g}{u} and {ub:.12g}{u} in Calculation Parameters."
+            )
+        elif violation.kind == "lower":
+            explanation = (
+                f"Fixed at {val_str}, below the lower limit of {lim_str}. "
+                f"Enter a value of at least {lim_str} in Calculation Parameters."
+            )
+        else:
+            explanation = (
+                f"Fixed at {val_str}, above the upper limit of {lim_str}. "
+                f"Enter a value of at most {lim_str} in Calculation Parameters."
+            )
+        evidence = [
+            EvidenceMetric(
+                label="Fixed value",
+                value=violation.value,
+                display=val_str,
+                threshold=f"{'Lower' if violation.kind == 'lower' else 'Upper'} limit {lim_str}",
+            )
+        ]
+        if lb is not None and ub is not None and lb <= ub:
+            evidence.append(
+                EvidenceMetric(
+                    label="Valid range",
+                    value=None,
+                    display=f"{lb:.12g}{u} to {ub:.12g}{u}",
+                    threshold=None,
+                )
+            )
+        actions = []
+        if consistent_bounds and not (
+            violation.side == "below" and violation.limit == 0
+        ):
+            params = dict(
+                unfix_target=None,
+                fix_target=v.name.removeprefix("fs."),
+                fix_value=violation.limit,
+                units=None,
+            )
+            actions.append(
+                RemediationAction(
+                    action_id=identifier("flip_spec", params),
+                    kind="flip_spec",
+                    title=f"Set to {violation.kind} limit",
+                    description=(
+                        f"Set this specification to {lim_str}, "
+                        "or edit it to another value in Calculation Parameters."
+                    ),
+                    params=dict(kind="flip_spec", **params),
+                    risk="changes_specs",
+                    requires_confirmation=True,
+                    rollback="undo",
+                )
+            )
+        add(
+            "fixed_out_of_bounds",
+            f"{_quantity_label(v.name)} fixed {violation.side} {violation.kind} limit",
+            explanation,
+            owner(v.name),
+            severity="critical",
+            refs=_refs(variables=[v.name]),
+            evidence=evidence,
+            actions=actions,
+        )
 
     for loc, group in grouped(
         v for v in variables.values() if v.active_bound and not v.fixed

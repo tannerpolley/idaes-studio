@@ -74,6 +74,14 @@
   width: 90px;
   margin: 0;
 }
+.sp.stream-conditions .condition input[aria-invalid="true"] {
+  border-color: var(--uc);
+}
+.sp.stream-conditions .spec-warn {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.3;
+}
 .stream-conditions .values-state {
   color: var(--uc);
 }

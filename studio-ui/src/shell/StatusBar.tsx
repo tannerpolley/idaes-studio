@@ -8,6 +8,7 @@ import {
 import { unitSystemLabels } from "../utils/unitSystem";
 import { stageLabel } from "../utils/solve";
 import { label, packageLabel } from "../utils/engineeringFormat";
+import { fixedLimitWarnings } from "../utils/limitWarnings";
 import { phaseEquationLabel } from "../panels/databank/labels";
 import "./shell.css";
 
@@ -33,6 +34,7 @@ export function StatusBar() {
     solveStatus,
     manifest,
     projection,
+    diagnostics,
     connected,
     aiDrawerOpen,
     mcpClient,
@@ -52,10 +54,15 @@ export function StatusBar() {
       ].join(" · "),
     );
   const dof = projection?.dof;
+  const hasLimitWarnings =
+    fixedLimitWarnings(diagnostics ?? projection?.diagnostics).length > 0;
   const indicator =
     dof == null
       ? ""
-      : dof < 0 || (!activeJob && solveStatus && solveStatus !== "converged")
+      : dof < 0 ||
+          (!activeJob &&
+            (hasLimitWarnings ||
+              (solveStatus && solveStatus !== "converged")))
         ? "oc"
         : dof > 0 || activeJob || unverified
           ? "uc"

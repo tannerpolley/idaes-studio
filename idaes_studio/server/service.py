@@ -36,6 +36,7 @@ from idaes_studio.contracts import (
 )
 from idaes_studio.contracts import mcp_io as io
 from idaes_studio.examples import cache, catalog
+from idaes_studio.limits import FIXED_OUT_OF_BOUNDS_CODE
 from idaes_studio.workspace import (
     code_fingerprint,
     list_project_files,
@@ -318,6 +319,12 @@ class StudioService:
             self._results_rev = results_rev
             source.pop()
             destination.append(current)
+            proj = await self.get_projection()
+            warnings = [
+                w.message
+                for w in (proj.diagnostics.warnings if proj and proj.diagnostics else [])
+                if w.code == FIXED_OUT_OF_BOUNDS_CODE
+            ]
             return PatchResult(
                 ok=True,
                 rev=self.rev,
@@ -326,6 +333,7 @@ class StudioService:
                 dry_run=False,
                 dof_before=before,
                 dof_after=self._status["dof"],
+                warnings=warnings,
                 diff_summary={action: True},
             )
 
@@ -501,22 +509,25 @@ class StudioService:
             output = io.RunDiagnosticsOutput.model_validate(
                 await self.supervisor.request("run_diagnostics", req.model_dump())
             )
-            view = await self.get_projection()
-            stored = view.diagnostics
-            if (
-                req.checks == ["property_reference"]
-                and stored is not None
-                and (view.rev, view.state_seq) == (output.rev, output.state_seq)
-            ):
-                # This check adds its rows. The other findings still hold.
-                own = ("property_reference", "property_reference_failed")
-                stored.warnings = [w for w in stored.warnings if w.code not in own]
-                stored.warnings += output.report.warnings
-                stored.property_checks = output.report.property_checks
-                output.report = stored
-            view.diagnostics = output.report
-            self._publish(view, self.document)
-            self.hub.emit("diagnostics_updated", actor, report=output.report)
+            if req.scope == "model":
+                view = await self.get_projection()
+                stored = view.diagnostics
+                if (
+                    req.checks == ["property_reference"]
+                    and stored is not None
+                    and (view.rev, view.state_seq) == (output.rev, output.state_seq)
+                ):
+                    # This check adds its rows. The other findings still hold.
+                    own = ("property_reference", "property_reference_failed")
+                    stored.warnings = [w for w in stored.warnings if w.code not in own]
+                    stored.warnings += [
+                        w for w in output.report.warnings if w.code in own
+                    ]
+                    stored.property_checks = output.report.property_checks
+                    output.report = stored
+                view.diagnostics = output.report
+                self._publish(view, self.document)
+                self.hub.emit("diagnostics_updated", actor, report=output.report)
             return output
 
     async def initialize_flowsheet(self, request=None, *, actor="human", **fields):
