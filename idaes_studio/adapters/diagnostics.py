@@ -14,6 +14,7 @@
 
 import math
 
+from pyomo.common.modeling import unique_component_name
 from pyomo.contrib.incidence_analysis.connected import get_independent_submatrices
 from pyomo.contrib.incidence_analysis.dulmage_mendelsohn import dulmage_mendelsohn
 from pyomo.contrib.pynumero.exceptions import PyNumeroEvaluationError
@@ -200,11 +201,15 @@ def _vapor_only_dew(var):
     return False
 
 
-def _derivatives_undefined(constraints):
+def _derivatives_undefined(model):
+    """Evaluate the model that IDAES will evaluate, objective included."""
+    objective = None
     try:
-        block = create_subsystem_block(constraints)
-        block.objective = pyo.Objective(expr=0)
-        nlp = PyomoNLP(block)
+        objectives = model.component_data_objects(pyo.Objective, active=True)
+        if next(objectives, None) is None:
+            objective = pyo.Objective(expr=0)
+            model.add_component(unique_component_name(model, "objective"), objective)
+        nlp = PyomoNLP(model)
         # ASL ends the process if the Jacobian comes first and is undefined.
         nlp.evaluate_constraints()
         nlp.evaluate_jacobian()
@@ -213,17 +218,25 @@ def _derivatives_undefined(constraints):
     except Exception:
         # Not a derivative problem. The requested checks meet and report it.
         return False
+    finally:
+        if objective is not None:
+            model.del_component(objective)
     return False
 
 
 def _undefined_equations(model):
     """Name equations with undefined derivatives, and say if the list is complete.
 
+    Name the objective only when the equations alone can be evaluated.
+
     Return None when derivatives are available.
     """
-    constraints = list(model.component_data_objects(pyo.Constraint, active=True))
-    if not _derivatives_undefined(constraints):
+    if not _derivatives_undefined(model):
         return None
+    constraints = list(model.component_data_objects(pyo.Constraint, active=True))
+    if not _derivatives_undefined(create_subsystem_block(constraints)):
+        objectives = model.component_data_objects(pyo.Objective, active=True)
+        return [o.name for o in objectives], True
     names, failing = [], [constraints]
     # Depth first, so the limit also bounds the number of evaluations.
     while failing and len(names) < _MAX_UNDEFINED:
@@ -233,7 +246,9 @@ def _undefined_equations(model):
             continue
         half = len(part) // 2
         failing.extend(
-            p for p in (part[half:], part[:half]) if _derivatives_undefined(p)
+            p
+            for p in (part[half:], part[:half])
+            if _derivatives_undefined(create_subsystem_block(p))
         )
     return names, not failing
 

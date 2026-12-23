@@ -135,6 +135,7 @@ def test_vapor_only_dew_is_separate_from_real_bound_warning():
 UNDEFINED_DERIVATIVES = """
 import json
 import pyomo.environ as pyo
+from pyomo.gdp import Disjunction
 from idaes_studio.adapters.diagnostics import run_diagnostics
 
 def report(m):
@@ -154,7 +155,23 @@ many = pyo.ConcreteModel()
 many.x = pyo.Var(range(40), initialize=lambda m, i: i % 3)
 many.y = pyo.Var(range(40), initialize=1)
 many.eq = pyo.Constraint(range(40), rule=lambda m, i: m.y[i] == m.x[i] ** 1.5)
-print(json.dumps([report(one), report(many)]))
+
+# The equations are fine here. Only the cost in the objective is undefined.
+cost = pyo.ConcreteModel()
+cost.F = pyo.Var(initialize=0)
+cost.D = pyo.Var(initialize=1)
+cost.feed = pyo.Constraint(expr=cost.F == 0)
+cost.drag = pyo.Constraint(expr=cost.D == 4 * cost.F**2 + 1)
+cost.capital = pyo.Expression(expr=1000 * cost.F**0.6)
+cost.total = pyo.Objective(expr=cost.capital + cost.D)
+
+# The NL writer refuses this model, so the binary must never reach PyNumero.
+gdp = pyo.ConcreteModel()
+gdp.x = pyo.Var(initialize=1, bounds=(0, 9))
+gdp.b = pyo.Var(domain=pyo.Binary, initialize=1)
+gdp.link = pyo.Constraint(expr=gdp.x == gdp.b)
+gdp.choice = Disjunction(expr=[gdp.x >= 1, gdp.x <= 0])
+print(json.dumps([report(m) for m in (one, many, cost, gdp)]))
 """
 
 
@@ -168,9 +185,9 @@ def test_undefined_derivatives_leave_a_report_and_a_live_process():
         timeout=300,
     )
     assert run.returncode == 0, run.stderr
-    (one, one_objectives), (many, many_objectives) = json.loads(
-        run.stdout.splitlines()[-1]
-    )
+    reports = json.loads(run.stdout.splitlines()[-1])
+    (one, one_objectives), (many, many_objectives) = reports[:2]
+    (cost, cost_objectives), (gdp, _) = reports[2:]
     assert one_objectives == many_objectives == []
     warnings = {w["code"]: w for w in one["warnings"]}
     assert warnings["undefined_derivatives"]["components"] == ["drag"]
@@ -185,6 +202,10 @@ def test_undefined_derivatives_leave_a_report_and_a_live_process():
     (cut,) = [w for w in many["warnings"] if w["code"] == "undefined_derivatives"]
     assert cut["components"] == [f"eq[{i}]" for i in range(0, 30, 3)]
     assert "first 10" in cut["message"]
+    (named,) = [w for w in cost["warnings"] if w["code"] == "undefined_derivatives"]
+    assert named["components"] == cost_objectives == ["total"]
+    codes = {w["code"] for w in gdp["warnings"]}
+    assert "numerical_failed" in codes and "undefined_derivatives" not in codes
 
 
 @pytest.mark.component
