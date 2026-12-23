@@ -12,9 +12,13 @@
 #################################################################################
 """History and manifest cache across workstation changes."""
 
+import shutil
+
 import pytest
 
 pytest.importorskip("fastapi")
+from idaes_studio.workspace import load_flowsheet, save_flowsheet_atomic
+
 from .test_server import project, client_for, post
 
 
@@ -135,3 +139,87 @@ def test_solver_config_published_and_preserved(project):
                 "max_iter": 500,
             },
         }
+
+
+TUNED = {"bound_relax_factor": 1e-10, "bound_push": 1e-9}
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("ipopt"), reason="Requires IPOPT")
+@pytest.mark.parametrize(
+    "saved, edited, options",
+    [
+        (
+            {"name": "ipopt", "options": {"tol": 1e-7, **TUNED}},
+            {"name": "ipopt", "options": {"tol": 1e-6, "max_iter": 50, **TUNED}},
+            {"tol": 1e-6, "max_iter": 50, **TUNED},
+        ),
+        (
+            {"tol": 1e-7, **TUNED},
+            {"tol": 1e-6, "max_iter": 50, **TUNED},
+            {"tol": 1e-6, "max_iter": 50, **TUNED},
+        ),
+        (
+            {
+                "writer_config": {"linear_presolve": False},
+                "bound_relax_factor": 0,
+                "tol": 1e-4,
+                "options": {"tol": 1e-7},
+            },
+            {
+                "writer_config": {"linear_presolve": False},
+                "bound_relax_factor": 0,
+                "options": {"tol": 1e-6, "max_iter": 50},
+            },
+            {"tol": 1e-6, "max_iter": 50, "bound_relax_factor": 0},
+        ),
+    ],
+    ids=["nested", "flat", "mixed"],
+)
+def test_solver_edit_reaches_ipopt(project, saved, edited, options):
+    """Apply the Solver Settings payload and read what IPOPT was given."""
+    doc = load_flowsheet(project).model_copy(update={"solver": saved})
+    save_flowsheet_atomic(project, doc)
+    path = project / "flowsheet.yaml"
+
+    def used(client, **fields):
+        output = post(client, "solve", pipeline="direct", **fields)
+        assert output["status"] == "converged", output
+        job = project / ".idaes-studio" / "jobs" / output["job_id"]
+        # IPOPT echoes its options before the banner.
+        header = (job / "ipopt.log").read_text().split("***")[0]
+        pairs = [line.split(": ")[-1].split("=") for line in header.splitlines()]
+        return {
+            pair[0].strip(): float(pair[1])
+            for pair in pairs
+            if len(pair) == 2 and pair[0].strip() != "max_cpu_time"
+        }
+
+    def check(client, solver):
+        assert load_flowsheet(project).solver == solver
+        assert client.get("/api/model").json()["topology"]["solver"] == solver
+
+    def patch(client, **fields):
+        op = dict(op="update_solver_config", config={"max_iter": 50, "tol": 1e-6})
+        rev = client.get("/api/status").json()["rev"]
+        post(client, "patch", expected_rev=rev, ops=[op], **fields)
+
+    with client_for(project) as client:
+        before = path.read_bytes()
+        patch(client, dry_run=True)
+        check(client, saved)
+        expected = {**options, "tol": 1e-7}
+        del expected["max_iter"]
+        assert used(client) == expected
+        assert path.read_bytes() == before
+        patch(client)
+        check(client, edited)
+        post(client, "undo")
+        check(client, saved)
+        post(client, "redo")
+        check(client, edited)
+        assert used(client, options={"tol": 1e-5}) == {**options, "tol": 1e-5}
+        check(client, edited)
+    with client_for(project) as client:
+        check(client, edited)
+        assert used(client) == options

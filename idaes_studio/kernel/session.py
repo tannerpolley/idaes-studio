@@ -51,6 +51,7 @@ from idaes_studio.workspace import (
 )
 from idaes_studio.databank.epcsaft_store import property_engines, register_library
 from idaes_studio.workspace.project import project_path
+from idaes_studio.workspace.schema import edit_solver_config, solver_options
 
 from .builder import build_model, build_structure
 from .checkpoint import (
@@ -112,6 +113,8 @@ def _edit(doc, ops):
                 group[op.name]["config"].update(op.config)
             else:
                 group[op.name] = op.model_dump(exclude={"op", "name"})
+        elif kind == "update_solver_config":
+            data["solver"] = edit_solver_config(data["solver"], op.config)
         elif kind in _SETTINGS:
             data[_SETTINGS[kind]].update(
                 op.layout if section == "canvas_layout" else op.config
@@ -602,16 +605,12 @@ class KernelSession:
             mode = req.mode or self.document.mode
             if mode != self.document.mode:
                 apply_specs(model, self.document.model_copy(update={"mode": mode}))
-            solver = self.document.solver
-            options = solver.get(
-                "options", {k: v for k, v in solver.items() if k != "name"}
-            )
             run = run_solve_pipeline(
                 model,
                 self.runtime,
                 mode=mode,
                 pipeline=req.pipeline,
-                options={**options, **req.options},
+                options={**solver_options(self.document.solver), **req.options},
                 homotopy=req.homotopy,
                 sweep=req.sweep,
                 initialize=(

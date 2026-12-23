@@ -23,7 +23,7 @@ from ..costing.codegen import check_export, render_costing
 from ..distillation.codegen_support import column_reference, render_column
 from .project import atomic_write_text, project_path
 from .resolver import _checked_ref, _merge, directive, split_ref
-from .schema import FlowsheetDocument, is_acyclic, load_flowsheet
+from .schema import FlowsheetDocument, is_acyclic, load_flowsheet, solver_options
 from .units_parse import render_units
 
 
@@ -218,9 +218,7 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
     if doc.mode == "optimize":
         body.extend(_optimization(doc.optimization))
     body.append("return m")
-    options = doc.solver.get(
-        "options", {k: v for k, v in doc.solver.items() if k != "name"}
-    )
+    options = solver_options(doc.solver)
     imports = "\n".join(sorted(expr.imports))
     merge = getsource(_merge) if expr.merge else ""
     checked_ref = getsource(_checked_ref) if expr.check_refs else ""

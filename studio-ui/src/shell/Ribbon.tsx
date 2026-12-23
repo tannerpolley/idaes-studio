@@ -57,8 +57,11 @@ export function Ribbon() {
   const noRun = cannotRun(s);
   const solver = s.projection?.topology?.solver as
     Record<string, JsonValue> | undefined;
-  const options = (solver?.options ?? solver) as
-    Record<string, JsonValue> | undefined;
+  // The same rule as solver_options in the kernel: nested values win.
+  const options = solver && {
+    ...solver,
+    ...(solver.options as Record<string, JsonValue> | undefined),
+  };
   const [settings, edit] = useState(false);
   const [continuation, showContinuation] = useState(false);
   const units =
@@ -369,15 +372,12 @@ export function Ribbon() {
               if (!options) return;
               const data = new FormData(e.currentTarget);
               try {
-                const changes = {
-                  max_iter: Number(data.get("iterations")),
-                  tol: Number(data.get("tolerance")),
-                };
                 await patch({
                   op: "update_solver_config",
-                  config: solver?.options
-                    ? { options: { ...options, ...changes } }
-                    : changes,
+                  config: {
+                    max_iter: Number(data.get("iterations")),
+                    tol: Number(data.get("tolerance")),
+                  },
                 });
                 edit(false);
               } catch (error) {

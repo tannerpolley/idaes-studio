@@ -17,6 +17,7 @@ from ..kernel.solver_runtime import SolverRuntime
 from ..kernel.specs import find_target
 from ..recovery.verify import verify
 from ..workspace import FlowsheetDocument, parse_units
+from ..workspace.schema import solver_options
 from .builder import attach, collect, prepare, rates
 from .contracts import Diagnostic, OPERATIONS
 from .finance import ledger
@@ -102,9 +103,7 @@ def targets(m, fixed):
 def solve(m, doc, spec, handles, runtime, units):
     diagnostics = []
     original = {}
-    options = doc.solver.get(
-        "options", {k: v for k, v in doc.solver.items() if k != "name"}
-    )
+    options = solver_options(doc.solver)
     for stage in ("process", "costing"):
         if stage == "costing":
             original = rates(m, spec)

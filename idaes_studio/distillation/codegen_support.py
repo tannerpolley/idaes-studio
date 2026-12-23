@@ -66,6 +66,7 @@ def column_reference(doc, root):
 
     from ..kernel.specs import _optimize
     from ..workspace import load_hooks
+    from ..workspace.schema import solver_options
     from dataclasses import replace
 
     # Generated scripts initialize with the declared fixed specifications.
@@ -88,9 +89,7 @@ def column_reference(doc, root):
         _optimize(model, doc.optimization, hooks, model._studio_overrides)
     solver = Ipopt()
     solver.config.writer_config.linear_presolve = False
-    solver.config.solver_options.update(
-        doc.solver.get("options", {k: v for k, v in doc.solver.items() if k != "name"})
-    )
+    solver.config.solver_options.update(solver_options(doc.solver))
     result = solver.solve(model)
     if result.solution_status != SolutionStatus.optimal:
         raise RuntimeError(str(result.termination_condition))
