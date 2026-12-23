@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { endpoint } from "../../canvas/graph";
+import { focusStream, focusUnit } from "../../state/navigation";
 import {
   useStudioStore,
   visibleProjection,
@@ -11,8 +12,9 @@ import {
   label,
   qualified,
 } from "../../utils/engineeringFormat";
+import { solveSummary } from "../../utils/solve";
 import { formatQuantity } from "../../utils/unitSystem";
-import { duties } from "./StreamTable";
+import { duties, resultsNote } from "./StreamTable";
 import "./workspace.css";
 
 export default function SummaryReport() {
@@ -20,6 +22,9 @@ export default function SummaryReport() {
     model = visibleProjection(s);
   const report = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  const units = new Set(s.manifest?.units?.map((u) => u.name));
+  const note = resultsNote(s),
+    lastSolve = s.paretoPreviewSnapshot ? null : s.lastSolve;
   const energy = duties(s),
     iteration =
       !s.paretoPreviewSnapshot && (s.solveStatus || s.activeJob)
@@ -61,9 +66,19 @@ export default function SummaryReport() {
           {streams.length} material streams · {model?.dof ?? "—"} degrees of
           freedom{s.paretoPreviewSnapshot ? " · Snapshot preview" : ""}
         </p>
+        {lastSolve && (
+          <p>
+            <strong>Last solve</strong> {solveSummary(lastSolve)}
+          </p>
+        )}
+        {note && (
+          <p className="results-note" role="status">
+            {note}
+          </p>
+        )}
         <h3>Mass and Energy Overview</h3>
         {boundary.length ? (
-          <table>
+          <table data-outdated={!!note}>
             <thead>
               <tr>
                 <th>Boundary stream</th>
@@ -75,7 +90,15 @@ export default function SummaryReport() {
             <tbody>
               {boundary.map((st) => (
                 <tr key={st.name}>
-                  <th>{formatStreamName(st.name)}</th>
+                  <th>
+                    <button
+                      className="sheet-link"
+                      title="Show on flowsheet"
+                      onClick={() => focusStream(st.name.replace(/^fs\./, ""))}
+                    >
+                      {formatStreamName(st.name)}
+                    </button>
+                  </th>
                   {[
                     ["flow_mass", "kg/s"],
                     ["flow_mol", "mol/s"],
@@ -98,11 +121,19 @@ export default function SummaryReport() {
         )}
         <h3>Equipment Duties</h3>
         {energy.length ? (
-          <table>
+          <table data-outdated={!!note}>
             <tbody>
               {energy.map((d) => (
                 <tr key={d.id}>
-                  <th>{d.equipment}</th>
+                  <th>
+                    <button
+                      className="sheet-link"
+                      title="Show equipment"
+                      onClick={() => focusUnit(d.unit)}
+                    >
+                      {d.equipment}
+                    </button>
+                  </th>
                   <td>{d.kind}</td>
                   <td>{d.value}</td>
                 </tr>
@@ -116,12 +147,27 @@ export default function SummaryReport() {
         {specs.length ? (
           <table>
             <tbody>
-              {specs.map((v) => (
-                <tr key={v.name}>
-                  <th>{qualified(v.name)}</th>
-                  <td>{formatQuantity(v.value, v.units, s.unitSystem)}</td>
-                </tr>
-              ))}
+              {specs.map((v) => {
+                const unit = v.name.match(/^fs\.([^.[]+)/)?.[1];
+                return (
+                  <tr key={v.name}>
+                    <th>
+                      {unit && units.has(unit) ? (
+                        <button
+                          className="sheet-link"
+                          title="Show equipment"
+                          onClick={() => focusUnit(unit)}
+                        >
+                          {qualified(v.name)}
+                        </button>
+                      ) : (
+                        qualified(v.name)
+                      )}
+                    </th>
+                    <td>{formatQuantity(v.value, v.units, s.unitSystem)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         ) : (
@@ -138,6 +184,7 @@ export default function SummaryReport() {
                 ? label(s.solveStatus)
                 : "Idle"}
         </p>
+        {lastSolve?.message && <p>{lastSolve.message}</p>}
         {iteration && (
           <p>
             Iteration {iteration.iter} · Primal infeasibility{" "}
