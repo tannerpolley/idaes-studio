@@ -24,15 +24,11 @@ import "./databank.css";
 
 const conflict =
   "The flowsheet changed while you were editing. Reload the package and apply again.";
-function applyError(e: unknown, exists: boolean) {
+const checkFailed =
+  "Could not check the equipment that uses this package. Change a selection or reopen the editor to try again.";
+function editError(e: unknown, fallback: string) {
   if (e instanceof Error && /409|REV_CONFLICT/.test(e.message)) return conflict;
-  return readableErrorMessage(
-    e,
-    "Could not apply this package. " +
-      (exists
-        ? "Check the compounds, phases and the equipment that uses this package."
-        : "Check the name and selections."),
-  );
+  return readableErrorMessage(e, fallback);
 }
 export type ExistingPackage = {
   name: string;
@@ -91,6 +87,8 @@ export function PackageEditor({
       });
     return () => c.abort();
   }, [existing, remember]);
+  // An Apply error describes the draft that was sent.
+  useEffect(() => setError((e) => (e === conflict ? e : "")), [draft]);
   useEffect(() => {
     if (!draft.components.length) return;
     const c = new AbortController();
@@ -144,7 +142,7 @@ export function PackageEditor({
           throw new Error(output.errors?.[0]?.message ?? "Edit rejected");
         show({ result: output });
       })
-      .catch((e) => show({ error: applyError(e, true) }));
+      .catch((e) => show({ error: editError(e, checkFailed) }));
     return () => {
       current = false;
     };
@@ -161,7 +159,15 @@ export function PackageEditor({
       if (notice) setNotice({ text: notice });
       onClose();
     } catch (e) {
-      setError(applyError(e, !!existing));
+      setError(
+        editError(
+          e,
+          "Could not apply this package. " +
+            (existing
+              ? "Check the compounds, phases and the equipment that uses this package."
+              : "Check the name and selections."),
+        ),
+      );
       setApplying(false);
     }
   }

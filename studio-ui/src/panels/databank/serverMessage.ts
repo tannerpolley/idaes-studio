@@ -44,6 +44,10 @@ function withDisplayNames(text: string): string {
     )
     .replace(/\bfs\.(\w+)((?:\.\w+(?:\[[^\]]*\])?)*)/g, (path, name, rest) =>
       rest || /^[as]\d+$/i.test(name) ? qualified(path) : equipment(name),
+    )
+    .replace(
+      /Cannot perform ideal separation\. Must have one outlet .*split_basis\.?/,
+      "The outlets do not match the phases or compounds of this package. Change the selection, or remove this equipment first.",
     );
 }
 
@@ -52,7 +56,7 @@ export function readableErrorMessage(err: unknown, fallback: string): string {
   const text = withDisplayNames(unwrapErrorText(raw));
   if (
     !text ||
-    text.length > 240 ||
+    text.length > 600 ||
     !/[A-Za-z]/.test(text) ||
     GENERIC_STATUS_TEXT.test(text) ||
     BANNED_PATTERN.test(text) ||

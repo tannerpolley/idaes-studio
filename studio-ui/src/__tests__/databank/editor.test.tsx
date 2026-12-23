@@ -456,6 +456,35 @@ it("shows an equipment error with the display name", async () => {
   await screen.findByText("Check temperature limits.");
   fireEvent.click(button("Apply"));
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Flash: Cannot perform ideal separation. Must have one outlet for each possible combination of the chosen split_basis.",
+    "Flash: The outlets do not match the phases or compounds of this package. Change the selection, or remove this equipment first.",
   );
+
+  // The next draft is refused for another reason.
+  fetchMock.mockImplementation(async (path, init) => {
+    if (path === "/api/patch") throw new TypeError("Failed to fetch");
+    return respond(path, init);
+  });
+  fireEvent.click(button("Remove Ethanol"));
+  await screen.findByText(/^Could not check the equipment/);
+  expect(screen.getByRole("alert").textContent).not.toContain("Flash");
+});
+it("names three entries that prevent a compound change", async () => {
+  const entries = ["FEED_1", "FEED_2", "FLASH"].map(
+    (unit) =>
+      `optimization setting fs.${unit}.control_volume.properties_out[0.0].mole_frac_comp[ethanol]`,
+  );
+  fetchMock.mockImplementation(async (path, init) =>
+    path === "/api/patch"
+      ? failure(
+          `Cannot remove Ethanol while other entries use it. Change or remove these first: ${entries.join(", ")} and 2 more.`,
+        )
+      : respond(path, init),
+  );
+  render(<PackageEditor existing={existing} onClose={vi.fn()} />);
+  await screen.findByText("Check temperature limits.");
+  fireEvent.click(button("Remove Ethanol"));
+  const alert = (await screen.findByRole("alert")).textContent!;
+  expect(alert.length).toBeGreaterThan(240);
+  expect(alert).toMatch(/Feed 1.*Feed 2.*Flash.* and 2 more\.$/);
+  expect(alert).not.toMatch(BANNED);
 });
