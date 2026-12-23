@@ -421,10 +421,11 @@ def test_a_state_outside_the_unit_is_restored(package, fails):
     """An IDAES ideal separator leaves the state of the unit above it fixed."""
     m = tank(0.5)
     upstream, unit = m.fs.tank, SimpleNamespace(model=lambda: m)
+    upstream.state.flow.unfix()
 
     def initialize():
         upstream.state.choose()
-        upstream.demand.fix()
+        upstream.state.flow.fix()
         if fails:
             raise ValueError("partway")
 
@@ -435,7 +436,7 @@ def test_a_state_outside_the_unit_is_restored(package, fails):
             run_initializer(initializer, unit)
     else:
         run_initializer(initializer, unit)
-    assert not upstream.demand.fixed
+    assert not upstream.state.flow.fixed
     assert upstream.state.precipitating == fails
 
 
