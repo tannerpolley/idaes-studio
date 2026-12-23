@@ -72,12 +72,13 @@ function current(s: StudioState): Strip | null {
       hint: "Open Diagnostics",
       action: () => commands.openResults("Diagnostics"),
     };
+  const drafts = Object.keys(s.specDrafts).length;
   const stopped =
     last != null &&
     last.status !== "converged" &&
     !failed &&
     s.rev <= last.rev;
-  if (stopped && !isStale(s))
+  if (stopped && !isStale(s) && !drafts)
     return {
       tone: "stale",
       Icon: History,
@@ -86,7 +87,6 @@ function current(s: StudioState): Strip | null {
       action: () =>
         setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" }),
     };
-  const drafts = Object.keys(s.specDrafts).length;
   const draftStrip: Strip = {
     tone: "draft",
     Icon: Pencil,

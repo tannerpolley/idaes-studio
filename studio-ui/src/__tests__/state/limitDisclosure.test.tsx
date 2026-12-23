@@ -284,15 +284,15 @@ describe("initial open, chrome, diagnostics, and notice lifecycle", () => {
     expect(toast2.textContent).toContain("Feed · Pressure");
     expect(toast2.textContent).toContain("Feed · Molar Enthalpy");
 
-    // Dismiss button clears the toast while announcedLimitKey stays set, so an
+    // Dismiss button clears the toast while announcedLimitWarnings stays set, so an
     // unrelated higher-rev refresh with identical warning text does not re-toast.
     fireEvent.click(within(toast2).getByRole("button", { name: "Dismiss" }));
     expect(useStudioStore.getState().notice).toBeNull();
-    expect(useStudioStore.getState().announcedLimitKey).toContain(
-      "Feed · Pressure",
-    );
-    expect(useStudioStore.getState().announcedLimitKey).toContain(
-      "Feed · Molar Enthalpy",
+    expect(useStudioStore.getState().announcedLimitWarnings).toEqual(
+      [
+        message(pressureWarning.message),
+        message(enthWarning.message),
+      ].sort(),
     );
 
     const model3 = makeModel(3, 3, {
@@ -365,6 +365,158 @@ describe("initial open, chrome, diagnostics, and notice lifecycle", () => {
       );
       expect(screen.getByRole("status").textContent).toBe(toastText);
       expect(useStudioStore.getState().notice).toEqual({ text: toastText });
+    },
+  );
+
+  it("keeps a dismissed limit toast suppressed across reversed, subset, and empty patch warnings", async () => {
+    vi.spyOn(api, "status").mockResolvedValue({
+      rev: 5,
+      state_seq: 5,
+      undo_depth: 1,
+      redo_depth: 0,
+    });
+    const twoWarningModel = makeModel(1, 1, {
+      dof: 0,
+      warnings: [pressureWarning, enthWarning],
+    });
+    vi.spyOn(api, "model").mockResolvedValueOnce(twoWarningModel);
+    await refreshModel();
+
+    render(<Toast />);
+    fireEvent.click(
+      within(screen.getByRole("status")).getByRole("button", {
+        name: "Dismiss",
+      }),
+    );
+    expect(useStudioStore.getState().notice).toBeNull();
+
+    // (a) Reversed order [p2, p1] from patch() followed by refreshModel() with [p1, p2].
+    vi.spyOn(api, "patch").mockResolvedValueOnce({
+      ok: true,
+      dry_run: false,
+      rev: 2,
+      state_seq: 2,
+      struct_hash: "limit-hash",
+      dof_after: 0,
+      warnings: [enthWarning.message, pressureWarning.message],
+    });
+    vi.spyOn(api, "model").mockResolvedValueOnce(
+      makeModel(2, 2, { dof: 0, warnings: [pressureWarning, enthWarning] }),
+    );
+    await act(async () => {
+      await patch({
+        op: "set_spec",
+        target: tempName,
+        value: 590,
+        fixed: true,
+      });
+    });
+    expect(useStudioStore.getState().notice).toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
+
+    // (b) Subset [p1] from patch() (simulating a hook-fixed second violation)
+    // followed by refreshModel() with [p1, p2].
+    vi.spyOn(api, "patch").mockResolvedValueOnce({
+      ok: true,
+      dry_run: false,
+      rev: 3,
+      state_seq: 3,
+      struct_hash: "limit-hash",
+      dof_after: 0,
+      warnings: [pressureWarning.message],
+    });
+    vi.spyOn(api, "model").mockResolvedValueOnce(
+      makeModel(3, 3, { dof: 0, warnings: [pressureWarning, enthWarning] }),
+    );
+    await act(async () => {
+      await patch({
+        op: "set_spec",
+        target: tempName,
+        value: 580,
+        fixed: true,
+      });
+    });
+    expect(useStudioStore.getState().notice).toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
+
+    // (c) Empty [] from patch() (simulating only a hook-fixed violation [p2])
+    // followed by refreshModel() with [p2].
+    vi.spyOn(api, "model").mockResolvedValueOnce(
+      makeModel(4, 4, { dof: 0, warnings: [enthWarning] }),
+    );
+    await act(async () => {
+      await refreshModel();
+    });
+    fireEvent.click(
+      within(screen.getByRole("status")).getByRole("button", {
+        name: "Dismiss",
+      }),
+    );
+    expect(useStudioStore.getState().notice).toBeNull();
+
+    vi.spyOn(api, "patch").mockResolvedValueOnce({
+      ok: true,
+      dry_run: false,
+      rev: 5,
+      state_seq: 5,
+      struct_hash: "limit-hash",
+      dof_after: 0,
+      warnings: [],
+    });
+    vi.spyOn(api, "model").mockResolvedValueOnce(
+      makeModel(5, 5, { dof: 0, warnings: [enthWarning] }),
+    );
+    await act(async () => {
+      await patch({
+        op: "set_spec",
+        target: tempName,
+        value: 570,
+        fixed: true,
+      });
+    });
+    expect(useStudioStore.getState().notice).toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
+  });
+
+  it.each<[string, WarningItem[]]>([
+    ["with active limit warnings", [pressureWarning]],
+    ["without active limit warnings", []],
+  ])(
+    "preserves uncommitted draft precedence over a timed-out run in StatusStrip (%s)",
+    (_label, warnings) => {
+      const model = makeModel(1, 1, { dof: 0, warnings });
+      setStudio({
+        projection: model,
+        diagnostics: { dof: 0, warnings },
+        rev: 1,
+        stateSeq: 1,
+        solveStatus: "timeout",
+        resultsRev: null,
+        lastSolve: {
+          kind: "solve",
+          status: "timeout",
+          rev: 1,
+          termination: "timeout",
+          iterations: null,
+          primalInfeasibility: null,
+          iterateRecovered: false,
+          seconds: 5,
+          message: null,
+        },
+        specDrafts: { [pressureName]: { value: "500" } },
+      });
+
+      render(<StatusStrip />);
+      expect(document.querySelector(".status-strip")!.textContent).toBe(
+        "1 uncommitted edit",
+      );
+
+      act(() => {
+        setStudio({ specDrafts: {} });
+      });
+      expect(document.querySelector(".status-strip")!.textContent).toBe(
+        "Timed out: earlier values were restored",
+      );
     },
   );
 

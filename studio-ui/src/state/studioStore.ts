@@ -162,7 +162,7 @@ export interface StudioState {
   error: string | null;
   errorAction: NoticeAction | null;
   notice: Notice | null;
-  announcedLimitKey: string | null;
+  announcedLimitWarnings: string[];
   pendingAction: string | null;
   projectName: string | null;
   connected: boolean;
@@ -227,7 +227,7 @@ export const initialState: StudioState = {
   error: null,
   errorAction: null,
   notice: null,
-  announcedLimitKey: null,
+  announcedLimitWarnings: [],
   pendingAction: null,
   projectName: null,
   connected: false,
@@ -542,6 +542,14 @@ export function setTheme(theme: "light" | "dark") {
   }
   setStudio({ theme });
 }
+function canonicalLimitWarnings(messages: readonly string[]): string[] {
+  return Array.from(new Set(messages.map((w) => message(w)))).sort();
+}
+
+function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
 export async function refreshModel() {
   const model = await api.model();
   setStudio((s) => {
@@ -554,19 +562,27 @@ export async function refreshModel() {
         specDrafts = Object.fromEntries(kept);
       }
     }
-    const limitWarnings = fixedLimitWarnings(model.diagnostics);
     let notice = s.notice;
-    let announcedLimitKey = s.announcedLimitKey;
-    if (limitWarnings.length > 0) {
-      const text = limitWarnings.map((w) => message(w.message)).join(" · ");
-      if (announcedLimitKey !== text) {
-        notice = { text, action: "diagnostics", source: "limit_warnings" };
-        announcedLimitKey = text;
-      }
-    } else {
-      announcedLimitKey = null;
-      if (s.notice?.source === "limit_warnings") {
-        notice = null;
+    let announcedLimitWarnings = s.announcedLimitWarnings;
+    if (model.diagnostics != null) {
+      const limitWarnings = fixedLimitWarnings(model.diagnostics);
+      if (limitWarnings.length > 0) {
+        const canonical = canonicalLimitWarnings(
+          limitWarnings.map((w) => w.message),
+        );
+        if (!sameStringArray(canonical, s.announcedLimitWarnings)) {
+          notice = {
+            text: limitWarnings.map((w) => message(w.message)).join(" · "),
+            action: "diagnostics",
+            source: "limit_warnings",
+          };
+          announcedLimitWarnings = canonical;
+        }
+      } else {
+        announcedLimitWarnings = [];
+        if (s.notice?.source === "limit_warnings") {
+          notice = null;
+        }
       }
     }
     return {
@@ -579,7 +595,7 @@ export async function refreshModel() {
       needsResync: false,
       specDrafts,
       notice,
-      announcedLimitKey,
+      announcedLimitWarnings,
     };
   });
 }
@@ -587,27 +603,37 @@ export function applyPatchWarnings(rawWarnings?: string[]) {
   const warnings = (rawWarnings ?? []).filter(
     (w) => !/degrees?\s+of\s+freedom/i.test(w),
   );
-  if (warnings.length > 0) {
-    const isLimit = warnings.some((w) => / limit of /i.test(w));
-    const text = warnings.map((w) => message(w)).join(" · ");
+  const limitMsgs: string[] = [];
+  const otherMsgs: string[] = [];
+  for (const w of warnings) {
+    if (/ limit of /i.test(w)) limitMsgs.push(w);
+    else otherMsgs.push(w);
+  }
+  if (otherMsgs.length > 0) {
+    setStudio({
+      notice: { text: warnings.map((w) => message(w)).join(" · ") },
+    });
+  } else if (limitMsgs.length > 0) {
+    const canonical = canonicalLimitWarnings(limitMsgs);
     setStudio((cur) => {
-      if (isLimit) {
-        if (cur.announcedLimitKey === text) return cur;
-        return {
-          notice: {
-            text,
-            action: "diagnostics",
-            source: "limit_warnings",
-          },
-          announcedLimitKey: text,
-        };
+      if (canonical.every((w) => cur.announcedLimitWarnings.includes(w))) {
+        return cur;
       }
-      return { notice: { text } };
+      return {
+        notice: {
+          text: limitMsgs.map((w) => message(w)).join(" · "),
+          action: "diagnostics",
+          source: "limit_warnings",
+        },
+        announcedLimitWarnings: canonical,
+      };
     });
   } else {
     setStudio((cur) =>
-      cur.notice?.source === "limit_warnings"
-        ? { notice: null, announcedLimitKey: null }
+      cur.notice?.source === "limit_warnings" &&
+      fixedLimitWarnings(cur.diagnostics ?? cur.projection?.diagnostics)
+        .length === 0
+        ? { notice: null, announcedLimitWarnings: [] }
         : cur,
     );
   }
