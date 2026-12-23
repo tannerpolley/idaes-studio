@@ -68,6 +68,12 @@ function formatWarnNum(n: number) {
   return String(Number(n.toPrecision(6)));
 }
 
+// Browsers report unfinished numbers such as "1e" as "", so React cannot tell
+// that the visible text needs replacing.
+function clearIncomplete(el: HTMLInputElement | HTMLSelectElement) {
+  if (el.validity.badInput) el.value = "";
+}
+
 function belongsToUnit(name: string, unit: string) {
   return name.startsWith("fs." + unit + ".") || name.startsWith(unit + ".");
 }
@@ -83,7 +89,13 @@ export default function SpecFlipPanel({
   const displayUnits = useStudioStore((s) => s.displayUnits);
   const storeLocked = useStudioStore(isLocked);
 
-  const [editing, focus] = useState("");
+  // The focused number field. `text` is shown verbatim while the model-unit
+  // draft still equals `draft`, the value that text produced.
+  const [editing, focus] = useState<{
+    field: string;
+    text?: string;
+    draft?: string;
+  } | null>(null);
   const [advanced, expand] = useState(false);
   const [paths, technical] = useState(false);
   const [expandedLimits, setExpandedLimits] = useState<Record<string, boolean>>(
@@ -258,11 +270,13 @@ export default function SpecFlipPanel({
       e.preventDefault();
       e.stopPropagation();
       updateDraft(v, { [key]: undefined });
-      focus("");
+      clearIncomplete(e.currentTarget);
+      focus(null);
       return;
     }
     if (e.key === "Enter" && e.currentTarget.tagName === "INPUT") {
       e.preventDefault();
+      if (e.currentTarget.validity.badInput) return;
       if (!ops || !opsKey || locked) return;
       if (preview?.ok && preview.dry_run) {
         void commitOps(ops);
@@ -271,6 +285,52 @@ export default function SpecFlipPanel({
         runDryRun(opsKey, rev, ops);
       }
     }
+  }
+
+  function numberField(
+    v: VariableInfo,
+    key: "value" | "lb" | "ub",
+    selected: string,
+  ) {
+    const base = unitName(v.units);
+    const field = [v.name, key, selected].join(":");
+    const current = resolvedDraft(v, drafts[v.name])[key];
+    const active = editing?.field === field ? editing : null;
+    const shown = convert(+current, base, selected);
+    return {
+      type: "number",
+      step: "any",
+      disabled: locked,
+      placeholder: "—",
+      value:
+        active?.text !== undefined && active.draft === current
+          ? active.text
+          : current === ""
+            ? ""
+            : active
+              ? Number(shown.toPrecision(12))
+              : formatInputNum(shown, selected),
+      onFocus: () => focus({ field }),
+      onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+        clearIncomplete(e.currentTarget);
+        focus(null);
+      },
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        const text = e.target.value;
+        // An empty limit means "no limit", so unfinished text such as "1e"
+        // keeps the existing limit instead.
+        const draft =
+          text !== ""
+            ? String(convert(+text, selected, base))
+            : key !== "value" && e.target.validity.badInput
+              ? fields(v)[key]
+              : "";
+        focus({ field, text, draft });
+        updateDraft(v, { [key]: draft });
+      },
+      onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) =>
+        handleFieldKeyDown(e, v, key),
+    };
   }
 
   const draftKeys = Object.keys(drafts);
@@ -348,13 +408,6 @@ export default function SpecFlipPanel({
                   ? "≤ " + ubDisplay
                   : "Limits";
 
-          const valDisplay =
-            d.value === ""
-              ? ""
-              : editing === v.name + ":value"
-                ? convert(+d.value, base, selected)
-                : formatInputNum(convert(+d.value, base, selected), selected);
-
           return (
             <div
               key={v.name}
@@ -383,24 +436,9 @@ export default function SpecFlipPanel({
               )}
               <div className="spec-controls">
                 <input
-                  type="number"
-                  step="any"
+                  {...numberField(v, "value", selected)}
                   aria-label="Value"
                   aria-invalid={boundWarning ? "true" : undefined}
-                  onFocus={() => focus(v.name + ":value")}
-                  onBlur={() => focus("")}
-                  disabled={locked}
-                  placeholder="—"
-                  value={valDisplay}
-                  onChange={(e) =>
-                    updateDraft(v, {
-                      value:
-                        e.target.value === ""
-                          ? ""
-                          : String(convert(+e.target.value, selected, base)),
-                    })
-                  }
-                  onKeyDown={(e) => handleFieldKeyDown(e, v, "value")}
                 />
                 {choices.length <= 1 ? (
                   <span
@@ -444,40 +482,12 @@ export default function SpecFlipPanel({
                 </p>
               )}
               <div className="spec-limits" hidden={!limitsOpen}>
-                {(["lb", "ub"] as const).map((key, i) => {
-                  const n = convert(+d[key], base, selected);
-                  return (
-                    <label key={key}>
-                      {i === 0 ? "Min" : "Max"}
-                      <input
-                        type="number"
-                        step="any"
-                        onFocus={() => focus(v.name + ":" + key)}
-                        onBlur={() => focus("")}
-                        disabled={locked}
-                        placeholder="—"
-                        value={
-                          d[key] === ""
-                            ? ""
-                            : editing === v.name + ":" + key
-                              ? n
-                              : formatInputNum(n, selected)
-                        }
-                        onChange={(e) =>
-                          updateDraft(v, {
-                            [key]:
-                              e.target.value === ""
-                                ? ""
-                                : String(
-                                    convert(+e.target.value, selected, base),
-                                  ),
-                          })
-                        }
-                        onKeyDown={(e) => handleFieldKeyDown(e, v, key)}
-                      />
-                    </label>
-                  );
-                })}
+                {(["lb", "ub"] as const).map((key) => (
+                  <label key={key}>
+                    {key === "lb" ? "Min" : "Max"}
+                    <input {...numberField(v, key, selected)} />
+                  </label>
+                ))}
               </div>
             </div>
           );
