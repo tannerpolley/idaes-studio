@@ -1,12 +1,9 @@
 import {
   formatStreamName,
-  formatUnitName,
   measurement,
-  label,
   qualified,
 } from "../utils/engineeringFormat";
-import { endpoint } from "./graph";
-import { useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -21,6 +18,8 @@ import type { Arc } from "./graph";
 import type { Point } from "./layoutEngine";
 export type StreamFlowEdge = Edge<
   Arc & {
+    /** Display names of the equipment at each end. */
+    ends?: [string, string];
     inspect?: (x: number, y: number) => void;
     route?: Point[];
     move?: (points: Point[], save: boolean) => void;
@@ -118,9 +117,62 @@ function fallback(props: EdgeProps<StreamFlowEdge>) {
   return points;
 }
 
+const readings = [
+  ["flow_mol", "flow_mass", "flow_vol", "F"],
+  ["temperature", "T"],
+  ["pressure", "P"],
+];
+function StreamCallout({
+  id,
+  ends,
+  stream,
+}: Pick<NonNullable<StreamFlowEdge["data"]>, "ends" | "stream"> & {
+  id: string;
+}) {
+  const system = useStudioStore((s) => s.unitSystem);
+  const ref = useRef<HTMLSpanElement>(null);
+  const [place, setPlace] = useState({ below: false, shift: 0 });
+  useLayoutEffect(() => {
+    const box = ref.current?.getBoundingClientRect();
+    const canvas = ref.current?.closest(".canvas")?.getBoundingClientRect();
+    if (!box?.width || !canvas) return;
+    const zoom = box.width / ref.current!.offsetWidth;
+    const left = Math.max(0, canvas.left + 8 - box.left);
+    const right = Math.min(0, canvas.right - 8 - box.right);
+    setPlace({
+      below: box.top < canvas.top + 8,
+      shift: (left || right) / zoom,
+    });
+  }, []);
+  const values = readings.flatMap((keys) => {
+    const key = keys.find((k) => stream?.values?.[k] != null);
+    return key
+      ? [measurement(stream!.values![key], stream?.units?.[key], system)]
+      : [];
+  });
+  return (
+    <span
+      ref={ref}
+      className={"stream-callout" + (place.below ? " below" : "")}
+      style={{ translate: `calc(-50% + ${place.shift}px)` }}
+    >
+      <b>{formatStreamName(id)}</b>
+      {ends && <span>{ends.join(" → ")}</span>}
+      {!!values.length && (
+        <span className="readings">
+          {values.map((value) => (
+            <span key={value}>{value}</span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   const { data, selected, markerEnd } = props;
-  const system = useStudioStore((s) => s.unitSystem);
+  const alone = useStudioStore((s) => !s.multiSelection);
+  const [hover, setHover] = useState(false);
   const { screenToFlowPosition } = useReactFlow();
   const drag = useRef<{ points: Point[]; index: number; origin: Point } | null>(
     null,
@@ -144,13 +196,11 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   });
   const best = segments.reduce((a, b) => (a.length >= b.length ? a : b));
   const { uc = [], oc = [] } = data?.overlay ?? {};
-  const stream = data?.stream;
-  const readout = Object.entries(stream?.values ?? {})
-    .filter(([k]) => /flow|temp|press|^[FTP]$/i.test(k))
-    .map(
-      ([k, v]) => label(k) + " " + measurement(v, stream?.units?.[k], system),
-    )
-    .join(" · ");
+  const name = formatStreamName(props.id);
+  const point = {
+    onPointerEnter: () => setHover(true),
+    onPointerLeave: () => setHover(false),
+  };
   function move(e: React.PointerEvent, save: boolean) {
     if (!drag.current) return;
     const { points, index, origin } = drag.current;
@@ -165,69 +215,82 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   }
   return (
     <>
-      <BaseEdge
-        path={path}
-        markerEnd={markerEnd}
-        style={{
-          stroke: selected || data?.recycle ? "var(--accent)" : "var(--pipe)",
-          strokeWidth: selected ? 2.4 : 1.8,
-          strokeDasharray: data?.recycle ? "7 5" : undefined,
-        }}
-      />
-      {!!oc.length && <path className="stream-highlight oc" d={path} />}
-      {!!uc.length && <path className="stream-highlight uc" d={path} />}
-      {data?.move && (
-        <g
-          className="grips"
-          onPointerMove={(e) => move(e, false)}
-          onPointerUp={(e) => move(e, true)}
-          onPointerCancel={() => {
-            if (drag.current) data.move?.(drag.current.points, false);
-            drag.current = null;
+      <g {...point}>
+        <BaseEdge
+          path={path}
+          markerEnd={markerEnd}
+          style={{
+            stroke: selected || data?.recycle ? "var(--accent)" : "var(--pipe)",
+            strokeWidth: selected ? 2.4 : 1.8,
+            strokeDasharray: data?.recycle ? "7 5" : undefined,
           }}
-        >
-          {[points[0], points.at(-1)!].map((p, i) => {
-            const near = i ? points.at(-2)! : points[1];
-            return (
-              <circle
-                key={i}
-                cx={p.x + Math.sign(near.x - p.x) * 15}
-                cy={p.y + Math.sign(near.y - p.y) * 15}
-                r={4}
-              />
-            );
-          })}
-          {segments
-            .filter((s) => s.length > 36)
-            .map((s) => (
-              <rect
-                key={s.i}
-                className="bend nodrag nopan"
-                x={s.x - 5}
-                y={s.y - 5}
-                width="10"
-                height="10"
-                rx="2"
-                style={{ cursor: s.horizontal ? "ns-resize" : "ew-resize" }}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  e.currentTarget.parentElement!.setPointerCapture(e.pointerId);
-                  drag.current = {
-                    points,
-                    index: s.i,
-                    origin: screenToFlowPosition({
-                      x: e.clientX,
-                      y: e.clientY,
-                    }),
-                  };
-                  setStudio({ selectedArcId: props.id, selectedUnitId: null });
-                }}
-              />
-            ))}
-        </g>
-      )}
+        />
+        {!!oc.length && <path className="stream-highlight oc" d={path} />}
+        {!!uc.length && <path className="stream-highlight uc" d={path} />}
+        {data?.move && (
+          <g
+            className="grips"
+            onPointerMove={(e) => move(e, false)}
+            onPointerUp={(e) => move(e, true)}
+            onPointerCancel={() => {
+              if (drag.current) data.move?.(drag.current.points, false);
+              drag.current = null;
+            }}
+          >
+            {[points[0], points.at(-1)!].map((p, i) => {
+              const near = i ? points.at(-2)! : points[1];
+              return (
+                <circle
+                  key={i}
+                  cx={p.x + Math.sign(near.x - p.x) * 15}
+                  cy={p.y + Math.sign(near.y - p.y) * 15}
+                  r={4}
+                />
+              );
+            })}
+            {segments
+              .filter((s) => s.length > 36)
+              .map((s) => (
+                <rect
+                  key={s.i}
+                  className="bend nodrag nopan"
+                  x={s.x - 5}
+                  y={s.y - 5}
+                  width="10"
+                  height="10"
+                  rx="2"
+                  style={{ cursor: s.horizontal ? "ns-resize" : "ew-resize" }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.parentElement!.setPointerCapture(
+                      e.pointerId,
+                    );
+                    drag.current = {
+                      points,
+                      index: s.i,
+                      origin: screenToFlowPosition({
+                        x: e.clientX,
+                        y: e.clientY,
+                      }),
+                    };
+                    setStudio({
+                      selectedArcId: props.id,
+                      selectedUnitId: null,
+                    });
+                  }}
+                />
+              ))}
+          </g>
+        )}
+      </g>
       <EdgeLabelRenderer>
         <button
+          {...point}
+          aria-label={name}
+          onFocus={(event) => {
+            if (event.currentTarget.matches(":focus-visible")) setHover(true);
+          }}
+          onBlur={() => setHover(false)}
           onDoubleClick={(event) => {
             event.stopPropagation();
             data?.inspect?.(event.clientX, event.clientY);
@@ -241,21 +304,10 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
           }
           className={"stream nodrag nopan" + (selected ? " selected" : "")}
           style={{
-            transform: `translate(-50%,-50%) translate(${best.x + (best.horizontal ? 0 : 22 + (uc.length ? 11 : 0) + (oc.length ? 11 : 0))}px,${best.y - (best.horizontal ? 17 : 0)}px)`,
+            transform: `translate(-50%,-50%) translate(${best.x + (best.horizontal ? 0 : 22 + (uc.length ? 11 : 0) + (oc.length ? 11 : 0))}px,calc(${best.y}px - ${best.horizontal ? 15 : 0}px * var(--label-scale, 1)))`,
           }}
-          title={[
-            formatStreamName(props.id),
-            data?.source &&
-              data.destination &&
-              formatUnitName(endpoint(data.source)[0]) +
-                " → " +
-                formatUnitName(endpoint(data.destination)[0]),
-            readout,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
         >
-          {formatStreamName(props.id)}
+          {name.replace(/^Stream (?=\d+$)/, "")}
           {!!uc.length && (
             <small className="uc" title={uc.map(qualified).join("\n")}>
               Under
@@ -266,7 +318,13 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
               Over
             </small>
           )}
-          {readout && <span>{readout}</span>}
+          {(hover || (selected && alone)) && (
+            <StreamCallout
+              id={props.id}
+              ends={data?.ends}
+              stream={data?.stream}
+            />
+          )}
         </button>
       </EdgeLabelRenderer>
     </>

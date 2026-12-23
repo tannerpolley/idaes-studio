@@ -1,0 +1,30 @@
+.sp.equipment-palette {
+  padding-top: 0;
+}
+.palette-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.palette-head select {
+  margin-top: 3px;
+  color: var(--text);
+}
+.sp .palette-missing p {
+  margin: 0 0 6px;
+  color: var(--text);
+}
+.equipment-palette .catalog-item[aria-busy] {
+  opacity: 0.55;
+}
+.equipment-palette .catalog-item small {
+  display: block;
+}
+.sp.equipment-palette :is(input, select, button) {
+  border-radius: 4px;
+}

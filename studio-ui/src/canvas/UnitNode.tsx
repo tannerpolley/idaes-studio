@@ -1,7 +1,13 @@
 import { formatUnitName, label, qualified } from "../utils/engineeringFormat";
 import { catalogName } from "../utils/catalogNames";
 import { useStudioStore } from "../state/studioStore";
-import { useId, useLayoutEffect, useRef } from "react";
+import {
+  Fragment,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+} from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { equipment } from "./icons";
 import { height, width, offset, type Unit } from "./graph";
@@ -115,12 +121,16 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
         <footer>
           {Object.entries(u.kpis ?? {})
             .slice(0, 2)
-            .map(([k, v]) =>
-              typeof v === "number"
-                ? label(k) + " " + Number(v.toPrecision(4))
-                : (v ?? "—"),
-            )
-            .join(" · ")}
+            .map(([k, v], i) => (
+              <Fragment key={k}>
+                {i > 0 && " · "}
+                <span>
+                  {typeof v === "number"
+                    ? label(k) + " " + Number(v.toPrecision(4))
+                    : (v ?? "—")}
+                </span>
+              </Fragment>
+            ))}
         </footer>
       </div>
       <div className="badges">
@@ -146,22 +156,32 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       {u.client && <span className="pulse">AI Assistant</span>}
       {u.ports.map((p) => {
         const axis = p.side === "left" || p.side === "right" ? "top" : "left";
+        const peers = u.ports.filter((other) => other.side === p.side).length;
+        const spacing = (axis === "top" ? height : width) / (peers + 1);
         return (
           <Handle
             key={p.name}
             id={p.name}
             title={label(p.name)}
-            className={
-              u.connected?.includes(p.name) ? "attached" : "port-arrow"
-            }
+            className={[
+              u.connected?.includes(p.name) ? "attached" : "port-arrow",
+              u.targets &&
+                (u.targets.includes(p.name) ? "compatible" : "incompatible"),
+            ]
+              .filter(Boolean)
+              .join(" ")}
             type={p.role === "inlet" ? "target" : "source"}
             position={sides[p.side]}
-            style={{
-              [axis]: offset(u.ports, p) * 100 + "%",
-              [p.side]: 0,
-              transform:
-                axis === "top" ? "translateY(-50%)" : "translateX(-50%)",
-            }}
+            style={
+              {
+                [axis]: offset(u.ports, p) * 100 + "%",
+                [p.side]: 0,
+                transform:
+                  axis === "top" ? "translateY(-50%)" : "translateX(-50%)",
+                // An enlarged target must not reach a neighbour's centre.
+                "--port-room": 2 * spacing - 6 + "px",
+              } as CSSProperties
+            }
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M1 9h9V4l9 6-9 6v-5H1Z" />
