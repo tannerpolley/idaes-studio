@@ -61,11 +61,12 @@ summary {
   gap: 7px;
   white-space: nowrap;
   font: inherit;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   color: var(--muted);
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   padding: 0 9px;
   height: 32px;
@@ -91,7 +92,6 @@ summary svg {
   flex-shrink: 0;
 }
 .unit header,
-.unit footer,
 .badges {
   display: flex;
   align-items: center;
@@ -106,17 +106,9 @@ details button {
   width: 100%;
   justify-content: flex-start;
 }
-.unit b,
-.unit footer,
-.badges,
-.stream,
-.pulse {
-  font-family: var(--mono);
-}
-.react-flow__panel:not(.react-flow__controls) button,
-.empty button {
+.react-flow__panel:not(.react-flow__controls) button {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  background: var(--surface);
 }
 .ok {
   color: var(--text);
@@ -133,12 +125,15 @@ details button {
 .unit .dot {
   margin-left: auto;
 }
-.unit b,
-.unitType,
+.unit b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
+}
 .unit footer span {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .dot {
   display: inline-block;
@@ -172,11 +167,12 @@ details button {
   --xy-controls-button-background-color-hover: var(--raised);
   --xy-controls-button-color: var(--text);
   --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: none;
 }
-.react-flow__panel:not(.react-flow__controls) button,
-.empty button {
-  background: var(--surface);
-  font-size: 12px;
+.canvas .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
 }
 .react-flow__panel .preview {
   color: var(--kkt);
@@ -189,16 +185,76 @@ details button {
   width: max-content;
   max-width: 90%;
 }
-.empty {
+.empty,
+.start-surface {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 12px;
   color: var(--muted);
-  white-space: nowrap;
+}
+.start-surface {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  z-index: 1;
+}
+.start-surface h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.start-surface p {
+  margin: 0;
+  font-size: 12px;
+}
+.start-surface ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.start-surface li + li {
+  border-top: 1px solid var(--border);
+}
+.start-surface li button {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 7px 10px;
+  justify-content: flex-start;
+  border-radius: 3px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+}
+.start-surface li span {
+  flex: 1;
+}
+.start-surface small {
+  flex: none;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.start-surface .browse {
+  margin: 8px 0 20px;
+  padding: 0 8px 0 0;
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.start-actions button {
+  border-color: var(--border);
+  color: var(--text);
 }
 .unit {
   position: relative;
@@ -266,15 +322,15 @@ details button {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  text-shadow:
-    0 0 4px var(--bg),
-    0 0 4px var(--bg);
 }
 .unit-caption {
   top: calc(100% - 3px);
+  width: max-content;
+  max-width: 180px;
   text-align: center;
+  white-space: normal;
   background: var(--bg);
-  padding: 0 4px;
+  padding: 0 3px;
 }
 .unit.terminal .unit-caption {
   top: calc(100% - 20px);
@@ -287,7 +343,12 @@ details button {
 .unit header {
   justify-content: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(13px * var(--label-scale, 1));
+  font-weight: 600;
+  line-height: 1.15;
+}
+.unit b {
+  font-weight: inherit;
 }
 .unit .dot {
   margin: 0;
@@ -295,9 +356,22 @@ details button {
   height: 6px;
 }
 .unit footer {
-  justify-content: center;
-  font-size: 11px;
+  display: block;
+  font-size: calc(11.5px * var(--label-scale, 1));
+  line-height: 1.25;
   color: var(--muted);
+}
+.canvas[data-zoom-low="true"]
+  .react-flow__node:not(:hover, :focus-visible)
+  .unit:not(.selected)
+  footer {
+  display: none;
+}
+.canvas[data-stale]
+  :is(.unit footer, .energy-stream b, .stream-callout .readings) {
+  color: var(--muted);
+  opacity: 0.8;
+  font-style: italic;
 }
 .badges {
   bottom: 100%;
@@ -308,12 +382,19 @@ details button {
   left: 100%;
   transform: none;
 }
+.unit.side-label .badges {
+  left: calc(50% + var(--body-radius, 39px) + 8px);
+  bottom: calc(34% + 2px);
+  transform: none;
+}
 .badges span,
 .badges small,
 .pulse {
-  font: 600 11px var(--mono);
-  padding: 2px 5px;
-  border-radius: 8px;
+  font-size: calc(11px * var(--label-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
   background: var(--raised);
 }
 .badges small {
@@ -343,10 +424,29 @@ details button {
 .unit .attached svg {
   opacity: 0;
 }
-.unit .react-flow__handle:is(:hover, .valid) svg {
+/* The drawn port stays 20 units. The pointer target grows as you zoom out. */
+.unit .port-arrow::after {
+  content: "";
+  position: absolute;
+  inset: calc(
+    (20px - max(20px, min(var(--port-hit, 20px), var(--port-room, 20px)))) / 2
+  );
+}
+.canvas:not([data-connecting]) .unit .react-flow__handle:hover svg {
   opacity: 1;
-  color: var(--ok);
   scale: 1.18;
+}
+.unit .react-flow__handle.compatible svg {
+  opacity: 1;
+  color: var(--accent);
+  scale: 1.35;
+}
+.unit .react-flow__handle.incompatible {
+  opacity: 0.2;
+}
+.unit .react-flow__handle.compatible.valid {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
 }
 .unit
   :is(.target.react-flow__handle-right, .source.react-flow__handle-left)
@@ -372,42 +472,60 @@ details button {
 .stream-highlight.uc {
   stroke-dasharray: 7 5;
 }
-.stream small {
-  font: 600 11px var(--mono);
-  background: var(--raised);
-  padding: 1px 3px;
-  border-radius: 5px;
-  margin-left: 3px;
-}
 .stream {
   height: auto;
   position: absolute;
   pointer-events: all;
-  font-size: 12px;
+  font-size: calc(12px * var(--label-scale, 1));
+  line-height: 1.2;
   background: var(--bg);
   border: 0;
   color: var(--pipe);
   padding: 1px 4px;
   white-space: nowrap;
 }
-.stream:hover,
-.stream.selected {
-  color: var(--accent);
-  z-index: 3;
+.stream small {
+  font-size: calc(11px * var(--label-scale, 1));
+  font-weight: 600;
+  background: var(--raised);
+  padding: 1px 4px;
+  border-radius: 4px;
 }
-.stream span {
-  display: none;
+.stream.selected {
+  outline: 1px solid var(--accent);
+}
+.stream:has(.stream-callout) {
+  z-index: 1001;
+}
+.stream-callout {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
-  bottom: 110%;
-  background: var(--raised);
-  padding: 5px 8px;
-  border-radius: 5px;
+  bottom: calc(100% + 6px);
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  pointer-events: none;
 }
-.stream:hover span {
-  display: block;
+.stream-callout.below {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.stream-callout b {
+  font-weight: 600;
+}
+.stream-callout .readings {
+  display: flex;
+  gap: 1em;
+  color: var(--muted);
+}
+.canvas:has(.stream-popover) .stream-callout {
+  display: none;
 }
 .react-flow__edge .grips {
   opacity: 0;
