@@ -120,6 +120,23 @@ def test_user_solver_options_override_the_example(tmp_path, monkeypatch):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    "recipe_id", ["asm1_flowsheet", "asm2d_flowsheet", "asm2d_flowsheet_nopha"]
+)
+def test_opened_sludge_example_can_be_scaled(recipe_id):
+    """Studio scales an opened example without initializing it.
+
+    The scaler compares these coefficients with zero, which Pyomo refuses for an
+    expression of parameters.
+    """
+    pytest.importorskip("watertap")
+    m = catalog.run_recipe(recipe_id, "build")
+    coefficients = m.fs.rxn_props.rate_reaction_stoichiometry
+    assert coefficients
+    assert all((c == 0) in (True, False) for c in coefficients.values())
+
+
+@pytest.mark.integration
 def test_phosphorus_removal_keeps_its_solved_start(tmp_path):
     """IPOPT must not push the near-zero reaction rates away from the solution.
 
@@ -132,10 +149,6 @@ def test_phosphorus_removal_keeps_its_solved_start(tmp_path):
     assert load_flowsheet(tmp_path).solver == {"options": recipe.solver_options}
     session = KernelSession(tmp_path)
     try:
-        # Studio scales an opened example without initializing it. The scaler compares
-        # these with zero, which Pyomo refuses for an expression of parameters.
-        stoichiometry = session.model.fs.rxn_props.rate_reaction_stoichiometry
-        assert all((c == 0) in (True, False) for c in stoichiometry.values())
         for method, params in (
             ("initialize_flowsheet", {}),
             ("solve_flowsheet", {"pipeline": "direct"}),

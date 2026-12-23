@@ -223,7 +223,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "WaterTAP",
         "watertap",
         build="watertap.flowsheets.activated_sludge.ASM1_flowsheet:build_flowsheet",
-        initialize=_RUNNERS + "scale_reactions",
+        setup=(_RUNNERS + "scale_reactions",),
+        initialize=_RUNNERS + "already_initialized",
         verified=True,
     ),
     Recipe(
@@ -234,7 +235,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "WaterTAP",
         "watertap",
         build="watertap.flowsheets.activated_sludge.ASM2D_flowsheet_noPHA:build_flowsheet",
-        initialize=_RUNNERS + "scale_reactions",
+        setup=(_RUNNERS + "scale_reactions",),
+        initialize=_RUNNERS + "already_initialized",
         verified=True,
     ),
     Recipe(
