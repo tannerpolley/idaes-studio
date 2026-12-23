@@ -98,6 +98,7 @@ class StudioService:
         self._manifest = self._manifest_key = None
         self.mcp_clients = set()
         self._example_id = self.loaded_fingerprint = None
+        self._transfers = self._transfers_key = None
 
     async def start(self):
         loop = asyncio.get_running_loop()
@@ -131,7 +132,14 @@ class StudioService:
     def _publish(self, view, document):
         self.document = document
         view.topology["optimization"] = document.optimization.model_dump(mode="json")
-        view.topology["canvas"] = document.canvas
+        # Follow the loaded model, not later edits to hooks.py on disk.
+        key = self.supervisor.generation, self.loaded_fingerprint
+        if self._transfers_key != key:
+            self._transfers = catalog.shipped_transfers(self.project_dir)
+            self._transfers_key = key
+        view.topology["canvas"] = catalog.display_canvas(
+            document, view.topology, self._transfers
+        )
         view.topology["solver"] = document.solver
         self._cache = view.model_dump_json()
         self.hub.rev, self.hub.state_seq = view.rev, view.state_seq
