@@ -59,7 +59,13 @@ from .checkpoint import (
     variables_in,
 )
 from .solver_runtime import SolverRuntime
-from .specs import apply_specs, detect_spec_drift
+from .specs import (
+    apply_specs,
+    assigned_bounds,
+    detect_spec_drift,
+    limit_warnings,
+    restore_bounds,
+)
 
 _SECTIONS = {
     "property_package": "property_packages",
@@ -155,11 +161,8 @@ def _transaction(model, checkpoint, *, rollback_only=False):
     components = {
         id(c): (c.parent_block(), c.local_name, c) for c in model.component_objects()
     }
-    # model_serializer stores evaluated bounds, which would freeze mutable Params.
-    # Keep the assigned expressions, for which Pyomo has no public accessor.
-    # v.lower and v.upper also fold in the domain, and setlb and setub reject the
-    # resulting max/min because its units cannot be found.
-    bounds = [(v, v._lb, v._ub) for v in model.component_data_objects(pyo.Var)]
+    # model_serializer stores evaluated bounds only.
+    bounds = [(v, assigned_bounds(v)) for v in model.component_data_objects(pyo.Var)]
     overrides = model._studio_overrides
     origins = model._studio_tracker.origins.copy()
     failed = False
@@ -179,8 +182,8 @@ def _transaction(model, checkpoint, *, rollback_only=False):
             model._studio_overrides = overrides
             model._studio_tracker.origins = origins
             restore_checkpoint(model, checkpoint)
-            for var, lower, upper in bounds:
-                var._lb, var._ub = lower, upper
+            for var, assigned in bounds:
+                restore_bounds(var, assigned)
 
 
 @contextmanager
@@ -302,7 +305,8 @@ class KernelSession:
                 }
                 apply_specs(model, doc, changed_values=values)
             after = model_dof(model)
-            warnings = []
+            # Moving equipment must not repeat a warning about a specification.
+            warnings = limit_warnings(model, doc) if change else []
             if after < 0 or (doc.mode == "simulate" and after):
                 warnings.append(
                     f"Model has {after} degrees of freedom in {doc.mode} mode"

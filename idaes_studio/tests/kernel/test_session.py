@@ -23,6 +23,7 @@ from idaes_studio import databank
 from idaes_studio.contracts.kernel_msgs import KernelRequest
 from idaes_studio.kernel import KernelClient
 from idaes_studio.kernel.session import KernelSession
+from idaes_studio.kernel.specs import apply_specs
 from idaes_studio.workspace import FlowsheetDocument, save_flowsheet_atomic
 
 HOOKS = """import pyomo.environ as pyo
@@ -373,18 +374,8 @@ def rollback_state(session):
     )
 
 
-@pytest.mark.component
-@pytest.mark.parametrize(
-    "method, component, enthalpy",
-    [
-        ("iapws95", "water", 5000),
-        ("helmholtz", "carbon_dioxide", 20000),
-        ("helmholtz", "1_1_1_2_tetrafluoroethane", 40000),
-    ],
-)
-def test_real_fluid_previews_are_reversible(
-    studio_project_dir, method, component, enthalpy
-):
+def save_fluid_project(project_dir, method, component):
+    """Write Feed -> Heater -> Product on a real Helmholtz package."""
     from idaes.models.properties.general_helmholtz import helmholtz_available
 
     if not helmholtz_available():
@@ -392,7 +383,7 @@ def test_real_fluid_previews_are_reversible(
     package = databank.validate_package(dict(method=method, components=[component]))
     assert package.ok, package.issues
     save_flowsheet_atomic(
-        studio_project_dir,
+        project_dir,
         FlowsheetDocument(
             property_packages={
                 "thermo": dict(
@@ -414,6 +405,21 @@ def test_real_fluid_previews_are_reversible(
             specs=[dict(op="scale_spec", target="Feed.flow_mol[0]", factor=0.1)],
         ),
     )
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    "method, component, enthalpy",
+    [
+        ("iapws95", "water", 5000),
+        ("helmholtz", "carbon_dioxide", 20000),
+        ("helmholtz", "1_1_1_2_tetrafluoroethane", 40000),
+    ],
+)
+def test_real_fluid_previews_are_reversible(
+    studio_project_dir, method, component, enthalpy
+):
+    save_fluid_project(studio_project_dir, method, component)
 
     def feed(flow):
         return [
@@ -457,6 +463,144 @@ def test_real_fluid_previews_are_reversible(
     assert reopened.model.fs.Feed.flow_mol[0].value == 10
     assert reopened.projection.dof == 1
     preview_reject_commit(reopened, 12)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    "method, component",
+    [("iapws95", "water"), ("helmholtz", "1_1_1_2_tetrafluoroethane")],
+)
+def test_committed_bounds_stay_editable(studio_project_dir, method, component):
+    save_fluid_project(studio_project_dir, method, component)
+
+    def edit(session, *ops, dry_run=False):
+        response = call(
+            session,
+            "apply_patch",
+            expected_rev=session.rev,
+            ops=list(ops),
+            dry_run=dry_run,
+        )
+        assert response.ok, response
+        return response.result
+
+    def limits(lb, ub):
+        target = "Feed.pressure[0]"
+        return dict(op="set_bounds", target=target, lb=lb, ub=ub, units="bar")
+
+    def fix(name, value, units=None):
+        target = f"Feed.{name}[0]"
+        return dict(op="set_spec", target=target, value=value, units=units)
+
+    session = KernelSession(studio_project_dir)
+    pressure = session.model.fs.Feed.pressure[0]
+    # The property package assigns a mutable Param and the domain is PositiveReals.
+    package_bounds, domain, guess = pressure.bounds, pressure.domain, pressure.value
+    edit(session, limits(1, 20), dry_run=True)
+    edit(session, limits(1, 20))
+    edit(session, limits(2, 10))
+    assert pressure.bounds == pytest.approx((2e5, 1e6))
+    assert not pressure.fixed and pressure.value == guess
+
+    reopened = KernelSession(studio_project_dir)
+    for session in (session, reopened):
+        pressure = session.model.fs.Feed.pressure[0]
+        assert pressure.bounds == pytest.approx((2e5, 1e6))
+        start = rollback_state(session)
+        edit(session, fix("flow_mol", 10), dry_run=True)
+        assert rollback_state(session) == start
+        missing = dict(op="set_spec", target="Feed.missing[0]", value=1)
+        ops = [limits(3, 4), missing]
+        assert not call(session, "apply_patch", expected_rev=session.rev, ops=ops).ok
+        assert rollback_state(session) == start
+
+    # A solve in another mode works on a clone, which must own its bounds too.
+    clone = session.model.clone()
+    apply_specs(clone, FlowsheetDocument())
+    clone.fs.thermo.pressure_max.set_value(5e6)
+    assert clone.fs.Feed.pressure[0].ub == pytest.approx(5e6)
+
+    # Undo saves the earlier document and reloads it with the earlier values.
+    before = session.document, call(session, "export_values").result
+    preview = edit(session, fix("pressure", -5, "bar"), dry_run=True)
+    commit = edit(session, fix("pressure", -5, "bar"))
+    warning = (
+        "fs.Feed.properties[0.0].pressure is fixed at -500000 Pa, "
+        "below its lower limit of 200000 Pa."
+    )
+    assert warning in preview["warnings"]
+    assert commit["warnings"] == preview["warnings"]
+    save_flowsheet_atomic(studio_project_dir, before[0])
+    session = KernelSession(studio_project_dir)
+    assert call(session, "import_values", variables=before[1]).ok
+    pressure = session.model.fs.Feed.pressure[0]
+    assert pressure.bounds == pytest.approx((2e5, 1e6))
+    assert not pressure.fixed and pressure.value == guess
+
+    # Clearing the limits brings back the objects the package assigned.
+    fs = session.model.fs
+    edit(session, dict(op="remove_spec", target="Feed.pressure[0]"))
+    assert pressure._lb is fs.thermo.pressure_min
+    assert pressure._ub is fs.thermo.pressure_max
+    assert pressure.domain is domain and pressure.bounds == package_bounds
+    edit(session, fix("flow_mol", 10), dry_run=True)
+    # Without limits the package and domain still apply.
+    result = edit(session, fix("pressure", -5, "bar"), dry_run=True)
+    assert "below its lower limit of" in result["warnings"][0]
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    "ops, expected",
+    [
+        # Exactly at a limit, and 0.29 bar, which converts to 28.999999999999996 kPa.
+        ([dict(op="set_spec", target="p", value=100)], None),
+        ([dict(op="set_spec", target="p", value=0.29, units="bar")], None),
+        # A provisional guess outside the limits.
+        ([dict(op="set_spec", target="p", value=-5, fixed=False)], None),
+        (
+            [dict(op="set_spec", target="p", value=-5)],
+            "fs.p is fixed at -5 kPa, below its lower limit of 29 kPa.",
+        ),
+        # Limits moved past a value that is already fixed, under either name.
+        (
+            [
+                dict(op="set_spec", target="p", value=50),
+                dict(op="set_bounds", target="fs.p", lb=None, ub=2e4, units="Pa"),
+            ],
+            "fs.p is fixed at 50 kPa, above its upper limit of 20 kPa.",
+        ),
+        # With no assigned limit left, the domain decides.
+        (
+            [
+                dict(op="set_spec", target="p", value=-5),
+                dict(op="set_bounds", target="p", lb=None, ub=None),
+            ],
+            "fs.p is fixed at -5 kPa, below its lower limit of 0 kPa.",
+        ),
+    ],
+)
+def test_fixed_value_outside_limits_warns(project, ops, expected):
+    (project / "hooks.py").write_text(
+        HOOKS + "    m.fs.p = pyo.Var(domain=pyo.PositiveReals, initialize=50,\n"
+        "        bounds=(29, 100), units=pyo.units.kPa)\n"
+    )
+    session = KernelSession(project)
+    results = [
+        call(session, "apply_patch", expected_rev=0, ops=ops, dry_run=dry_run)
+        for dry_run in (True, False)
+    ]
+    for result in results:
+        assert result.ok, result
+        limits = [w for w in result.result["warnings"] if " limit of " in w]
+        assert limits == ([expected] if expected else [])
+    value = session.model.fs.p.value
+    # The override is kept, reopens, and warns until it is corrected.
+    session = KernelSession(project)
+    assert session.model.fs.p.value == value
+    other = [dict(op="set_spec", target="y", value=4)]
+    result = call(session, "apply_patch", expected_rev=0, ops=other, dry_run=True)
+    assert (expected in result.result["warnings"]) if expected else result.ok
 
 
 @pytest.mark.integration
