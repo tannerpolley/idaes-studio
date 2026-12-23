@@ -142,7 +142,9 @@ def test_replace_a_compound_and_solve(method, example):
         assert result["dof_after"] == 0
     with client_for(project) as client:
         assert client.get("/api/model").json()["dof"] == 0
-        run = post(client, "solve", wait=True)
+        # Auto cannot solve this liquid with Peng–Robinson. Guided can.
+        pipeline = "guided" if method == "peng_robinson" else "auto"
+        run = post(client, "solve", pipeline=pipeline, wait=True)
         assert run["status"] == "converged", run["error"]
         variables = client.post(
             "/api/inspect", json=dict(target="variables", limit=5000)
