@@ -1281,7 +1281,7 @@ it("shows readable server error on Apply while keeping fallback for unreadable e
   fireEvent.click(applyBtn);
   await waitFor(() =>
     expect(screen.getByRole("alert").textContent).toBe(
-      "Could not apply this package. Check the name and selections.",
+      "Could not apply this package. Check the compounds, phases and the equipment that uses this package.",
     ),
   );
   expect(container.textContent).not.toMatch(BANNED);

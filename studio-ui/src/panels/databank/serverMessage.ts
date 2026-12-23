@@ -1,4 +1,5 @@
-import { qualified } from "../../utils/engineeringFormat";
+import { useStudioStore } from "../../state/studioStore";
+import { formatUnitName, qualified } from "../../utils/engineeringFormat";
 
 export const BANNED_PATTERN =
   /\bMCP\b|\bJSON\b|\bAPI\b|\bschema\b|\bendpoint\b|\bpatch\b|\bop\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|\ba0\d\b|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b/;
@@ -31,9 +32,24 @@ function unwrapErrorText(raw: string): string {
   return withoutStatus;
 }
 
+/** Replace model paths. IDAES starts a message with the block that raised it. */
+function withDisplayNames(text: string): string {
+  const units = useStudioStore.getState().manifest?.units;
+  const equipment = (name: string) =>
+    formatUnitName(name, units?.find((u) => u.name === name)?.type_id);
+  return text
+    .replace(
+      /^fs\.(\w+)(?:\.\w+(?:\[[^\]]*\])?)*:?\s+(?=[A-Z])/,
+      (_, name: string) => equipment(name) + ": ",
+    )
+    .replace(/\bfs\.(\w+)((?:\.\w+(?:\[[^\]]*\])?)*)/g, (path, name, rest) =>
+      rest || /^[as]\d+$/i.test(name) ? qualified(path) : equipment(name),
+    );
+}
+
 export function readableErrorMessage(err: unknown, fallback: string): string {
   const raw = (err instanceof Error ? err.message : String(err)).trim();
-  const text = unwrapErrorText(raw);
+  const text = withDisplayNames(unwrapErrorText(raw));
   if (
     !text ||
     text.length > 240 ||

@@ -12,7 +12,11 @@ import {
   type ValidationResult,
   searchCompounds,
 } from "../../api/databank";
-import { setStudio, initialState } from "../../state/studioStore";
+import {
+  setStudio,
+  initialState,
+  useStudioStore,
+} from "../../state/studioStore";
 import { packageOps } from "../../panels/databank/packageOps";
 import { PackageEditor } from "../../panels/databank/PackageEditor";
 import CompoundsView from "../../panels/workspace/CompoundsView";
@@ -362,3 +366,96 @@ it.each([false, true])(
     ).toBe(false);
   },
 );
+
+const failure = (message: string) =>
+  Response.json(
+    { error: { code: "VALIDATION_ERROR", message, details: {} } },
+    { status: 422 },
+  );
+function patches() {
+  return fetchMock.mock.calls
+    .filter(([url]) => url === "/api/patch")
+    .map(([, init]) => JSON.parse(String(init.body)));
+}
+it("lists removed specifications before Apply and what to specify after it", async () => {
+  const removed = "FEED_1.mole_frac_comp[0,ethanol]";
+  const missing = `FEED_1.mole_frac_comp[0,${aromatic.id}]`;
+  fetchMock.mockImplementation(async (path, init) =>
+    path === "/api/patch"
+      ? Response.json({
+          ok: true,
+          dry_run: JSON.parse(String(init.body)).dry_run ?? false,
+          rev: 0,
+          state_seq: 0,
+          struct_hash: "",
+          dof_after: 1,
+          diff_summary: { removed_specs: [removed], unspecified: [missing] },
+        })
+      : path === "/api/model"
+        ? Response.json({ rev: 0, state_seq: 0 })
+        : respond(path, init),
+  );
+  const onClose = vi.fn();
+  const { container } = render(
+    <PackageEditor existing={existing} onClose={onClose} />,
+  );
+  await screen.findByText("Check temperature limits.");
+  // Without another compound there is nothing to check.
+  expect(button("Apply").disabled).toBe(false);
+  expect(patches()).toEqual([]);
+
+  fireEvent.click(button("Remove Ethanol"));
+  const row = await screen.findByRole("row", {
+    name: new RegExp(aromatic.name),
+  });
+  fireEvent.click(within(row).getByText("Add"));
+  expect(button("Apply").disabled).toBe(true);
+  await screen.findByText("Apply removes these specifications");
+  screen.getByText("Feed 1 · Ethanol Mole Fraction");
+  screen.getByText("Specify these after Apply");
+  const label = `Feed 1 · ${aromatic.name} Mole Fraction`;
+  screen.getByText(label);
+  expect(container.textContent).not.toMatch(BANNED);
+  expect(patches().every((p) => p.dry_run)).toBe(true);
+
+  fireEvent.click(button("Apply"));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  const { dry_run, ops } = patches().at(-1);
+  expect(dry_run).toBeFalsy();
+  expect(ops[0].config.$databank.components).toEqual(["water", aromatic.id]);
+  expect(useStudioStore.getState().notice?.text).toBe(
+    `Still to specify: ${label}. Degrees of Freedom: 1. It must be 0 to run. ` +
+      "Other values did not change. Check that the mole fractions of each feed add up to 1.",
+  );
+});
+it("names the entries that prevent a compound change", async () => {
+  fetchMock.mockImplementation(async (path, init) =>
+    path === "/api/patch"
+      ? failure(
+          "Cannot remove Ethanol while other entries use it. Change or remove these first: optimization setting fs.FEED_1.mole_frac_comp[0,ethanol], settings of fs.FLASH.",
+        )
+      : respond(path, init),
+  );
+  render(<PackageEditor existing={existing} onClose={vi.fn()} />);
+  await screen.findByText("Check temperature limits.");
+  fireEvent.click(button("Remove Ethanol"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Cannot remove Ethanol while other entries use it. Change or remove these first: optimization setting Feed 1 · Ethanol Mole Fraction, settings of Flash.",
+  );
+  expect(button("Apply").disabled).toBe(true);
+});
+it("shows an equipment error with the display name", async () => {
+  fetchMock.mockImplementation(async (path, init) =>
+    path === "/api/patch"
+      ? failure(
+          "fs.FLASH.split Cannot perform ideal separation. Must have one outlet for each possible combination of the chosen split_basis.",
+        )
+      : respond(path, init),
+  );
+  render(<PackageEditor existing={existing} onClose={vi.fn()} />);
+  await screen.findByText("Check temperature limits.");
+  fireEvent.click(button("Apply"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Flash: Cannot perform ideal separation. Must have one outlet for each possible combination of the chosen split_basis.",
+  );
+});

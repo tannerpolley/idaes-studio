@@ -59,6 +59,7 @@ from .checkpoint import (
     restore_checkpoint,
     variables_in,
 )
+from .compounds import CompoundChange
 from .solver_runtime import SolverRuntime
 from .specs import apply_specs, detect_spec_drift
 
@@ -86,7 +87,7 @@ class _Fault(ValueError):
         self.code = code
 
 
-def _edit(doc, ops):
+def _edit(doc, ops, model):
     """Edit detached JSON. Validate the complete batch before touching Pyomo."""
     data = doc.model_dump()
     opt = data["optimization"]
@@ -147,7 +148,9 @@ def _edit(doc, ops):
             parent[field] = retained
         else:
             data["specs"].append(op.model_dump())
-    return FlowsheetDocument.model_validate(data), structural
+    change = CompoundChange(model, doc, data)
+    change.apply()
+    return FlowsheetDocument.model_validate(data), structural, change
 
 
 @contextmanager
@@ -273,7 +276,7 @@ class KernelSession:
                 "REV_CONFLICT",
                 f"Expected revision {request.expected_rev}, current {self.rev}",
             )
-        doc, structural = _edit(self.document, request.ops)
+        doc, structural, compounds = _edit(self.document, request.ops, self.model)
         change = structural or any(op.op not in _SETTINGS for op in request.ops)
         rev, seq = self.rev + int(not layout), self.state_seq + int(change)
         struct_hash = compute_struct_hash(doc, self._signature)
@@ -308,6 +311,11 @@ class KernelSession:
             if after < 0 or (doc.mode == "simulate" and after):
                 warnings.append(
                     f"Model has {after} degrees of freedom in {doc.mode} mode"
+                )
+            if compounds.changes:
+                summary["removed_specs"] = compounds.removed
+                summary["unspecified"] = (
+                    compounds.unspecified(model) if after > 0 else []
                 )
             result = PatchResult(
                 ok=True,

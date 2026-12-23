@@ -91,10 +91,23 @@ that your equipment already uses.
 
 1. Open **Compounds & Thermodynamics** and select **Edit** next to the package.
 2. Select **ePC-SAFT**.
-3. Select **Only compounds with ePC-SAFT parameters**, then search for compounds
-   and add them.
+3. Remove the compounds without ePC-SAFT parameters. To replace them, select
+   **Only compounds with ePC-SAFT parameters**, then search for compounds and add
+   them.
 4. Review kᵢⱼ and its source for each pair.
-5. Select **Apply**, then **Run**.
+5. If you changed compounds, review the specifications that the editor lists.
+   **Apply** removes every specification, bound and initial guess of a removed
+   compound in equipment that uses this package. **Undo** restores them.
+6. Select **Apply**.
+7. If you changed compounds, specify the composition of each feed again until
+   **Degrees of Freedom** is 0. Studio does not rescale the remaining mole
+   fractions, so check that they add up to 1.
+8. Select **Run**.
+
+Steps 5 to 7 apply to every property method. Studio refuses the change and names
+the entry if optimization, initialization, costing, dynamics or equipment
+settings still use the compound, or if a stream leads to equipment with another
+package.
 
 ### Check a solution
 
@@ -118,7 +131,9 @@ undecided. The check does not compare duty, enthalpy or density.
   because temperature and pressure do not fix the vapor fraction.
 - At an azeotrope the equations hardly determine the vapor fraction of a liquid
   stream. In an exported script, a feed of the example at 3 bar shows 0.0016
-  instead of 0. Use **Check against Engine** in Studio for such streams.
+  instead of 0. Use **Check against Engine** in Studio for such streams. A feed
+  at an azeotrope can also fail to initialize, for example 1-propanol and toluene
+  with a 1-propanol mole fraction of 0.7 at 1 atm.
 - Temperatures must stay within the heat capacity data of every compound. The
   solve fails outside this range.
 - **Run** starts from the last solution. If that fails, it initializes the

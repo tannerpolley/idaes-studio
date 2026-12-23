@@ -8,7 +8,10 @@ import {
   type PackageSpec,
   type ValidationResult,
 } from "../../api/databank";
-import { patch, useStudioStore } from "../../state/studioStore";
+import type { PatchResult } from "../../api/contracts";
+import { api } from "../../api/http";
+import { patch, setNotice, useStudioStore } from "../../state/studioStore";
+import { changeNotice, CompoundChange } from "./CompoundChange";
 import { CompoundPicker } from "./CompoundPicker";
 import { InteractionTable } from "./InteractionTable";
 import { MethodSelector } from "./MethodSelector";
@@ -21,6 +24,16 @@ import "./databank.css";
 
 const conflict =
   "The flowsheet changed while you were editing. Reload the package and apply again.";
+function applyError(e: unknown, exists: boolean) {
+  if (e instanceof Error && /409|REV_CONFLICT/.test(e.message)) return conflict;
+  return readableErrorMessage(
+    e,
+    "Could not apply this package. " +
+      (exists
+        ? "Check the compounds, phases and the equipment that uses this package."
+        : "Check the name and selections."),
+  );
+}
 export type ExistingPackage = {
   name: string;
   type_id: string;
@@ -103,22 +116,52 @@ export function PackageEditor({
       : undefined;
   const method = info?.methods.find((m) => m.id === draft.method);
   const stale = rev !== openedAt && !applying;
+
+  const old = existing?.spec.components;
+  const compoundsChanged =
+    !!old &&
+    (old.length !== draft.components.length ||
+      old.some((id) => !draft.components.includes(id)));
+  const jobId = useStudioStore((s) => s.activeJob?.job_id);
+  const [preview, setPreview] = useState<{
+    of: ValidationResult;
+    result?: PatchResult;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!existing || !compoundsChanged || !result?.ok || jobId) return;
+    let current = true;
+    const show = (outcome: { result?: PatchResult; error?: string }) =>
+      current && setPreview({ of: result, ...outcome });
+    api
+      .patch({
+        expected_rev: openedAt,
+        ops: packageOps(existing, existing.name, result),
+        dry_run: true,
+      })
+      .then((output) => {
+        if (!output.ok)
+          throw new Error(output.errors?.[0]?.message ?? "Edit rejected");
+        show({ result: output });
+      })
+      .catch((e) => show({ error: applyError(e, true) }));
+    return () => {
+      current = false;
+    };
+  }, [existing, compoundsChanged, result, jobId, openedAt]);
+  const change =
+    compoundsChanged && preview?.of === result ? preview : undefined;
   async function apply() {
     if (!result?.ok || applying || stale) return;
     setApplying(true);
     setError("");
     try {
-      await patch(...packageOps(existing, name.trim(), result));
+      const output = await patch(...packageOps(existing, name.trim(), result));
+      const notice = compoundsChanged && changeNotice(output, nameOf);
+      if (notice) setNotice({ text: notice });
       onClose();
     } catch (e) {
-      setError(
-        e instanceof Error && /409|REV_CONFLICT/.test(e.message)
-          ? conflict
-          : readableErrorMessage(
-              e,
-              "Could not apply this package. Check the name and selections.",
-            ),
-      );
+      setError(applyError(e, !!existing));
       setApplying(false);
     }
   }
@@ -239,7 +282,20 @@ export function PackageEditor({
           {!draft.components.length ? (
             <p>Select at least one compound.</p>
           ) : result ? (
-            <ValidationList issues={result.issues} />
+            <>
+              <ValidationList issues={result.issues} />
+              <div aria-live="polite">
+                {change?.result ? (
+                  <CompoundChange result={change.result} nameOf={nameOf} />
+                ) : compoundsChanged && result.ok && !change ? (
+                  <p>
+                    {jobId
+                      ? "Wait for the run to finish."
+                      : "Checking the equipment that uses this package…"}
+                  </p>
+                ) : null}
+              </div>
+            </>
           ) : (
             <p role="status">
               {failed === draft
@@ -253,7 +309,9 @@ export function PackageEditor({
           {info === null ? "Could not load the databank." : "Loading databank…"}
         </p>
       )}
-      {(stale || error) && <p role="alert">{stale ? conflict : error}</p>}
+      {(stale || error || change?.error) && (
+        <p role="alert">{stale ? conflict : error || change?.error}</p>
+      )}
       <div className="db-actions">
         <button onClick={onClose}>Cancel</button>
         <button
@@ -264,7 +322,8 @@ export function PackageEditor({
             !result?.ok ||
             applying ||
             stale ||
-            error === conflict
+            error === conflict ||
+            (compoundsChanged && !change?.result)
           }
           onClick={apply}
         >
