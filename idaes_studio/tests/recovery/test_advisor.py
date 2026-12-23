@@ -19,6 +19,7 @@ import pytest
 from idaes_studio.contracts.diagnostics import DiagnosticsReport, ModelProjection
 from idaes_studio.recovery.advisor import build_advice
 from idaes_studio.recovery.contracts import RecoveryReport
+from idaes_studio.recovery.mapping import unit_label
 from idaes_studio.workspace import FlowsheetDocument
 
 
@@ -222,6 +223,16 @@ def test_fixed_out_of_bounds_issues_and_boundaries():
             ub=2,
             units="dimensionless",
         ),
+        # Fixed OOB variable absent from report.warnings (e.g. deactivated block):
+        # must not be flagged by build_advice.
+        dict(
+            name="fs.H101.inactive_pressure[0.0]",
+            fixed=True,
+            value=9e6,
+            lb=1e5,
+            ub=1e6,
+            units="kg/m/s**2",
+        ),
         # Valid fixed active bound (value == ub): must emit zero issues.
         dict(
             name="fs.H101.heat_duty[0.0]",
@@ -263,6 +274,27 @@ def test_fixed_out_of_bounds_issues_and_boundaries():
                 components=["fs.Feed.properties[0.0].pressure"],
                 message="fs.Feed.properties[0.0].pressure is fixed at 2000000 Pa, above its upper limit of 1000000 Pa.",
             ),
+            # Duplicate component must be deduplicated cleanly.
+            dict(
+                code="fixed_out_of_bounds",
+                components=["fs.Feed.properties[0.0].pressure"],
+                message="duplicate",
+            ),
+            dict(
+                code="fixed_out_of_bounds",
+                components=["fs.H101.control_volume.properties_out[0.0].enth_mol"],
+                message="fs.H101.control_volume.properties_out[0.0].enth_mol is fixed at -500 J/mol, below its lower limit of 100 J/mol.",
+            ),
+            dict(
+                code="fixed_out_of_bounds",
+                components=["fs.Feed.flow_mol[0.0]"],
+                message="fs.Feed.flow_mol[0.0] is fixed at -10 mol/s, below its lower limit of 0 mol/s.",
+            ),
+            dict(
+                code="fixed_out_of_bounds",
+                components=["fs.H101.custom_ratio[0.0]"],
+                message="fs.H101.custom_ratio[0.0] is fixed at 5, below its lower limit of 10.",
+            ),
         ],
     )
     advice = build_advice(report, view, doc, None, "quick")
@@ -291,6 +323,7 @@ def test_fixed_out_of_bounds_issues_and_boundaries():
 
     p = by_var["fs.Feed.properties[0.0].pressure"]
     assert p.unit_id == "Feed"
+    assert p.equipment_label == "Feed"
     assert p.title == "Pressure fixed above upper limit"
     assert "2000000 Pa" in p.explanation and "1000000 Pa" in p.explanation
     assert [(e.label, e.display, e.threshold) for e in p.evidence] == [
@@ -308,6 +341,7 @@ def test_fixed_out_of_bounds_issues_and_boundaries():
 
     h = by_var["fs.H101.control_volume.properties_out[0.0].enth_mol"]
     assert h.unit_id == "H101"
+    assert h.equipment_label == "Heater H101"
     assert h.title == "Molar enthalpy fixed below lower limit"
     assert "-500 J/mol" in h.explanation and "100 J/mol" in h.explanation
     assert len(h.actions) == 1 and h.actions[0].title == "Set to lower limit"
@@ -323,12 +357,87 @@ def test_fixed_out_of_bounds_issues_and_boundaries():
     assert len(inv.evidence) == 1
     assert inv.actions == []
 
-    # Valid fixed active bound produced no issue; free active bound stayed at_bound.
+    # Valid fixed active bound and unwarned (inactive) variable produced no issue;
+    # free active bound stayed at_bound.
     assert "fs.H101.heat_duty[0.0]" not in by_var
+    assert "fs.H101.inactive_pressure[0.0]" not in by_var
     at_bound = [i for i in advice.issues if i.kind == "at_bound"]
     assert len(at_bound) == 1
     assert [r.name for r in at_bound[0].refs] == ["fs.H101.outlet_temp[0.0]"]
     assert all(a.kind != "relax_bound" for i in oob for a in i.actions)
+
+
+@pytest.mark.unit
+def test_unit_label_avoids_duplicate_names():
+    assert unit_label("Feed", "models:Feed") == "Feed"
+    assert unit_label("heater", "models:Heater") == "Heater"
+    assert unit_label("H101", "models:Heater") == "Heater H101"
+    assert unit_label("R1", "models:StoichiometricReactor") == "Stoichiometric Reactor R1"
+    assert unit_label(None, None) == "Flowsheet"
+
+
+@pytest.mark.component
+def test_deactivated_block_fixed_variable_not_flagged(studio_project_dir):
+    import asyncio
+    import pyomo.environ as pyo
+
+    pytest.importorskip("fastapi")
+    from idaes_studio.adapters.diagnostics import run_diagnostics
+    from idaes_studio.limits import FIXED_OUT_OF_BOUNDS_CODE
+    from idaes_studio.recovery.facade import RecoveryFacade
+    from idaes_studio.server import StudioService
+    from idaes_studio.workspace import init_project, save_flowsheet_atomic
+
+    # Direct diagnostics check on an in-memory model with a deactivated sub-block.
+    m = pyo.ConcreteModel()
+    m.fs = pyo.Block()
+    m.fs.sub = pyo.Block()
+    m.fs.sub.p = pyo.Var(initialize=150, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.sub.p.fix()
+    m.fs.sub.deactivate()
+    m.fs.ok = pyo.Var(initialize=50, bounds=(29, 100), units=pyo.units.kPa)
+    m.fs.ok.fix()
+    direct = run_diagnostics(m, checks=["dm"])
+    assert [w for w in direct.warnings if w.code == FIXED_OUT_OF_BOUNDS_CODE] == []
+
+    # End-to-end check through StudioService + RecoveryFacade where projection.variables
+    # still lists variables from the deactivated sub-block.
+    init_project(studio_project_dir)
+    (studio_project_dir / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "def post_build(m):\n"
+        "    m.fs.sub = pyo.Block()\n"
+        "    m.fs.sub.p_inactive = pyo.Var(initialize=150, bounds=(29, 100), units=pyo.units.kPa)\n"
+        "    m.fs.sub.p_inactive.fix()\n"
+        "    m.fs.sub.deactivate()\n"
+        "    m.fs.p_active = pyo.Var(initialize=50, bounds=(29, 100), units=pyo.units.kPa)\n"
+        "    m.fs.y = pyo.Var(initialize=50, units=pyo.units.kPa)\n"
+        "def custom_constraints(m):\n"
+        "    m.fs.balance = pyo.Constraint(expr=m.fs.y == m.fs.p_active)\n"
+    )
+    save_flowsheet_atomic(
+        studio_project_dir,
+        FlowsheetDocument(specs=[dict(target="p_active", value=50)]),
+    )
+
+    async def exercise():
+        service = StudioService(studio_project_dir, enable_watcher=False)
+        await service.start()
+        try:
+            proj = await service.get_projection()
+            # Confirm the inactive variable really is present in projection.variables.
+            assert any(v.name == "fs.sub.p_inactive" for v in proj.variables)
+            assert [
+                w for w in proj.diagnostics.warnings if w.code == FIXED_OUT_OF_BOUNDS_CODE
+            ] == []
+
+            facade = RecoveryFacade(service)
+            advice = await facade.advise()
+            assert [i for i in advice.issues if i.kind == "fixed_out_of_bounds"] == []
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.component

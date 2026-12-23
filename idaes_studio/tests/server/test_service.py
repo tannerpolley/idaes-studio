@@ -121,3 +121,101 @@ def test_invalid_fixed_inputs_disclosed_across_open_patch_undo_redo_and_reopen(
             await reopened.close()
 
     asyncio.run(exercise())
+
+
+@pytest.mark.component
+def test_grey_box_discloses_fixed_out_of_bounds_on_open_and_undo(studio_project_dir):
+    init_project(studio_project_dir)
+    (studio_project_dir / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "from pyomo.contrib.pynumero.interfaces.external_grey_box import (\n"
+        "    ExternalGreyBoxBlock,\n"
+        ")\n"
+        "def post_build(m):\n"
+        "    m.fs.surrogate = ExternalGreyBoxBlock()\n"
+        "    m.fs.p = pyo.Var(initialize=50, bounds=(29, 100), units=pyo.units.kPa)\n"
+        "    m.fs.z = pyo.Var(initialize=50, units=pyo.units.kPa)\n"
+        "def custom_constraints(m):\n"
+        "    m.fs.balance = pyo.Constraint(expr=m.fs.z == m.fs.p)\n"
+    )
+    save_flowsheet_atomic(
+        studio_project_dir,
+        FlowsheetDocument(specs=[dict(target="p", value=150)]),
+    )
+    w_p = "fs.p is fixed at 150 kPa, above its upper limit of 100 kPa."
+
+    async def exercise():
+        service = StudioService(studio_project_dir, enable_watcher=False)
+        await service.start()
+        try:
+            proj = await service.get_projection()
+            assert [u.name for u in proj.diagnostics.unsupported] == ["fs.surrogate"]
+            assert _oob_messages(proj) == [w_p]
+
+            fixed = await service.apply_flowsheet_patch(
+                expected_rev=service.rev,
+                ops=[dict(op="set_spec", target="p", value=60)],
+            )
+            assert fixed.ok and fixed.warnings == []
+            proj_fixed = await service.get_projection()
+            assert [u.name for u in proj_fixed.diagnostics.unsupported] == [
+                "fs.surrogate"
+            ]
+            assert _oob_messages(proj_fixed) == []
+
+            undone = await service.undo()
+            assert undone.ok and undone.warnings == [w_p]
+            proj_undone = await service.get_projection()
+            assert [u.name for u in proj_undone.diagnostics.unsupported] == [
+                "fs.surrogate"
+            ]
+            assert _oob_messages(proj_undone) == [w_p]
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.component
+def test_scoped_run_diagnostics_preserves_model_wide_warnings(studio_project_dir):
+    init_project(studio_project_dir)
+    (studio_project_dir / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "def post_build(m):\n"
+        "    m.fs.bad = pyo.Block()\n"
+        "    m.fs.bad.p = pyo.Var(initialize=50, bounds=(29, 100), units=pyo.units.kPa)\n"
+        "    m.fs.ok = pyo.Block()\n"
+        "    m.fs.ok.x = pyo.Var(initialize=10, bounds=(0, 50), units=pyo.units.kPa)\n"
+        "def custom_constraints(m):\n"
+        "    m.fs.ok.eq = pyo.Constraint(expr=m.fs.ok.x == 10)\n"
+    )
+    save_flowsheet_atomic(
+        studio_project_dir,
+        FlowsheetDocument(specs=[dict(target="bad.p", value=150)]),
+    )
+    w_bad = "fs.bad.p is fixed at 150 kPa, above its upper limit of 100 kPa."
+
+    async def exercise():
+        service = StudioService(studio_project_dir, enable_watcher=False)
+        await service.start()
+        try:
+            proj = await service.get_projection()
+            assert _oob_messages(proj) == [w_bad]
+            seq_before = service.hub.seq
+
+            scoped = await service.run_diagnostics(scope="fs.ok", checks=["dm"])
+            assert scoped.report.warnings == []
+            assert service.hub.seq == seq_before
+            assert _oob_messages(await service.get_projection()) == [w_bad]
+
+            full = await service.run_diagnostics(scope="model", checks=["dm"])
+            assert any(
+                w.code == FIXED_OUT_OF_BOUNDS_CODE and w.message == w_bad
+                for w in full.report.warnings
+            )
+            assert service.hub.seq > seq_before
+            assert _oob_messages(await service.get_projection()) == [w_bad]
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())

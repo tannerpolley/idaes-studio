@@ -442,6 +442,7 @@ def run_diagnostics(
     if model is None:
         raise ValueError(f"Unknown diagnostics scope {scope!r}")
     report = DiagnosticsReport(dof=model_dof(model))
+    _fixed_limit_warnings(model, report)
     for block in greybox_block_set(model):
         cls = block.ctype
         report.unsupported.append(
@@ -453,7 +454,6 @@ def run_diagnostics(
         )
     if report.unsupported:
         return report
-    _fixed_limit_warnings(model, report)
     toolbox = (
         DiagnosticsToolbox(model)
         if any(c in checks for c in ("structural", "numerical"))

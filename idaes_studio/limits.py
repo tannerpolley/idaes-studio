@@ -18,13 +18,19 @@ from typing import Literal
 
 FIXED_OUT_OF_BOUNDS_CODE = "fixed_out_of_bounds"
 
-# IDAES derives pressure, duty and molar enthalpy from base units.
+# IDAES derives pressure, power, and specific/molar enthalpy from base units.
 _UNIT_NAMES = {
+    "": "",
     "None": "",
     "dimensionless": "",
+    "1": "",
     "kg/m/s**2": " Pa",
+    "kg/(m*s**2)": " Pa",
     "kg*m**2/s**3": " W",
     "kg*m**2/mol/s**2": " J/mol",
+    "kg*m**2/(mol*s**2)": " J/mol",
+    "kg*m**2/s**2/kg": " J/kg",
+    "m**2/s**2": " J/kg",
 }
 
 
@@ -69,10 +75,11 @@ def format_limit_unit(units) -> str:
     """Format a Pyomo or serialized unit string as a human-readable suffix."""
     if units is None:
         return ""
-    raw = str(units).strip()
-    if not raw:
-        return ""
-    return _UNIT_NAMES.get(raw, f" {raw}")
+    key = "".join(str(units).split())
+    if key in _UNIT_NAMES:
+        return _UNIT_NAMES[key]
+    formatted = key.replace("**2", "²").replace("**3", "³").replace("*", "·")
+    return f" {formatted}"
 
 
 def format_limit_warning(

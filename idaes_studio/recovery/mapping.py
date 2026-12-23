@@ -27,4 +27,6 @@ def unit_label(unit_id, type_id):
         return "Flowsheet"
     cls = re.split(r"[:.]", type_id or "Unit")[-1]
     label = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", cls)
+    if unit_id.casefold() == label.casefold():
+        return label
     return f"{label} {unit_id}"

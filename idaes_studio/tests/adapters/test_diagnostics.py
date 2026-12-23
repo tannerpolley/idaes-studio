@@ -84,6 +84,24 @@ def test_unsupported_grey_box():
     assert report.dm is None
 
 
+@pytest.mark.unit
+def test_unsupported_grey_box_still_discloses_fixed_out_of_bounds():
+    from idaes_studio.limits import FIXED_OUT_OF_BOUNDS_CODE
+
+    m = pyo.ConcreteModel()
+    m.surrogate = ExternalGreyBoxBlock()
+    m.p = pyo.Var(initialize=150, bounds=(29, 100), units=pyo.units.kPa)
+    m.p.fix()
+
+    report = run_diagnostics(m)
+    assert report.unsupported[0].name == "surrogate"
+    assert report.dm is None
+    oob = [w for w in report.warnings if w.code == FIXED_OUT_OF_BOUNDS_CODE]
+    assert len(oob) == 1
+    assert oob[0].components == ["p"]
+    assert oob[0].message == "p is fixed at 150 kPa, above its upper limit of 100 kPa."
+
+
 @pytest.mark.component
 @pytest.mark.skipif(not AmplInterface.available(), reason="PyNumero ASL required")
 @pytest.mark.skipif(

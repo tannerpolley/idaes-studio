@@ -18,7 +18,11 @@ from hashlib import sha1
 import json
 import re
 
-from ..limits import fixed_limit_violation, format_limit_unit
+from ..limits import (
+    FIXED_OUT_OF_BOUNDS_CODE,
+    fixed_limit_violation,
+    format_limit_unit,
+)
 from .contracts import AdvisorIssue, AdvisorReport, EvidenceMetric, RemediationAction
 from .mapping import owner_of, unit_label
 
@@ -308,7 +312,20 @@ def build_advice(report, projection, document, latest_recovery, depth):
         for item in report.scaling.large_residuals:
             residuals[owner(item.name)].append((abs(item.value), item.name))
 
-    for v in projection.variables:
+    variables_by_name = {v.name: v for v in projection.variables}
+    oob_vars = []
+    seen_oob = set()
+    for warning in report.warnings:
+        if warning.code != FIXED_OUT_OF_BOUNDS_CODE:
+            continue
+        for name in warning.components:
+            v = variables_by_name.get(name) or variables.get(name.removeprefix("fs."))
+            if v is None or v.name in seen_oob:
+                continue
+            seen_oob.add(v.name)
+            oob_vars.append(v)
+
+    for v in oob_vars:
         if not v.fixed or v.value is None:
             continue
         violation = fixed_limit_violation(v.value, v.lb, v.ub)

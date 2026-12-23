@@ -508,10 +508,11 @@ class StudioService:
             output = io.RunDiagnosticsOutput.model_validate(
                 await self.supervisor.request("run_diagnostics", req.model_dump())
             )
-            view = await self.get_projection()
-            view.diagnostics = output.report
-            self._publish(view, self.document)
-            self.hub.emit("diagnostics_updated", actor, report=output.report)
+            if req.scope == "model":
+                view = await self.get_projection()
+                view.diagnostics = output.report
+                self._publish(view, self.document)
+                self.hub.emit("diagnostics_updated", actor, report=output.report)
             return output
 
     async def initialize_flowsheet(self, request=None, *, actor="human", **fields):
