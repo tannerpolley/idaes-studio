@@ -584,6 +584,24 @@ export async function refreshStatus() {
           : (status.mcp_clients[0] ?? null),
     };
     const finish = status.last_finished;
+    // Restored snapshots change values at the same revision, so the server drops
+    // the outcome. `seq` guards against a status read before a newer finish.
+    if (
+      finish === null &&
+      !next.activeJob &&
+      s.outcomeSeq > 0 &&
+      (status.seq ?? 0) > s.outcomeSeq
+    )
+      return {
+        ...next,
+        lastSolve: null,
+        solveStatus: null,
+        resultsRev: null,
+        iterations: [],
+        ...(s.errorAction === "diagnostics"
+          ? { error: null, errorAction: null }
+          : {}),
+      };
     if (!finish || next.activeJob || finish.seq <= s.outcomeSeq) return next;
     const applied = applyFinish(next, finish);
     // The model was edited since, so only the out-of-date outcome is news.

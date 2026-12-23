@@ -175,6 +175,21 @@ it("recovers a missed outcome from the status, once, and stale after an edit", a
   expect(isStale(state())).toBe(true);
 });
 
+it("drops the outcome once a restored snapshot replaces its values", async () => {
+  send(start("a", 1), finish());
+  // Read before the finish: must not erase it.
+  serve({ seq: 9, last_finished: null });
+  await refreshStatus();
+  expect(state().lastSolve?.status).toBe("converged");
+  serve({ seq: 12, state_seq: 4, last_finished: null });
+  await refreshStatus();
+  expect(state()).toMatchObject({
+    lastSolve: null,
+    solveStatus: null,
+    resultsRev: null,
+  });
+});
+
 it.each<[string, Partial<SolveFinished>, string, string]>([
   [
     "converged",
