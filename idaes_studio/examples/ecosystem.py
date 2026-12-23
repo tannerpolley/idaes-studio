@@ -292,8 +292,10 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "watertap",
         build="watertap.flowsheets.full_water_resource_recovery_facility.BSM2_P_extension:main",
         build_kwargs={"bio_P": False},
-        initialize=_RUNNERS + "scale_reactions",
+        initialize=_RUNNERS + "initialize_phosphorus_digestion",
         verified=True,
+        # The start holds reaction rates far below IPOPT's default push of 1e-2.
+        solver_options={"bound_push": 1e-8},
     ),
     Recipe(
         "bsm2",
@@ -406,8 +408,10 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "watertap",
         build="watertap.flowsheets.electroNP.BSM2_electroNP_no_bioP:main",
         build_kwargs={"has_electroNP": True},
-        initialize=_RUNNERS + "scale_reactions",
+        initialize=_RUNNERS + "initialize_phosphorus_digestion",
         verified=True,
+        # The start holds reaction rates far below IPOPT's default push of 1e-2.
+        solver_options={"bound_push": 1e-8},
     ),
     Recipe(
         "electrodialysis_1stack_conc_recirc",
