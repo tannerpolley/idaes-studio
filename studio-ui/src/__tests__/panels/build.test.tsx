@@ -147,6 +147,50 @@ it("invalidates the preview immediately and checks only the latest edit in watts
   });
   expect((input as HTMLInputElement).value).toBe("-7500");
 });
+it.each([
+  ["Metric", "mol/s", "kmol/h", "80", 80 / 3.6],
+  ["Field", "K", "°F", "1200", 273.15 + ((1200 - 32) * 5) / 9],
+] as const)(
+  "keeps each digit typed in %s units through preview and build",
+  async (unitSystem, units, display, text, expected) => {
+    setStudio({ unitSystem });
+    const assumption = {
+      key: "x",
+      label: "Input",
+      units,
+      value: 10,
+      op_index: 0,
+    };
+    const proposed: BuildPlan = {
+      ...plan,
+      assumptions: [assumption],
+      ops: [{ op: "set_spec", target: "x", value: 10 }],
+    };
+    vi.mocked(api.plan).mockResolvedValue({ plan: proposed });
+    vi.spyOn(api, "previewPlan").mockResolvedValue(preview);
+    await createPlan();
+    vi.useFakeTimers();
+    const input = screen.getByLabelText("Input") as HTMLInputElement;
+    const selector = screen.getByLabelText("Input units") as HTMLSelectElement;
+    expect(selector.value).toBe(display);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(button("Build").disabled).toBe(true);
+    for (const digit of text) {
+      fireEvent.change(input, { target: { value: input.value + digit } });
+    }
+    expect(input.value).toBe(text);
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    const request = {
+      plan: proposed,
+      values: { x: expect.closeTo(expected, 9) },
+    };
+    expect(api.previewPlan).toHaveBeenCalledExactlyOnceWith(request);
+    fireEvent.change(selector, { target: { value: units } });
+    expect(input.valueAsNumber).toBeCloseTo(expected, 9);
+    await act(async () => fireEvent.click(button("Build")));
+    expect(api.build).toHaveBeenCalledExactlyOnceWith(request);
+  },
+);
 it.each([true, false])(
   "applies once and guards undo when revision matches = %s",
   async (matches) => {

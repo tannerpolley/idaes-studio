@@ -55,6 +55,32 @@ def connected_flash(tmp_path):
     return build_model(doc, tmp_path)
 
 
+MAPPED_UNIT = """
+from pyomo.common.config import ConfigValue
+from pyomo.environ import Var
+from pyomo.network import Port
+from idaes.core import UnitModelBlockData, declare_process_block_class
+
+@declare_process_block_class("Mapped")
+class MappedData(UnitModelBlockData):
+    CONFIG = UnitModelBlockData.CONFIG()
+    CONFIG.declare("inlet_list", ConfigValue(default=None))
+    CONFIG.declare(
+        "phase_outlet_map",
+        ConfigValue(default={"Liq": "feed_liq", "Vap": "feed"}, domain=dict),
+    )
+    def build(self):
+        super().build()
+        self.flow = Var(initialize=1)
+        for name in {
+            "inlet", "feed_side", "outlet", *self.config.phase_outlet_map.values()
+        }:
+            port = Port()
+            self.add_component(name, port)
+            port.add(self.flow, "flow")
+"""
+
+
 @pytest.fixture
 def studio_dir():
     return Path(__file__).resolve().parents[1]
@@ -72,3 +98,10 @@ def studio_project_dir(tmp_path):
 @pytest.fixture
 def flowsheet_path(studio_project_dir):
     return studio_project_dir / "flowsheet.yaml"
+
+
+@pytest.fixture
+def mapped_project(studio_project_dir):
+    """A project whose custom unit names its outlets by phase, as on newer IDAES."""
+    (studio_project_dir / "custom" / "mapped.py").write_text(MAPPED_UNIT)
+    return studio_project_dir

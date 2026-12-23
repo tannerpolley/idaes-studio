@@ -82,13 +82,26 @@ def post(client, path, **fields):
 
 
 def until(ws, kind):
+    # Heartbeats may already be queued while the synchronous POST runs.
+    deadline = monotonic() + 15
     events = []
     while True:
         event = TypeAdapter(WsEvent).validate_python(ws.receive_json())
         events.append(event)
         if event.type == kind:
             return events
-        assert event.type not in ("heartbeat", "solve_finished"), events
+        assert event.type != "solve_finished", events
+        assert monotonic() < deadline, (kind, events)
+
+
+@pytest.mark.unit
+def test_wait_keeps_heartbeats_queued_during_a_solve():
+    hub = EventHub()
+    hub.emit("heartbeat")
+    hub.emit("solve_finished", job_id="job", status="converged")
+    queued = iter(hub.history)
+    ws = SimpleNamespace(receive_json=lambda: next(queued).model_dump(mode="json"))
+    assert until(ws, "solve_finished") == list(hub.history)
 
 
 @pytest.mark.component

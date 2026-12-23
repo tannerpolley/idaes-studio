@@ -24,6 +24,8 @@ function Assumption({
 }) {
   const choices = unitChoices(a.units, system);
   const [unit, setUnit] = useState(choices[0]);
+  // Converting back from model units can turn the first "8" into "7.9999999999999".
+  const [typed, setTyped] = useState<string>();
   const label = message(a.label);
   return (
     <div className="build-assumption">
@@ -35,19 +37,27 @@ function Assumption({
           aria-label={label}
           disabled={busy}
           value={
-            Number.isFinite(value)
+            typed ??
+            (Number.isFinite(value)
               ? convert(value, unitName(a.units), unit)
-              : ""
+              : "")
           }
-          onChange={(e) =>
-            edit(a.key, fromDisplay(e.target.valueAsNumber, unit, a.units))
-          }
+          onChange={(e) => {
+            setTyped(e.currentTarget.value);
+            edit(
+              a.key,
+              fromDisplay(e.currentTarget.valueAsNumber, unit, a.units),
+            );
+          }}
         />
         <select
           aria-label={label + " units"}
           value={unit}
           disabled={busy}
-          onChange={(e) => setUnit(e.target.value)}
+          onChange={(e) => {
+            setTyped(undefined);
+            setUnit(e.currentTarget.value);
+          }}
         >
           {choices.map((choice) => (
             <option key={choice}>{choice}</option>

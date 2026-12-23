@@ -61,7 +61,13 @@ from .checkpoint import (
 )
 from .compounds import CompoundChange, CompoundInUse
 from .solver_runtime import SolverRuntime
-from .specs import apply_specs, detect_spec_drift
+from .specs import (
+    apply_specs,
+    assigned_bounds,
+    detect_spec_drift,
+    limit_warnings,
+    restore_bounds,
+)
 
 _SECTIONS = {
     "property_package": "property_packages",
@@ -157,9 +163,8 @@ def _transaction(model, checkpoint, *, rollback_only=False):
     components = {
         id(c): (c.parent_block(), c.local_name, c) for c in model.component_objects()
     }
-    # model_serializer stores evaluated bounds. Preserve expressions backed by
-    # mutable Params as well, or a failed patch freezes their current values.
-    bounds = [(v, v.lower, v.upper) for v in model.component_data_objects(pyo.Var)]
+    # model_serializer stores evaluated bounds only.
+    bounds = [(v, assigned_bounds(v)) for v in model.component_data_objects(pyo.Var)]
     overrides = model._studio_overrides
     origins = model._studio_tracker.origins.copy()
     failed = False
@@ -179,9 +184,8 @@ def _transaction(model, checkpoint, *, rollback_only=False):
             model._studio_overrides = overrides
             model._studio_tracker.origins = origins
             restore_checkpoint(model, checkpoint)
-            for var, lower, upper in bounds:
-                var.setlb(lower)
-                var.setub(upper)
+            for var, assigned in bounds:
+                restore_bounds(var, assigned)
 
 
 @contextmanager
@@ -311,7 +315,8 @@ class KernelSession:
                 }
                 apply_specs(model, doc, changed_values=values)
             after = model_dof(model)
-            warnings = []
+            # Moving equipment must not repeat a warning about a specification.
+            warnings = limit_warnings(model, doc) if change else []
             if after < 0 or (doc.mode == "simulate" and after):
                 warnings.append(
                     f"Model has {after} degrees of freedom in {doc.mode} mode"

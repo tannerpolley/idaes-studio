@@ -153,7 +153,10 @@ export async function restoreSnapshot(name: string) {
   return withPending("Restoring snapshot…", async () => {
     const result = await api.snapshots({ action: "restore", name });
     await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
-    setStudio({ notice: { text: "Snapshot restored" } });
+    setStudio((s) => ({
+      notice: { text: "Snapshot restored" },
+      restoredSnapshot: { name, rev: s.rev, stateSeq: s.stateSeq },
+    }));
     return result;
   });
 }
@@ -172,7 +175,10 @@ export async function reloadWorkspace() {
       throw new Error(response.status + " " + (await response.text()));
     }
     await Promise.all([refreshModel(), refreshStatus(), refreshManifest()]);
-    setStudio({ notice: { text: "Workspace reloaded" } });
+    setStudio({
+      notice: { text: "Workspace reloaded" },
+      restoredSnapshot: null,
+    });
   });
 }
 

@@ -42,6 +42,20 @@ def _number(obj, value, units):
     )
 
 
+def assigned_bounds(var):
+    """Read bounds as assigned, for which Pyomo has no public accessor.
+
+    v.lower and v.upper also fold in the domain, and setlb and setub reject the
+    resulting max/min because its units cannot be found. Evaluated bounds would
+    freeze mutable Params.
+    """
+    return var._lb, var._ub
+
+
+def restore_bounds(var, bounds):
+    var._lb, var._ub = bounds
+
+
 @dataclass
 class _Overrides:
     # Only fields actually overridden by Studio have a saved default.
@@ -74,8 +88,7 @@ def _restore(model, state):
             else:
                 set_scaling_factor(obj, old, overwrite=True)
         elif kind == "bounds":
-            obj.setlb(old[0])
-            obj.setub(old[1])
+            restore_bounds(obj, old)
         elif old[0]:
             obj.fix(old[1])
         else:
@@ -105,7 +118,7 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
             continue
         obj = _variable(model, spec.target)
         if spec.op == "set_bounds":
-            state.defaults.setdefault((obj.name, "bounds"), (obj.lower, obj.upper))
+            state.defaults.setdefault((obj.name, "bounds"), assigned_bounds(obj))
             obj.setlb(_number(obj, spec.lb, spec.units))
             obj.setub(_number(obj, spec.ub, spec.units))
         else:
@@ -155,6 +168,45 @@ def _optimize(model, opt, hooks, state):
         "objective", pyo.Objective(expr=expr, sense=getattr(pyo, sense))
     )
     state.objective = True
+
+
+# IDAES derives pressure, duty and molar enthalpy from base units.
+_UNIT_NAMES = {
+    "None": "",
+    "dimensionless": "",
+    "kg/m/s**2": " Pa",
+    "kg*m**2/s**3": " W",
+    "kg*m**2/mol/s**2": " J/mol",
+}
+
+
+def limit_warnings(model, doc):
+    """Describe each specified variable that is fixed outside its bounds or domain."""
+    targets = {}
+    for spec in doc.specs:
+        if spec.op in ("set_spec", "set_bounds"):
+            obj = _variable(model, spec.target)
+            targets[obj.name] = obj
+    warnings = []
+    for name, obj in targets.items():
+        if not obj.fixed or obj.value is None:
+            continue
+        lower, upper = obj.bounds
+        if lower is not None and obj.value < lower:
+            side, kind, limit = "below", "lower", lower
+        elif upper is not None and obj.value > upper:
+            side, kind, limit = "above", "upper", upper
+        else:
+            continue
+        if isclose(obj.value, limit, rel_tol=1e-12):
+            continue
+        units = str(obj.get_units())
+        units = _UNIT_NAMES.get(units, f" {units}")
+        warnings.append(
+            f"{name} is fixed at {obj.value:.12g}{units}, "
+            f"{side} its {kind} limit of {limit:.12g}{units}."
+        )
+    return warnings
 
 
 def detect_spec_drift(model, doc):

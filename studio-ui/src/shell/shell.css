@@ -109,7 +109,8 @@
   border-color: var(--accent);
 }
 @media (max-width: 1100px) {
-  .worktabs nav button {
+  .worktabs nav button,
+  .worktabs .status-strip button {
     padding: 0 4px;
   }
 }
@@ -126,7 +127,12 @@
   min-width: 0;
   font-size: 12px;
 }
-.status-strip > * {
+.status-message {
+  display: flex;
+  min-width: 0;
+}
+.status-message > *,
+.status-strip > button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -156,6 +162,10 @@
 }
 .status-strip .ok svg {
   color: var(--ok);
+}
+.status-strip .snapshots-link {
+  flex: none;
+  border-color: var(--border);
 }
 .status-strip button:enabled:hover {
   color: var(--text);

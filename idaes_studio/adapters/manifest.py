@@ -20,6 +20,7 @@ from idaes.core import (
     ReactionParameterBlock,
     UnitModelBlockData,
 )
+from .catalog import mapped_outlets
 from .introspect import _type_id
 from idaes_studio.contracts import StudioManifest
 from idaes_studio.databank.epcsaft_store import provenance
@@ -156,7 +157,7 @@ def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
                     config.get("outlet_list")
                     or getattr(getattr(block, "config", None), "outlet_list", None)
                     or []
-                ):
+                ) or key in mapped_outlets(block):
                     direction = "outlet"
                 else:
                     direction = (

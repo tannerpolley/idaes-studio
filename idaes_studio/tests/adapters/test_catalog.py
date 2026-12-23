@@ -27,7 +27,9 @@ from idaes.models.properties.activity_coeff_models.BTX_activity_coeff_VLE import
     BTXParameterBlock,
 )
 from idaes.models.unit_models import Mixer, Separator, Flash, HeatExchanger
+from idaes.models.unit_models.flash import FlashData
 from idaes_studio.adapters.catalog import catalog_search
+from idaes_studio.workspace import load_custom_module
 
 
 @pytest.mark.unit
@@ -128,3 +130,80 @@ def test_config_and_failed_build_do_not_contaminate_cache():
     ).entries[0]
     assert "not_an_option" in failure.config["dry_build_error"]
     assert not catalog_search("Mixer", limit=1).entries[0].ports
+
+
+@pytest.mark.component
+def test_default_flash_ports():
+    entry = catalog_search("Flash", "unit", "full", limit=1).entries[0]
+    assert entry.config["port_directions"] == {
+        "inlet": "in",
+        "vap_outlet": "out",
+        "liq_outlet": "out",
+    }
+    assert entry.config["port_anchors"] == {
+        "inlet": "left",
+        "vap_outlet": "top",
+        "liq_outlet": "bottom",
+    }
+
+
+@pytest.mark.component
+@pytest.mark.skipif(
+    "phase_outlet_map" not in FlashData.CONFIG,
+    reason="Requires an IDAES Flash with phase_outlet_map",
+)
+@pytest.mark.parametrize("liquid", ["feed_liq", "water", "feed"])
+def test_flash_mapped_ports(liquid):
+    mapping = {"Liq": liquid, "Vap": "steam"}
+    entry = catalog_search(
+        "Flash", "unit", "full", {"phase_outlet_map": mapping}, 1
+    ).entries[0]
+    assert entry.config["port_directions"] == {
+        "inlet": "in",
+        liquid: "out",
+        "steam": "out",
+    }
+    assert entry.config["port_anchors"] == {
+        "inlet": "left",
+        liquid: "right",
+        "steam": "right",
+    }
+
+
+@pytest.mark.component
+def test_mapped_ports_from_resolved_config(mapped_project):
+    """The custom unit has a default map, so stock IDAES covers the lookup."""
+    load_custom_module("custom", mapped_project)
+
+    def search(config):
+        entry = catalog_search(
+            "custom.mapped", "unit", "full", config, 1, project_dir=mapped_project
+        ).entries[0]
+        assert "dry_build_error" not in entry.config
+        return entry.config["port_directions"], entry.config["port_anchors"]
+
+    directions, anchors = search({})
+    assert directions == {
+        "inlet": "in",
+        "feed_side": "unknown",
+        "outlet": "out",
+        "feed_liq": "out",
+        "feed": "out",
+    }
+    assert anchors == {
+        "inlet": "left",
+        "feed_side": None,
+        "outlet": "right",
+        "feed_liq": "right",
+        "feed": "right",
+    }
+    # Declared inlets keep their precedence over the map.
+    directions, anchors = search({"inlet_list": ["feed_liq"]})
+    assert (directions["feed_liq"], anchors["feed_liq"]) == ("in", "left")
+
+    path = mapped_project / "custom" / "mapped.py"
+    path.write_text(
+        path.read_text() + "\nSTUDIO_META = {'port_directions': {'feed_liq': 'in'}}\n"
+    )
+    directions, anchors = search({})
+    assert (directions["feed_liq"], anchors["feed_liq"]) == ("in", "left")

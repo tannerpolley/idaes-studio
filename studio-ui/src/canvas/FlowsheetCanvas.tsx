@@ -35,6 +35,7 @@ import {
   isEmptyFlowsheet,
   isLocked,
   isStale,
+  isUnverified,
   patch,
   previewSnapshot,
   setStudio,
@@ -131,6 +132,7 @@ function Canvas() {
   const preview = useStudioStore((s) => !!s.paretoPreviewSnapshot);
   const locked = useStudioStore(isLocked);
   const stale = useStudioStore(isStale) && !preview;
+  const unverified = useStudioStore(isUnverified);
   const report = useStudioStore((s) =>
     preview ? model?.diagnostics : s.diagnostics,
   );
@@ -828,6 +830,7 @@ function Canvas() {
       ref={canvas}
       className="canvas"
       data-stale={stale || undefined}
+      data-unverified={unverified || undefined}
       data-connecting={connecting ? true : undefined}
       onDragOver={(e) => {
         if (!locked) e.preventDefault();

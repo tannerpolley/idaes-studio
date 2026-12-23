@@ -135,6 +135,8 @@ export interface StudioState {
   outcomeSeq: number;
   lastSolve: LastSolve | null;
   resultsRev: number | null;
+  /** The snapshot this page restored last. Its values are not a solve. */
+  restoredSnapshot: { name: string; rev: number; stateSeq: number } | null;
   specDrafts: Record<string, SpecDraft>;
   displayUnits: Record<string, string>;
   activePackage: string | null;
@@ -198,6 +200,7 @@ export const initialState: StudioState = {
   outcomeSeq: 0,
   lastSolve: null,
   resultsRev: null,
+  restoredSnapshot: null,
   specDrafts: {},
   displayUnits: {},
   activePackage: null,
@@ -245,6 +248,37 @@ export function isEmptyFlowsheet(
   return false;
 }
 
+/** A nonempty model whose values no solve has verified. */
+export const isUnverified = (s: StudioState) =>
+  s.projection != null &&
+  !isEmptyFlowsheet(s.projection) &&
+  !s.paretoPreviewSnapshot &&
+  s.resultsRev == null &&
+  s.solveStatus !== "converged";
+
+/** The restored snapshot, while its values are still the ones on screen. */
+export const activeRestoredSnapshot = (s: StudioState) =>
+  s.restoredSnapshot != null &&
+  s.resultsRev == null &&
+  !s.lastSolve &&
+  s.rev === s.restoredSnapshot.rev &&
+  s.stateSeq === s.restoredSnapshot.stateSeq
+    ? s.restoredSnapshot
+    : null;
+
+/** An optimization is meant to have free variables; a simulation is not. */
+export const isFullySpecified = ({ projection }: StudioState) =>
+  projection?.dof === 0 ||
+  (projection?.mode === "optimize" && projection.dof > 0);
+
+/** A short label for calculated values that are not the current solution. */
+export function valuesLabel(s: StudioState) {
+  if (s.paretoPreviewSnapshot) return null;
+  if (isStale(s)) return "Out of date";
+  if (!isUnverified(s)) return null;
+  return activeRestoredSnapshot(s) ? "Snapshot (unverified)" : "Not solved";
+}
+
 /** Record an outcome once, from the live event or the copy kept in the status. */
 function applyFinish(s: StudioState, e: SolveFinished): StudioState {
   if (e.seq <= s.outcomeSeq) return s;
@@ -254,6 +288,7 @@ function applyFinish(s: StudioState, e: SolveFinished): StudioState {
     solveStatus: e.status,
     solveStartedAt: null,
     activeJobKind: null,
+    restoredSnapshot: null,
   };
   if (e.job_id.startsWith("example:")) {
     // Recorded results of a loaded example, not a run.

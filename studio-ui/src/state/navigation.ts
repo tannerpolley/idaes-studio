@@ -4,7 +4,12 @@ import {
   showEquation,
   showVariable,
 } from "./commands";
-import { setStudio, showError, type NoticeAction } from "./studioStore";
+import {
+  setStudio,
+  showError,
+  type NoticeAction,
+  type StudioState,
+} from "./studioStore";
 
 function focusUnitNode(name: string) {
   if (typeof document === "undefined") return;
@@ -38,6 +43,17 @@ export function focusStream(name: string) {
     inspectorOpen: true,
     activeRightTab: "Inlet / Outlet Streams",
   });
+}
+
+export const snapshotsOpen = (s: StudioState) =>
+  s.leftRailOpen && s.leftRailTab === "Snapshots";
+
+/** Opens the saved snapshots and moves focus into them. */
+export function openSnapshots() {
+  setStudio({ leftRailOpen: true, leftRailTab: "Snapshots" });
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(".sp.snapshots input")?.focus(),
+  );
 }
 
 export function openRef(ref: {
