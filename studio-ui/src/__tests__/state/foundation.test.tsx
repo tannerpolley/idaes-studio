@@ -180,6 +180,11 @@ describe("selectors and store semantics", () => {
       seq: 3,
       type: "solve_finished",
       status: "converged",
+      kind: "solve",
+      termination_condition: "convergenceCriteriaSatisfied",
+      // Differs from the last streamed row on purpose.
+      iterations: 6,
+      primal_infeasibility: 2e-14,
       timestamp: "2026-01-01T00:00:05.300Z",
     });
     expect(s.resultsRev).toBe(3);
@@ -187,8 +192,10 @@ describe("selectors and store semantics", () => {
       kind: "solve",
       status: "converged",
       rev: 3,
-      iterations: 5,
-      maxResidual: 5.8e-13,
+      termination: "convergenceCriteriaSatisfied",
+      iterations: 6,
+      primalInfeasibility: 2e-14,
+      iterateRecovered: false,
       seconds: 5.3,
       message: null,
     });

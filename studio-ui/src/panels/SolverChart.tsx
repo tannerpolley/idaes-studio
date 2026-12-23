@@ -3,7 +3,7 @@ import type uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { openResults } from "../state/commands";
 import { isStale, useStudioStore } from "../state/studioStore";
-import { solveSummary, stageLabel } from "../utils/solve";
+import { solveReason, solveSummary, stageLabel } from "../utils/solve";
 import "./diagnostics.css";
 
 export default function SolverChart() {
@@ -13,7 +13,13 @@ export default function SolverChart() {
   const lastSolve = useStudioStore((s) => s.lastSolve);
   const activeJob = useStudioStore((s) => s.activeJob);
   const error = useStudioStore((s) => s.error);
-  const stale = useStudioStore(isStale);
+  const stale = useStudioStore(
+    (s) =>
+      isStale(s) ||
+      ((s.lastSolve?.status === "failed" ||
+        s.lastSolve?.status === "infeasible") &&
+        s.rev > s.lastSolve.rev),
+  );
 
   const [raw, toggle] = useState(false);
   const [fallback, fail] = useState(false);
@@ -66,12 +72,12 @@ export default function SolverChart() {
             series: [
               { label: "Iteration" },
               {
-                label: "Constraint error",
+                label: "Primal infeasibility",
                 stroke: color("accent"),
                 width: 1.6,
               },
               {
-                label: "Optimality error",
+                label: "Dual infeasibility",
                 stroke: color("kkt"),
                 width: 1.6,
                 dash: [5, 3],
@@ -132,15 +138,17 @@ export default function SolverChart() {
   const outcomeDetail =
     lastSolve?.message ||
     error ||
-    (lastSolve?.status === "converged"
-      ? "No solver iterations were recorded."
-      : "The solver stopped before recording iterations.");
+    (lastSolve?.iterations != null || lastSolve?.primalInfeasibility != null
+      ? "The iteration history of this run is not available."
+      : lastSolve?.status === "converged"
+        ? "No solver iterations were recorded."
+        : "The solver stopped before recording iterations.");
 
   return (
     <div className="sp convergence">
       <div className="line">
-        <span className="primal">━ Constraint error</span>
-        <span className="dual">┅ Optimality error</span>
+        <span className="primal">━ Primal infeasibility</span>
+        <span className="dual">┅ Dual infeasibility</span>
         <span className="uc">│ restoration</span>
         {activeJob && (
           <span className="conv-stage">{stageLabel(activeJob.stage)}</span>
@@ -160,6 +168,9 @@ export default function SolverChart() {
             <span className="conv-stale">
               Results out of date — edited since last solve
             </span>
+          )}
+          {!stale && solveReason(lastSolve) && (
+            <span>{solveReason(lastSolve)}</span>
           )}
           {hasRows && isFailed && lastSolve.message && (
             <span>{lastSolve.message}</span>
@@ -186,9 +197,11 @@ export default function SolverChart() {
               </strong>
             )}
             <p>{outcomeDetail}</p>
-            <button type="button" onClick={() => openResults("Diagnostics")}>
-              Open Diagnostics
-            </button>
+            {lastSolve?.status !== "converged" && (
+              <button type="button" onClick={() => openResults("Diagnostics")}>
+                Open Diagnostics
+              </button>
+            )}
           </div>
         ) : (
           <p>Run the simulation to view convergence.</p>
@@ -196,7 +209,7 @@ export default function SolverChart() {
       ) : raw || fallback ? (
         <pre>
           {[
-            "Iteration | Objective | Constraint error | Optimality error | Log barrier | Step norm | Log regularization | Dual step | Primal step | Line searches",
+            "Iteration | Objective | Primal infeasibility | Dual infeasibility | Log barrier | Step norm | Log regularization | Dual step | Primal step | Line searches",
             ...rows.map((r) =>
               [
                 r.iter + (r.restoration ? "r" : ""),

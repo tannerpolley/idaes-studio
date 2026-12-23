@@ -15,7 +15,7 @@ import {
   useStudioStore,
   type StudioState,
 } from "../state/studioStore";
-import { solveSummary, stageLabel } from "../utils/solve";
+import { failureHeadline, solveSummary, stageLabel } from "../utils/solve";
 import { runAction } from "./MenuBar";
 
 type Strip = {
@@ -59,7 +59,7 @@ function current(s: StudioState): Strip | null {
     return {
       tone: "danger",
       Icon: TriangleAlert,
-      text: "Did not converge: values shown are not a solution",
+      text: failureHeadline(last),
       hint: "Open Diagnostics",
       action: () => commands.openResults("Diagnostics"),
     };
@@ -94,6 +94,16 @@ function current(s: StudioState): Strip | null {
       text: solveSummary(last),
       hint: "Open Summary Report",
       action: () => commands.openResults("Summary Report"),
+    };
+  // Only a cancelled or timed-out run is left.
+  if (last && s.rev <= last.rev)
+    return {
+      tone: "stale",
+      Icon: History,
+      text: `${last.status === "timeout" ? "Timed out" : "Stopped"}: earlier values were restored`,
+      hint: "Open solver progress",
+      action: () =>
+        setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" }),
     };
   return null;
 }

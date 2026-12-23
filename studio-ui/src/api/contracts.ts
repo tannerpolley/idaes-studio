@@ -515,11 +515,15 @@ export interface SolveFinished {
   actor: string;
   error?: ErrorDetail | null;
   iterate_recovered?: boolean;
+  iterations?: number | null;
   job_id: string;
+  kind?: ("solve" | "initialize") | null;
+  primal_infeasibility?: number | null;
   rev: number;
   seq: number;
   state_seq: number;
   status: "converged" | "failed" | "infeasible" | "cancelled" | "timeout";
+  termination_condition?: string | null;
   timestamp: string;
   type: "solve_finished";
 }
@@ -541,6 +545,7 @@ export interface DiagnosticsReport {
   dof: number;
   jacobian?: JacobianConditionSummary | null;
   known_benign?: KnownBenignItem[];
+  scaling?: ScalingSummary | null;
   svd?: SvdSummary | null;
   unit_overlays?: {
     [k: string]: UnitDiagnosticOverlay;
@@ -580,6 +585,15 @@ export interface KnownBenignItem {
   components?: string[];
   message: string;
   reason: string;
+}
+export interface ScalingSummary {
+  badly_scaled_constraints?: ScaledItem[];
+  badly_scaled_variables?: ScaledItem[];
+  large_residuals?: ScaledItem[];
+}
+export interface ScaledItem {
+  name: string;
+  value: number;
 }
 export interface SvdSummary {
   near_singular?: DmBlock[];
