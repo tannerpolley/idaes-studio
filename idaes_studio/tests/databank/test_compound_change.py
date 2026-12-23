@@ -600,6 +600,39 @@ def test_setting_lost_through_another_change_is_refused(
 
 
 @NAMES
+@pytest.mark.parametrize(
+    "fields, entry",
+    [
+        (dict(phases="L", state="FcTP"), "{}.inlet.flow_mol."),
+        (dict(phases="V"), "{} (Liq holdup)."),
+    ],
+    ids=["state", "phase"],
+)
+@pytest.mark.parametrize("control", [False, True], ids=["disturbance", "controller"])
+def test_dynamics_lost_through_another_change_is_refused(
+    name, fields, entry, control, studio_project_dir
+):
+    """These entries name no compound."""
+    plan = dynamics(name)
+    flow = dict(unit=name, variable="inlet.flow_mol")
+    plan["disturbances"][0].update(target=flow, change=dict(value=0.1, units="mol/s"))
+    if control:
+        plan["disturbances"] = []
+        controller = dict(id="C", controller_type="P", mv=flow, antiwindup="NONE")
+        controller["cv"] = dict(unit=name, variable="outlet.temperature")
+        controller["setpoint"] = dict(value=350, units="K")
+        controller["gain_p"] = dict(value=1, units="mol/s/K")
+        plan["controllers"] = [controller]
+    liquid = dict(phases="L")
+    kernel = session(studio_project_dir, {name: heater()}, liquid, dynamic=plan)
+    with unchanged(kernel), pytest.raises(ValueError, match="in use") as error:
+        edit(kernel, update("a", SWAP, **fields))
+    assert str(error.value).endswith(f"dynamics entry fs.{entry.format(name)}")
+    # The plan fits the new compounds alone.
+    assert edit(kernel, update("a", SWAP, **liquid)).ok
+
+
+@NAMES
 def test_new_outlet_is_not_a_compound_to_specify(name, studio_project_dir):
     """The split map fits only the new compounds, so nothing shows what they add."""
     kernel = session(

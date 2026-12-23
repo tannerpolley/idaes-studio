@@ -133,10 +133,10 @@ undecided. The check does not compare duty, enthalpy or density.
   smoothed equations move its equilibrium temperature by up to 0.0005 K. If the
   range is not much wider, **Run** and an exported script can converge to a wrong
   vapor fraction and duty. For example, 1-propanol and toluene with a 1-propanol
-  mole fraction of 0.7 at 1 atm boil over 0.0005 K. At 368.956 K Studio gives a
-  vapor fraction of 1.00 and a duty of 48.8 kW. The Engine alone gives 0.61 and
-  33.6 kW. **Check against Engine** in Studio reports the heated streams as
-  different.
+  mole fraction of 0.7 at 1 atm boil over 0.0005 K. In the middle of this range,
+  at 368.95624 K, Studio gives a vapor fraction of 1.00 and a duty of 48.8 kW. The
+  Engine alone gives about 0.6 and 34 kW. **Check against Engine** in Studio
+  reports the heated streams as different.
 - A liquid stream needs a boiling range of at least 0.0001 times its distance
   below the bubble point. With less, a solve can fail. The second feed of the
   example has 0.019 K at 3 bar and needs 0.007 K.

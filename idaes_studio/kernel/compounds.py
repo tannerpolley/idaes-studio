@@ -18,6 +18,7 @@ from pyomo.environ import Block
 
 from idaes.core import StateBlockData
 from idaes_studio.databank import store
+from idaes_studio.dynamics.core import missing_entries
 
 from .specs import apply_specs
 
@@ -44,10 +45,8 @@ def _find(model, path):
 
 
 def _targets(value):
-    """Every text that can be a component path, and dynamic targets as paths."""
+    """Every text that can be a component path."""
     if isinstance(value, dict):
-        if value.get("unit") and value.get("variable") and value.get("component"):
-            yield f"{value['unit']}.{value['variable']}[0,{value['component']}]"
         value = [*value, *value.values()]
     if isinstance(value, list):
         for item in value:
@@ -149,11 +148,23 @@ class CompoundChange:
             for section, label in (
                 ("optimization", "optimization setting"),
                 ("costing", "costing entry"),
-                ("dynamic", "dynamics entry"),
             )
             for path in _targets(list((data.get(section) or {}).values()))
         }
-        used = [entry for entry, path in settings.items() if lost(path)]
+        plan = data.get("dynamic")
+
+        def lost_settings(model):
+            found = [entry for entry, path in settings.items() if lost(path, model)]
+            if plan:
+                before = missing_entries(model.fs, plan)
+                found += [
+                    f"dynamics entry fs.{entry}"
+                    for entry in missing_entries(new.fs, plan)
+                    if entry not in before
+                ]
+            return found
+
+        used = lost_settings(old)
         if not separable and (self.removed or used):
             raise CompoundInUse(
                 "Studio cannot tell whether the compounds or the other changes in this "
@@ -166,10 +177,9 @@ class CompoundChange:
                 f"Cannot remove {', '.join(map(_name, sorted(dropped)))} while other "
                 f"entries use it. Change or remove these first: {_some(used)}."
             )
-        if settings and separable:
+        if (settings or plan) and separable:
             # Nothing else checks these. Another change in this edit can remove them.
-            previous = build(self.before)
-            used = [e for e, path in settings.items() if lost(path, previous)]
+            used = lost_settings(build(self.before))
             if used:
                 raise CompoundInUse(
                     "Other changes in this edit remove targets that are in use. "
