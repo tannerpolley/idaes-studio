@@ -302,6 +302,7 @@
 .specifications .spec-row {
   padding: 4px 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .specifications .spec-row.has-draft {
@@ -319,9 +320,8 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .specifications .spec-head select {
   width: 92px;
@@ -338,7 +338,7 @@
 }
 .specifications .spec-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 70px auto;
+  grid-template-columns: minmax(0, 1fr) 78px auto;
   gap: 4px;
   align-items: center;
 }
@@ -348,6 +348,9 @@
   padding: 0 6px;
   font-size: 12px;
   margin: 0;
+}
+.specifications .spec-controls select {
+  padding-right: 2px;
 }
 .specifications .spec-controls input[aria-invalid="true"] {
   border-color: var(--uc);
@@ -424,6 +427,9 @@
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   padding: 0 6px;
+}
+.specifications .spec-controls input[type="number"] {
+  padding: 0 4px;
 }
 .specifications input::-webkit-inner-spin-button {
   appearance: none;

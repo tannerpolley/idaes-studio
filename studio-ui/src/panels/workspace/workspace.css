@@ -233,7 +233,7 @@
   overflow-wrap: anywhere;
 }
 .sp.streams th:first-child {
-  width: 98px;
+  width: 108px;
   min-width: 0;
   max-width: none;
   font-weight: 500;

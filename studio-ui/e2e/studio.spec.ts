@@ -1355,8 +1355,11 @@ test("HDA responsive chrome budget and PFD legibility matrix", async ({
         ).map((el) => parseFloat(getComputedStyle(el).fontSize) * zoom);
         const minUnitNamePx = Math.min(...nameSizes);
 
+        // Duty labels count too: a caption must never cover its heat duty.
         const captions = Array.from(
-          document.querySelectorAll("article.unit .unit-caption"),
+          document.querySelectorAll(
+            "article.unit .unit-caption, .energy-stream",
+          ),
         ).map((el) => ({
           text: el.querySelector("b")?.textContent?.trim() ?? "",
           rect: el.getBoundingClientRect(),
@@ -1375,7 +1378,18 @@ test("HDA responsive chrome budget and PFD legibility matrix", async ({
               overlaps.push(`${captions[i].text} <-> ${captions[j].text}`);
           }
         }
+        const inspector = document.querySelector(".inspector")!;
+        const inspectorRight = inspector.getBoundingClientRect().right;
+        const clippedSpecs = Array.from(
+          inspector.querySelectorAll(
+            ".spec-row :is(strong, input, select, button)",
+          ),
+        )
+          .filter((el) => el.getBoundingClientRect().right > inspectorRight)
+          .map((el) => el.getAttribute("aria-label") ?? el.textContent);
         return {
+          specRows: inspector.querySelectorAll(".spec-row").length,
+          clippedSpecs,
           docOverflowX: doc.scrollWidth > window.innerWidth,
           docOverflowY: doc.scrollHeight > window.innerHeight,
           chromeOverflow,
@@ -1401,6 +1415,8 @@ test("HDA responsive chrome budget and PFD legibility matrix", async ({
       expect(Math.abs(metrics.canvasH - c.canvasH)).toBeLessThanOrEqual(4);
       expect(metrics.minUnitNamePx).toBeGreaterThanOrEqual(11);
       expect(metrics.overlaps).toEqual([]);
+      expect(metrics.specRows).toBeGreaterThan(0);
+      expect(metrics.clippedSpecs).toEqual([]);
       await assertNoBannedText(page);
     }
   }

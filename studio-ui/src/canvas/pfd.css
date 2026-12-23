@@ -6,9 +6,6 @@
 .canvas .react-flow__node-energy {
   pointer-events: none !important;
 }
-.canvas .react-flow__node-energy.heat-duty {
-  padding-top: 68px;
-}
 .energy-stream {
   position: relative;
   display: flex;
@@ -22,6 +19,11 @@
   font-size: calc(11.5px * var(--label-scale, 1));
   line-height: 1.25;
   pointer-events: auto;
+}
+.heat-duty .energy-stream {
+  position: absolute;
+  top: var(--heat-drop, 77px);
+  transform: translateY(-50%);
 }
 .energy-stream b {
   font-weight: 500;

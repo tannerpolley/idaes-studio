@@ -122,9 +122,6 @@ details button {
 .kkt {
   color: var(--kkt);
 }
-.unit .dot {
-  margin-left: auto;
-}
 .unit b {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -350,8 +347,11 @@ details button {
 .unit b {
   font-weight: inherit;
 }
+/* Out of flow, so a converged solve never rewraps the name. */
 .unit .dot {
-  margin: 0;
+  position: absolute;
+  margin: calc(0.5lh - 3px) 0 0 5px;
+  box-shadow: 0 0 0 2px var(--bg);
   width: 6px;
   height: 6px;
 }

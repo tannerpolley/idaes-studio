@@ -115,8 +115,10 @@ export function UnitNode({ data: u, selected }: NodeProps<UnitFlowNode>) {
       />
       <div className="unit-caption">
         <header>
-          <b>{formatUnitName(u.name, u.type_id)}</b>
-          {u.converged && <i className="dot" title="Converged" />}
+          <b>
+            {formatUnitName(u.name, u.type_id)}
+            {u.converged && <i className="dot" title="Converged" />}
+          </b>
         </header>
         <footer>
           {Object.entries(u.kpis ?? {})

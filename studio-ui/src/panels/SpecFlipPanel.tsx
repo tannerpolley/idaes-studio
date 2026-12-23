@@ -330,7 +330,7 @@ export default function SpecFlipPanel({
               className={"entry spec-row" + (hasDraft ? " has-draft" : "")}
             >
               <div className="line spec-head">
-                <strong title={name}>{name}</strong>
+                <strong title={name}>{name.replaceAll(" ·", "\u00a0·")}</strong>
                 <select
                   aria-label={name + " specification"}
                   disabled={locked}

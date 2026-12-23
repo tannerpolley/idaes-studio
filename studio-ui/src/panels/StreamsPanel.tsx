@@ -89,7 +89,7 @@ export default function StreamsPanel({
         <div className="scroll">
           <table
             data-outdated={!!note}
-            style={{ minWidth: 98 + rows.length * 74 }}
+            style={{ minWidth: 108 + rows.length * 74 }}
           >
             <thead>
               <tr>
