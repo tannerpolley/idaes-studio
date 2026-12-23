@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/http";
 import type { FlowsheetOp, PatchResult } from "../api/contracts";
 import {
@@ -7,7 +7,8 @@ import {
   patch,
   showError,
 } from "../state/studioStore";
-import { formatStreamName, label, message } from "../utils/engineeringFormat";
+import { formatStreamName, label } from "../utils/engineeringFormat";
+import { parseError } from "../utils/errors";
 import {
   displayUnit,
   fromDisplay,
@@ -69,17 +70,17 @@ function Conditions({
         },
       ]
     : ["temperature", "pressure", "flow_mol", "vapor_frac"].map((key) => {
-        const variable = feed
-          ? model?.variables?.find(
+        const matches = feed
+          ? (model?.variables?.filter(
               (v) =>
-                v.fixed &&
                 endpoint(v.name)[0] === source &&
                 v.name
                   .replace(/\[[^\]]*\]$/, "")
                   .split(".")
                   .at(-1) === key,
-            )
-          : undefined;
+            ) ?? [])
+          : [];
+        const variable = matches.find((v) => v.fixed) ?? matches[0];
         return {
           key,
           title: label(key),
@@ -126,7 +127,7 @@ function Conditions({
             if (live) setPreview(r);
           })
           .catch((e) => {
-            if (live) fail(message(String(e)));
+            if (live) fail(parseError(e).text);
           }),
       150,
     );
@@ -161,22 +162,45 @@ function Conditions({
       ) : (
         !editable && <span>Calculated</span>
       )}
-      {rows.map(({ key, title, variable, raw, value }) => (
-        <label key={key}>
-          {title}
-          {variable && (!energy || fixed) ? (
+      {rows.map(({ key, title, variable, raw, value }) => {
+        const shown =
+          value == null
+            ? ""
+            : String(Number(toDisplay(value, raw, system).toPrecision(12)));
+        const open =
+          variable &&
+          (energy ? fixed : variable.fixed || draft[key] !== undefined);
+        if (!open)
+          return (
+            <div className="condition" key={key}>
+              {title}
+              <span>
+                {formatQuantity(value, raw, system)}
+                {variable && !energy && (
+                  <button
+                    aria-label={"Specify " + title}
+                    disabled={locked || busy}
+                    onClick={() => {
+                      reset();
+                      setDraft({ ...draft, [key]: shown });
+                    }}
+                  >
+                    Specify
+                  </button>
+                )}
+              </span>
+            </div>
+          );
+        return (
+          <label className="condition" key={key}>
+            {title}
             <span>
               <input
                 type="number"
                 aria-label={title}
                 step="any"
                 disabled={locked || busy}
-                value={
-                  draft[key] ??
-                  (value == null
-                    ? ""
-                    : Number(toDisplay(value, raw, system).toPrecision(12)))
-                }
+                value={draft[key] ?? shown}
                 onChange={(e) => {
                   reset();
                   setDraft({ ...draft, [key]: e.target.value });
@@ -184,11 +208,9 @@ function Conditions({
               />
               {displayUnit(raw, system)}
             </span>
-          ) : (
-            <span>{formatQuantity(value, raw, system)}</span>
-          )}
-        </label>
-      ))}
+          </label>
+        );
+      })}
       {editable && (
         <>
           <output aria-live="polite">
@@ -199,31 +221,44 @@ function Conditions({
                     (preview.dof_before ?? model?.dof) +
                     " → " +
                     (preview.dof_after ?? "—")
-                  : message(preview.errors?.[0]?.message ?? "Edit rejected")
+                  : parseError(preview.errors?.[0] ?? "Edit rejected").text
                 : invalid
                   ? "Enter a value"
                   : request
                     ? "Checking specifications…"
                     : "")}
           </output>
-          <button
-            disabled={!request || !preview?.ok || !preview.dry_run || busy}
-            onClick={async () => {
-              save(true);
-              try {
-                await patch(...(changes as [FlowsheetOp, ...FlowsheetOp[]]));
-                reset();
-                setDraft({});
-                close?.();
-              } catch (e) {
-                showError(e);
-              } finally {
-                save(false);
-              }
-            }}
-          >
-            Apply
-          </button>
+          <div className="condition-actions">
+            <button
+              disabled={!request || !preview?.ok || !preview.dry_run || busy}
+              onClick={async () => {
+                save(true);
+                try {
+                  await patch(...(changes as [FlowsheetOp, ...FlowsheetOp[]]));
+                  reset();
+                  setDraft({});
+                  close?.();
+                } catch (e) {
+                  showError(e);
+                } finally {
+                  save(false);
+                }
+              }}
+            >
+              Apply
+            </button>
+            {!!Object.keys(draft).length && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  reset();
+                  setDraft({});
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </>
       )}
     </div>
@@ -238,8 +273,12 @@ export function StreamPopover({
   x: number;
   y: number;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => ref.current?.focus(), []);
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       className="stream-popover"
       role="dialog"
       aria-label="Stream conditions"

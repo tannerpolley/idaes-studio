@@ -28,8 +28,8 @@
   background: var(--raised);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 14px;
-  padding: 3px 9px;
+  border-radius: 4px;
+  padding: 2px 8px;
   font-size: 11px;
 }
 .inspection-links button {
@@ -38,12 +38,21 @@
 .inspection-links button:hover {
   border-color: var(--text);
 }
+.inspection .entry.focused {
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
 .inspection summary {
   cursor: pointer;
   line-height: 1.8;
 }
 .inspection summary strong {
   margin-right: 8px;
+}
+.inspection .var-value,
+.inspection .eq-residual {
+  font-variant-numeric: tabular-nums;
 }
 .inspection dl {
   display: grid;
@@ -57,12 +66,13 @@
 }
 .inspection dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 .inspection fieldset {
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--surface);
 }
 .inspection fieldset .line {

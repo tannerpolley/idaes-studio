@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,6 +13,7 @@ import {
   setStudio,
   useStudioStore,
 } from "../../state/studioStore";
+import { setUnitSystem } from "../../state/commands";
 import panels from "../../panels";
 import type { ModelProjection } from "../../api/contracts";
 const model: ModelProjection = {
@@ -550,4 +552,387 @@ it("keeps preview edits disabled and uses the snapshot for equipment navigation"
     selectedUnitId: "H",
     activeCenterTab: "Flowsheet",
   });
+});
+
+it("persists spec drafts across equipment switches and shows cross-unit count in sticky commit bar", async () => {
+  const Panel = panels.Specifications;
+  const twoUnits: ModelProjection = {
+    rev: 4,
+    state_seq: 2,
+    dof: 0,
+    struct_hash: "abc",
+    variables: [
+      { name: "fs.H101.temperature", value: 300, units: "K", fixed: true },
+      { name: "fs.R101.temperature", value: 600, units: "K", fixed: true },
+    ],
+  };
+  setStudio({
+    ...initialState,
+    projection: twoUnits,
+    rev: 4,
+    stateSeq: 2,
+    selectedUnitId: "H101",
+    unitSystem: "SI",
+  });
+  vi.spyOn(api, "patch").mockResolvedValue({
+    ...twoUnits,
+    dry_run: true,
+    ok: true,
+    dof_before: 0,
+    dof_after: 0,
+  });
+  render(<Panel />);
+  fireEvent.change(screen.getByLabelText("Value"), {
+    target: { value: "325" },
+  });
+  expect(screen.getByText(/1 uncommitted edit/)).toBeTruthy();
+
+  act(() => setStudio({ selectedUnitId: "R101" }));
+  await screen.findByText(/1 uncommitted edit · 1 on other equipment/);
+  fireEvent.change(screen.getByLabelText("Value"), {
+    target: { value: "620" },
+  });
+  expect(
+    screen.getByText(/2 uncommitted edits · 1 on other equipment/),
+  ).toBeTruthy();
+
+  act(() => setStudio({ selectedUnitId: "H101" }));
+  expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe(
+    "325",
+  );
+  expect(
+    screen.getByText(/2 uncommitted edits · 1 on other equipment/),
+  ).toBeTruthy();
+});
+
+it("persists per-row display unit across rev changes and clears on unit system change", () => {
+  const Panel = panels.Specifications;
+  const pressureModel: ModelProjection = {
+    rev: 4,
+    state_seq: 2,
+    dof: 0,
+    struct_hash: "abc",
+    variables: [
+      {
+        name: "fs.H101.pressure",
+        value: 800000,
+        units: "Pa",
+        fixed: true,
+      },
+    ],
+  };
+  setStudio({
+    ...initialState,
+    projection: pressureModel,
+    rev: 4,
+    stateSeq: 2,
+    selectedUnitId: "H101",
+    unitSystem: "Metric",
+  });
+  render(<Panel />);
+  expect(screen.getByDisplayValue("8.0")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Pressure unit/), {
+    target: { value: "kPa" },
+  });
+  expect(screen.getByDisplayValue("800")).toBeTruthy();
+
+  act(() =>
+    setStudio({
+      rev: 5,
+      stateSeq: 3,
+      projection: {
+        ...pressureModel,
+        rev: 5,
+        state_seq: 3,
+        variables: [
+          {
+            name: "fs.H101.pressure",
+            value: 900000,
+            units: "Pa",
+            fixed: true,
+          },
+        ],
+      },
+    }),
+  );
+  expect(
+    (screen.getByLabelText(/Pressure unit/) as HTMLSelectElement).value,
+  ).toBe("kPa");
+  expect(screen.getByDisplayValue("900")).toBeTruthy();
+
+  act(() => setUnitSystem("SI"));
+  expect(useStudioStore.getState().displayUnits).toEqual({});
+  expect(
+    (screen.getByLabelText(/Pressure unit/) as HTMLSelectElement).value,
+  ).toBe("Pa");
+});
+
+it("warns inline with aria-invalid on out-of-bounds values without blocking commit", async () => {
+  const Panel = panels.Specifications;
+  const bounded: ModelProjection = {
+    rev: 4,
+    state_seq: 2,
+    dof: 0,
+    struct_hash: "abc",
+    variables: [
+      {
+        name: "fs.H101.area",
+        value: 50,
+        lb: 0,
+        ub: 180,
+        fixed: true,
+      },
+    ],
+  };
+  setStudio({
+    ...initialState,
+    projection: bounded,
+    rev: 4,
+    stateSeq: 2,
+    selectedUnitId: "H101",
+    unitSystem: "SI",
+  });
+  vi.spyOn(api, "patch").mockResolvedValue({
+    ...bounded,
+    dry_run: true,
+    ok: true,
+    dof_before: 0,
+    dof_after: 0,
+  });
+  render(<Panel />);
+
+  const limitsToggle = screen.getByRole("button", { name: /limits$/ });
+  expect(limitsToggle.textContent).toBe("0–180");
+  expect(limitsToggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(limitsToggle);
+  expect(limitsToggle.getAttribute("aria-expanded")).toBe("true");
+
+  const valueInput = screen.getByLabelText("Value");
+  fireEvent.change(valueInput, { target: { value: "-5" } });
+  expect(valueInput.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByText("Below minimum 0")).toBeTruthy();
+  await screen.findByText("Degrees of Freedom 0 → 0");
+  expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(false);
+
+  fireEvent.change(valueInput, { target: { value: "210" } });
+  expect(valueInput.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByText("Above maximum 180")).toBeTruthy();
+
+  fireEvent.change(valueInput, { target: { value: "100" } });
+  expect(valueInput.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByText(/Below minimum|Above maximum/)).toBeNull();
+});
+
+it("commits on Enter after dry-run and reverts a field draft on Escape", async () => {
+  const Panel = panels.Specifications;
+  const patchSpy = vi
+    .spyOn(api, "patch")
+    .mockResolvedValueOnce({
+      ...model,
+      dry_run: true,
+      ok: true,
+      dof_before: 0,
+      dof_after: 0,
+    })
+    .mockResolvedValueOnce({ ...model, rev: 5, dry_run: false, ok: true });
+  vi.spyOn(api, "model").mockResolvedValue({
+    ...model,
+    rev: 5,
+    variables: [{ name: "fs.H.T", value: 320, fixed: true }],
+  });
+  setStudio({ ...initialState, projection: model, rev: 4, stateSeq: 2 });
+  render(<Panel />);
+
+  const valueInput = screen.getByLabelText("Value") as HTMLInputElement;
+  fireEvent.change(valueInput, { target: { value: "310" } });
+  expect(screen.getByText("Commit")).toBeTruthy();
+
+  fireEvent.keyDown(valueInput, { key: "Escape" });
+  expect(valueInput.value).toBe("300");
+  expect(screen.queryByText("Commit")).toBeNull();
+  expect(useStudioStore.getState().specDrafts).toEqual({});
+
+  fireEvent.change(valueInput, { target: { value: "320" } });
+  fireEvent.keyDown(valueInput, { key: "Enter" });
+  await waitFor(() => expect(useStudioStore.getState().rev).toBe(5));
+  expect(patchSpy).toHaveBeenNthCalledWith(1, {
+    expected_rev: 4,
+    dry_run: true,
+    ops: [{ op: "set_spec", target: "fs.H.T", value: 320, fixed: true }],
+  });
+  expect(patchSpy).toHaveBeenNthCalledWith(2, {
+    expected_rev: 4,
+    ops: [{ op: "set_spec", target: "fs.H.T", value: 320, fixed: true }],
+  });
+  expect(useStudioStore.getState().specDrafts).toEqual({});
+});
+
+it("displays VariableInspector values in active unitSystem with model-unit readout and stale notice", async () => {
+  setStudio({
+    ...initialState,
+    projection: model,
+    rev: 5,
+    resultsRev: 4,
+    unitSystem: "Metric",
+    variableFocus: temperature,
+  });
+  vi.spyOn(api, "inspect").mockResolvedValue({
+    total: 1,
+    projection: {
+      ...inspected,
+      rev: 5,
+      variables: [
+        {
+          ...inspected.variables[0],
+          value: 310,
+          lb: 273.15,
+          ub: 373.15,
+        },
+      ],
+    },
+  });
+  const { container } = render(<panels.Variables />);
+  await screen.findByText("Used in 1 equation");
+  expect(
+    screen.getByText("Results out of date — edited since last solve"),
+  ).toBeTruthy();
+  expect(screen.getAllByText(/36\.85 °C · 310 K/).length).toBeGreaterThan(0);
+  expect(container.querySelector("details.entry.focused")).toBeTruthy();
+
+  act(() => setStudio({ unitSystem: "SI" }));
+  expect(screen.queryByText(/36\.85 °C/)).toBeNull();
+  expect(screen.getAllByText("310 K").length).toBeGreaterThan(0);
+});
+
+it("sanitizes rejected 422 dry-run errors in SpecFlipPanel Commit bar without status codes or JSON", async () => {
+  const Panel = panels.Specifications;
+  vi.spyOn(api, "patch").mockRejectedValue(
+    new Error(
+      `422 {"detail":[{"type":"value_error","loc":["body","ops",0],"msg":"Value error, Lower bound exceeds upper bound","input":{"lb":500,"ub":100}}]}`,
+    ),
+  );
+  render(<Panel />);
+  fireEvent.change(screen.getByLabelText("Min"), { target: { value: "500" } });
+  fireEvent.change(screen.getByLabelText("Max"), { target: { value: "100" } });
+  const msg = await screen.findByText("Lower bound exceeds upper bound");
+  expect(msg.textContent).not.toMatch(/422|409|[{}]/);
+  expect(screen.getByText("Commit").hasAttribute("disabled")).toBe(true);
+});
+
+it("keeps calculated variable live after a solve when only Max is drafted and commits only set_bounds", async () => {
+  const Panel = panels.Specifications;
+  const target = "fs.H101.heat_duty[0]";
+  const beforeSolve: ModelProjection = {
+    rev: 4,
+    state_seq: 2,
+    dof: 0,
+    struct_hash: "abc",
+    variables: [{ name: target, value: 0, fixed: false, units: "W" }],
+  };
+  const afterSolve: ModelProjection = {
+    ...beforeSolve,
+    rev: 5,
+    state_seq: 3,
+    variables: [{ name: target, value: 512345, fixed: false, units: "W" }],
+  };
+  setStudio({
+    ...initialState,
+    projection: beforeSolve,
+    rev: 4,
+    stateSeq: 2,
+    selectedUnitId: "H101",
+    unitSystem: "SI",
+  });
+  const patchSpy = vi
+    .spyOn(api, "patch")
+    .mockImplementation(async (req) => ({
+      ...afterSolve,
+      rev: req.dry_run ? req.expected_rev : req.expected_rev + 1,
+      dry_run: !!req.dry_run,
+      ok: true,
+      dof_before: 0,
+      dof_after: 0,
+    }));
+  vi.spyOn(api, "model").mockResolvedValue({ ...afterSolve, rev: 6, state_seq: 4 });
+
+  render(<Panel />);
+  fireEvent.change(screen.getByLabelText("Max"), { target: { value: "600000" } });
+  await screen.findByText("Degrees of Freedom 0 → 0");
+
+  act(() =>
+    setStudio({
+      rev: 5,
+      stateSeq: 3,
+      projection: afterSolve,
+    }),
+  );
+
+  expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe(
+    "512345",
+  );
+  await waitFor(() =>
+    expect(patchSpy).toHaveBeenLastCalledWith({
+      expected_rev: 5,
+      dry_run: true,
+      ops: [{ op: "set_bounds", target, lb: null, ub: 600000 }],
+    }),
+  );
+
+  fireEvent.click(screen.getByText("Commit"));
+  await waitFor(() =>
+    expect(patchSpy).toHaveBeenLastCalledWith({
+      expected_rev: 5,
+      ops: [{ op: "set_bounds", target, lb: null, ub: 600000 }],
+    }),
+  );
+  const committedOps = patchSpy.mock.lastCall?.[0].ops ?? [];
+  expect(committedOps.some((o) => o.op === "set_spec")).toBe(false);
+});
+
+it("renders static unit text for single-option units and formats negative bounds with 'to'", () => {
+  const Panel = panels.Specifications;
+  const polishModel: ModelProjection = {
+    rev: 4,
+    state_seq: 2,
+    dof: 0,
+    struct_hash: "abc",
+    variables: [
+      {
+        name: "fs.F101.vapor_frac",
+        value: 0.5,
+        units: "dimensionless",
+        fixed: false,
+      },
+      {
+        name: "fs.F101.deltaP[0]",
+        value: -200000,
+        units: "Pa",
+        lb: -350000,
+        ub: -50000,
+        fixed: true,
+      },
+    ],
+  };
+  setStudio({
+    ...initialState,
+    projection: polishModel,
+    rev: 4,
+    stateSeq: 2,
+    selectedUnitId: "F101",
+    unitSystem: "Metric",
+  });
+  render(<Panel />);
+
+  const staticUnit = screen.getByLabelText("Vapor Fraction unit");
+  expect(staticUnit.tagName).toBe("SPAN");
+  expect(staticUnit.className).toContain("spec-unit-static");
+  expect(staticUnit.textContent).toBe("—");
+
+  const pressureUnit = screen.getByLabelText("Pressure Drop unit");
+  expect(pressureUnit.tagName).toBe("SELECT");
+
+  const deltaPLimits = screen.getByRole("button", {
+    name: "Pressure Drop limits",
+  });
+  expect(deltaPLimits.textContent).toBe("-3.5 to -0.5");
 });

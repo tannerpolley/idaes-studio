@@ -11,8 +11,18 @@ export function EnergyNode({ data: e }: NodeProps<EnergyFlowNode>) {
     visibleProjection(s)?.variables?.find((v) => v.name === e.variable),
   );
   const system = useStudioStore((s) => s.unitSystem);
+  // A calculated duty holds zero until something has been solved.
+  const unsolved = useStudioStore(
+    (s) =>
+      s.solveStatus === null &&
+      !s.lastSolve &&
+      s.resultsRev === null &&
+      !s.paretoPreviewSnapshot,
+  );
   const raw = v?.units ?? "W";
-  const value = v?.value == null ? null : toDisplay(v.value, raw, system);
+  const placeholder = unsolved && !v?.fixed && Math.abs(v?.value ?? 0) < 1e-9;
+  const value =
+    v?.value == null || placeholder ? null : toDisplay(v.value, raw, system);
   const quantity =
     value == null
       ? "—"

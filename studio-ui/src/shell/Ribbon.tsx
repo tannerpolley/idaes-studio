@@ -35,6 +35,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  isLocked,
   patch,
   ribbonTabs,
   setStudio,
@@ -43,7 +44,8 @@ import {
 } from "../state/studioStore";
 import * as commands from "../state/commands";
 import { exportTable } from "../panels/workspace/StreamTable";
-import { assistant, locked, palette, runAction } from "./MenuBar";
+import { setRibbonCollapsed } from "./chrome";
+import { assistant, cannotRun, palette, runAction } from "./MenuBar";
 import { SystemSelect } from "./StatusBar";
 import { ContinuationDialog } from "./ContinuationDialog";
 import "./shell.css";
@@ -51,7 +53,8 @@ import "./shell.css";
 export function Ribbon() {
   const s = useStudioStore(),
     { activeRibbonTab: tab, ribbonCollapsed } = s;
-  const busy = locked(s);
+  const busy = isLocked(s);
+  const noRun = cannotRun(s);
   const solver = s.projection?.topology?.solver as
     Record<string, JsonValue> | undefined;
   const options = (solver?.options ?? solver) as
@@ -90,16 +93,17 @@ export function Ribbon() {
             key={name}
             role="tab"
             aria-selected={name === tab}
-            onClick={() =>
-              setStudio({ activeRibbonTab: name, ribbonCollapsed: false })
-            }
+            onClick={() => {
+              setRibbonCollapsed(name === tab && !ribbonCollapsed);
+              setStudio({ activeRibbonTab: name });
+            }}
           >
             {name}
           </button>
         ))}
         <button
           aria-label={ribbonCollapsed ? "Expand Ribbon" : "Collapse Ribbon"}
-          onClick={() => setStudio({ ribbonCollapsed: !ribbonCollapsed })}
+          onClick={() => setRibbonCollapsed(!ribbonCollapsed)}
         >
           {ribbonCollapsed ? <ChevronDown /> : <ChevronUp />}
         </button>
@@ -213,7 +217,7 @@ export function Ribbon() {
                           ? units.map((name) => "fs." + name)
                           : undefined,
                     }),
-                  busy || (s.initScope === "selected" && !units.length),
+                  noRun || (s.initScope === "selected" && !units.length),
                 )}
                 {tool("Stop", Square, commands.cancel, !s.activeJob)}
                 <span className="group-label">Run</span>
@@ -245,13 +249,13 @@ export function Ribbon() {
                   "Solve from Current Point",
                   StepForward,
                   commands.solveFromCurrentPoint,
-                  busy,
+                  noRun,
                 )}
                 {tool(
                   "Continuation Solve…",
                   Waypoints,
                   () => showContinuation(true),
-                  busy,
+                  noRun,
                 )}
                 <span className="group-label">Recovery</span>
               </div>
@@ -260,7 +264,7 @@ export function Ribbon() {
           {tab === "Simulation" && (
             <>
               <div>
-                {tool("Solve Flowsheet", Play, commands.solve, busy)}
+                {tool("Solve Flowsheet", Play, commands.solve, noRun)}
                 {tool("Stop", Square, commands.cancel, !s.activeJob)}
                 <span className="group-label">Calculation</span>
               </div>
@@ -268,7 +272,7 @@ export function Ribbon() {
                 {tool(
                   "Run Diagnostics",
                   Stethoscope,
-                  commands.runDiagnostics,
+                  () => commands.runDiagnostics(),
                   busy,
                 )}
                 {tool("Convergence", ChartLine, () =>

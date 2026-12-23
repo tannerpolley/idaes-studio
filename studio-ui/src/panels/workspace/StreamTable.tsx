@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { focusStream } from "../../state/navigation";
 import {
+  isStale,
   setStudio,
   useStudioStore,
   visibleProjection,
@@ -12,6 +15,16 @@ import {
 import { displayUnit, formatQuantity, toDisplay } from "../../utils/unitSystem";
 import "./workspace.css";
 
+/** Why the numbers on screen are not the current solution, if they are not. */
+export function resultsNote(s: StudioState) {
+  if (s.paretoPreviewSnapshot) return null;
+  if (isStale(s)) return "Results out of date: edited since last solve";
+  const failed =
+    s.lastSolve?.status === "failed" || s.lastSolve?.status === "infeasible";
+  return failed && s.resultsRev == null
+    ? "Did not converge: values shown are not a solution"
+    : null;
+}
 export function duties(s: StudioState) {
   const variables = new Map(
     visibleProjection(s)?.variables?.map((v) => [v.name, v]),
@@ -23,6 +36,7 @@ export function duties(s: StudioState) {
           const v = variables.get(e.variable) ?? variables.get(e.target);
           return {
             id: e.id,
+            unit: e.unit,
             equipment: formatUnitName(e.unit, u.type_id),
             kind: e.kind === "heat" ? "Heat Duty" : "Shaft Work",
             value: formatQuantity(v?.value, v?.units ?? "W", s.unitSystem),
@@ -129,7 +143,14 @@ export function exportTable() {
 export default function StreamTable() {
   const s = useStudioStore();
   const { streams, rows } = matrix(s),
-    energy = duties(s);
+    energy = duties(s),
+    note = resultsNote(s);
+  const [filter, setFilter] = useState("");
+  const term = filter.trim().toLowerCase();
+  const shown = rows.filter((r) => r.title.toLowerCase().includes(term));
+  const selected = streams.find(
+    (st) => st.name.replace(/^fs\./, "") === s.selectedArcId,
+  );
   function select(name: string) {
     setStudio({ selectedArcId: name.replace(/^fs\./, "") });
   }
@@ -137,10 +158,44 @@ export default function StreamTable() {
     <article className="engineering-sheet">
       <header>
         <h2>Material Streams</h2>
-        <button onClick={exportTable}>Export Table (CSV)</button>
+        <button
+          title="Exports every property, including filtered rows"
+          onClick={exportTable}
+        >
+          Export Table (CSV)
+        </button>
       </header>
+      {note && (
+        <p className="results-note" role="status">
+          {note}
+        </p>
+      )}
+      {!!streams.length && (
+        <div className="sheet-tools">
+          <input
+            type="search"
+            aria-label="Filter properties"
+            placeholder="Filter properties"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          <span>
+            {selected
+              ? formatStreamName(selected.name) + " selected"
+              : "Select a stream column to locate it"}
+          </span>
+          <button
+            disabled={!selected}
+            onClick={() =>
+              selected && focusStream(selected.name.replace(/^fs\./, ""))
+            }
+          >
+            Show on flowsheet
+          </button>
+        </div>
+      )}
       {streams.length ? (
-        <div className="matrix">
+        <div className="matrix" data-outdated={!!note}>
           <table>
             <thead>
               <tr>
@@ -161,7 +216,7 @@ export default function StreamTable() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.key}>
                   <th>{r.title}</th>
                   <td>{r.unit}</td>
@@ -180,13 +235,16 @@ export default function StreamTable() {
               ))}
             </tbody>
           </table>
+          {!!term && !shown.length && (
+            <p className="matrix-empty">No matching properties.</p>
+          )}
         </div>
       ) : (
         <p>No material streams.</p>
       )}
       <h3>Energy Streams</h3>
       {energy.length ? (
-        <table className="energy-table">
+        <table className="energy-table" data-outdated={!!note}>
           <thead>
             <tr>
               <th>Equipment</th>

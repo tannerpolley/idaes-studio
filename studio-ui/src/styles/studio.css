@@ -29,96 +29,8 @@
     sans-serif;
   font-variant-numeric: tabular-nums;
   --mono: "JetBrains Mono", ui-monospace, monospace;
-  display: grid;
-  position: relative;
-  --ribbon-h: 96px;
-  --dock-right-default: 360px;
-  --dock-left-default: 260px;
-  --dock-left: clamp(
-    200px,
-    var(--dock-left-user, var(--dock-left-default)),
-    min(480px, 25vw)
-  );
-  --dock-right: clamp(
-    280px,
-    var(--dock-right-user, var(--dock-right-default)),
-    min(640px, 36vw)
-  );
-  grid-template-columns: auto minmax(0, 1fr) var(--dock-right);
-  grid-template-rows: 28px 40px var(--ribbon-h) minmax(0, 1fr) auto 26px;
-  grid-template-areas:
-    "menu menu menu" "quick quick quick" "ribbon ribbon ribbon"
-    "rail center inspector" "rail console inspector" "status status status";
-  height: 100vh;
-  overflow: hidden;
   background: var(--bg);
   color: var(--text);
-}
-.workspace[data-ribbon="collapsed"] {
-  --ribbon-h: 28px;
-}
-.menubar {
-  grid-area: menu;
-}
-.ribbon {
-  grid-area: ribbon;
-}
-.statusbar {
-  grid-area: status;
-}
-.menubar,
-.ribbon,
-.statusbar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.center {
-  grid-area: center;
-}
-.center,
-.center-panel:not([hidden]),
-.ai-drawer {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
-.center-panel {
-  flex: 1;
-  overflow: hidden;
-}
-.center > nav,
-.center-panel > nav {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.center nav > button {
-  font-size: 12px;
-}
-.center > nav [aria-selected="true"] {
-  color: var(--text);
-  background: var(--bg);
-  border-bottom: 2px solid var(--accent);
-  border-radius: 0;
-}
-.rail > section,
-.inspector,
-.drawer {
-  min-width: 0;
-  overflow: auto;
-}
-.ai-drawer {
-  position: absolute;
-  right: 0;
-  top: calc(68px + var(--ribbon-h));
-  bottom: 26px;
-  width: var(--dock-right);
-  z-index: 30;
-  background: var(--surface);
-  border-left: 1px solid var(--border);
 }
 .workspace[data-theme="light"] {
   color-scheme: light;
@@ -141,10 +53,6 @@
   --oc: #b43232;
   --kkt: #52525b;
 }
-.workspace > * {
-  min-width: 0;
-  min-height: 0;
-}
 button,
 summary {
   display: inline-flex;
@@ -153,11 +61,12 @@ summary {
   gap: 7px;
   white-space: nowrap;
   font: inherit;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   color: var(--muted);
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   padding: 0 9px;
   height: 32px;
@@ -177,92 +86,29 @@ button[aria-pressed="true"] {
   outline-offset: -2px;
 }
 button svg,
-summary svg,
-aside header svg {
+summary svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
-.command,
-.rail,
-.inspector,
-.drawer {
-  background: var(--surface);
-}
-.command,
-.brand,
-.segmented,
-.rail,
-.rail header,
-.inspector header,
-.drawer nav,
 .unit header,
-.unit footer,
-.badges,
-.error {
+.badges {
   display: flex;
   align-items: center;
 }
-.command {
-  grid-area: quick;
-  gap: 6px;
-  border-bottom: 1px solid var(--border);
-  padding: 0 12px;
-  z-index: 6;
-}
-.brand {
-  gap: 8px;
-  font-size: 15px;
-  letter-spacing: 0.02em;
-  padding-right: 15px;
-  border-right: 1px solid var(--border);
-  white-space: nowrap;
-}
-.brand svg,
-.brand span,
-.agent:hover,
 .unit.selected b {
   color: var(--accent);
 }
-.brand span {
-  font-weight: 500;
-}
 details {
   position: relative;
-}
-.command details > div {
-  position: absolute;
-  top: 40px;
-  background: var(--surface);
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 details button {
   width: 100%;
   justify-content: flex-start;
 }
-.dof,
-.unit b,
-.unit footer,
-.badges,
-.stream,
-.pulse,
-.drawer small {
-  font-family: var(--mono);
-}
-.dof,
-.agent,
-.segmented,
-.react-flow__panel:not(.react-flow__controls) button,
-.empty button {
+.react-flow__panel:not(.react-flow__controls) button {
   border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.dof {
-  border-radius: 18px;
-  background: var(--bg);
-  font-weight: 600;
+  background: var(--surface);
 }
 .ok {
   color: var(--text);
@@ -273,50 +119,18 @@ details button {
 .oc {
   color: var(--oc);
 }
-.error {
-  color: var(--danger);
-}
 .kkt {
   color: var(--kkt);
 }
-.segmented {
-  padding: 2px;
-  background: var(--bg);
-  margin: 0 8px;
+.unit b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
 }
-.segmented button {
-  height: 26px;
-}
-.run,
-.cancel {
-  font-weight: 650;
-  color: var(--ink);
-  background: var(--accent);
-  padding: 0 14px;
-}
-.cancel {
-  background: var(--danger);
-}
-.command :is(.run, .cancel):enabled:hover {
-  background: var(--text);
-  color: var(--bg);
-}
-.agent,
-.drawer small,
-.rail header button,
-.unit .dot {
-  margin-left: auto;
-}
-.agent {
-  max-width: 165px;
-}
-.agent span,
-.unit b,
-.unitType,
 .unit footer span {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .dot {
   display: inline-block;
@@ -326,7 +140,6 @@ details button {
   background: var(--ok);
   flex: none;
 }
-.agent .dot,
 .pulse {
   animation: pulse 1.6s ease-in-out infinite;
 }
@@ -336,131 +149,9 @@ details button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent .dot,
   .pulse {
     animation: none;
   }
-}
-.rail {
-  grid-area: rail;
-  align-items: stretch;
-  border-right: 1px solid var(--border);
-  z-index: 4;
-}
-.rail nav {
-  width: 43px;
-  padding: 10px 5px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.rail nav button {
-  height: 37px;
-}
-.rail nav svg {
-  width: 19px;
-  height: 19px;
-}
-.rail > section,
-.inspector,
-.drawer {
-  display: flex;
-  flex-direction: column;
-}
-.rail > section {
-  width: var(--dock-left);
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-}
-.rail header,
-.inspector header {
-  font-size: 14px;
-  font-weight: 600;
-  gap: 10px;
-  padding: 0 14px;
-  min-height: 46px;
-  overflow-wrap: anywhere;
-}
-.inspector {
-  grid-area: inspector;
-  overflow: hidden;
-  border-left: 1px solid var(--border);
-}
-.inspector nav,
-.drawer nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px 8px;
-  border-bottom: 1px solid var(--border);
-}
-.inspector nav button,
-.drawer nav button {
-  font-size: 12px;
-  height: 29px;
-  padding: 0 8px;
-}
-.inspector nav button[aria-pressed="true"],
-.drawer nav button[aria-pressed="true"],
-.rail button[aria-pressed="true"] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
-}
-.slot {
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
-}
-.placeholder {
-  margin: 16px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.drawer {
-  grid-area: console;
-  position: relative;
-  border-top: 1px solid var(--border);
-  max-height: 55dvh;
-}
-.drawer small {
-  color: var(--muted);
-  margin-right: 10px;
-}
-.resize {
-  cursor: ns-resize;
-  position: absolute;
-  top: -4px;
-  height: 8px;
-  width: 100%;
-  touch-action: none;
-  z-index: 3;
-}
-.dock-resizer {
-  position: absolute;
-  top: calc(68px + var(--ribbon-h));
-  bottom: 26px;
-  width: 6px;
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
-  z-index: 31;
-}
-.dock-resizer.left {
-  left: calc(44px + var(--dock-left));
-  transform: translateX(-50%);
-}
-.dock-resizer.right {
-  right: var(--dock-right);
-  transform: translateX(50%);
-}
-.dock-resizer:is(:hover, :focus-visible, :active)::after {
-  content: "";
-  position: absolute;
-  inset: 0 2px;
-  background: var(--accent);
-}
-.resize:hover {
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .canvas {
   height: 100%;
@@ -473,11 +164,12 @@ details button {
   --xy-controls-button-background-color-hover: var(--raised);
   --xy-controls-button-color: var(--text);
   --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: none;
 }
-.react-flow__panel:not(.react-flow__controls) button,
-.empty button {
-  background: var(--surface);
-  font-size: 12px;
+.canvas .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
 }
 .react-flow__panel .preview {
   color: var(--kkt);
@@ -490,16 +182,76 @@ details button {
   width: max-content;
   max-width: 90%;
 }
-.empty {
+.empty,
+.start-surface {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 12px;
   color: var(--muted);
-  white-space: nowrap;
+}
+.start-surface {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  z-index: 1;
+}
+.start-surface h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.start-surface p {
+  margin: 0;
+  font-size: 12px;
+}
+.start-surface ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.start-surface li + li {
+  border-top: 1px solid var(--border);
+}
+.start-surface li button {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 7px 10px;
+  justify-content: flex-start;
+  border-radius: 3px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+}
+.start-surface li span {
+  flex: 1;
+}
+.start-surface small {
+  flex: none;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.start-surface .browse {
+  margin: 8px 0 20px;
+  padding: 0 8px 0 0;
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.start-actions button {
+  border-color: var(--border);
+  color: var(--text);
 }
 .unit {
   position: relative;
@@ -567,15 +319,15 @@ details button {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  text-shadow:
-    0 0 4px var(--bg),
-    0 0 4px var(--bg);
 }
 .unit-caption {
   top: calc(100% - 3px);
+  width: max-content;
+  max-width: 180px;
   text-align: center;
+  white-space: normal;
   background: var(--bg);
-  padding: 0 4px;
+  padding: 0 3px;
 }
 .unit.terminal .unit-caption {
   top: calc(100% - 20px);
@@ -588,17 +340,38 @@ details button {
 .unit header {
   justify-content: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(13px * var(--label-scale, 1));
+  font-weight: 600;
+  line-height: 1.15;
 }
+.unit b {
+  font-weight: inherit;
+}
+/* Out of flow, so a converged solve never rewraps the name. */
 .unit .dot {
-  margin: 0;
+  position: absolute;
+  margin: calc(0.5lh - 3px) 0 0 5px;
+  box-shadow: 0 0 0 2px var(--bg);
   width: 6px;
   height: 6px;
 }
 .unit footer {
-  justify-content: center;
-  font-size: 11px;
+  display: block;
+  font-size: calc(11.5px * var(--label-scale, 1));
+  line-height: 1.25;
   color: var(--muted);
+}
+.canvas[data-zoom-low="true"]
+  .react-flow__node:not(:hover, :focus-visible)
+  .unit:not(.selected)
+  footer {
+  display: none;
+}
+.canvas[data-stale]
+  :is(.unit footer, .energy-stream b, .stream-callout .readings) {
+  color: var(--muted);
+  opacity: 0.8;
+  font-style: italic;
 }
 .badges {
   bottom: 100%;
@@ -609,12 +382,19 @@ details button {
   left: 100%;
   transform: none;
 }
+.unit.side-label .badges {
+  left: calc(50% + var(--body-radius, 39px) + 8px);
+  bottom: calc(34% + 2px);
+  transform: none;
+}
 .badges span,
 .badges small,
 .pulse {
-  font: 600 11px var(--mono);
-  padding: 2px 5px;
-  border-radius: 8px;
+  font-size: calc(11px * var(--label-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
   background: var(--raised);
 }
 .badges small {
@@ -644,10 +424,29 @@ details button {
 .unit .attached svg {
   opacity: 0;
 }
-.unit .react-flow__handle:is(:hover, .valid) svg {
+/* The drawn port stays 20 units. The pointer target grows as you zoom out. */
+.unit .port-arrow::after {
+  content: "";
+  position: absolute;
+  inset: calc(
+    (20px - max(20px, min(var(--port-hit, 20px), var(--port-room, 20px)))) / 2
+  );
+}
+.canvas:not([data-connecting]) .unit .react-flow__handle:hover svg {
   opacity: 1;
-  color: var(--ok);
   scale: 1.18;
+}
+.unit .react-flow__handle.compatible svg {
+  opacity: 1;
+  color: var(--accent);
+  scale: 1.35;
+}
+.unit .react-flow__handle.incompatible {
+  opacity: 0.2;
+}
+.unit .react-flow__handle.compatible.valid {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
 }
 .unit
   :is(.target.react-flow__handle-right, .source.react-flow__handle-left)
@@ -673,42 +472,60 @@ details button {
 .stream-highlight.uc {
   stroke-dasharray: 7 5;
 }
-.stream small {
-  font: 600 11px var(--mono);
-  background: var(--raised);
-  padding: 1px 3px;
-  border-radius: 5px;
-  margin-left: 3px;
-}
 .stream {
   height: auto;
   position: absolute;
   pointer-events: all;
-  font-size: 12px;
+  font-size: calc(12px * var(--label-scale, 1));
+  line-height: 1.2;
   background: var(--bg);
   border: 0;
   color: var(--pipe);
   padding: 1px 4px;
   white-space: nowrap;
 }
-.stream:hover,
-.stream.selected {
-  color: var(--accent);
-  z-index: 3;
+.stream small {
+  font-size: calc(11px * var(--label-scale, 1));
+  font-weight: 600;
+  background: var(--raised);
+  padding: 1px 4px;
+  border-radius: 4px;
 }
-.stream span {
-  display: none;
+.stream.selected {
+  outline: 1px solid var(--accent);
+}
+.stream:has(.stream-callout) {
+  z-index: 1001;
+}
+.stream-callout {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
-  bottom: 110%;
-  background: var(--raised);
-  padding: 5px 8px;
-  border-radius: 5px;
+  bottom: calc(100% + 6px);
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  pointer-events: none;
 }
-.stream:hover span {
-  display: block;
+.stream-callout.below {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.stream-callout b {
+  font-weight: 600;
+}
+.stream-callout .readings {
+  display: flex;
+  gap: 1em;
+  color: var(--muted);
+}
+.canvas:has(.stream-popover) .stream-callout {
+  display: none;
 }
 .react-flow__edge .grips {
   opacity: 0;
@@ -727,131 +544,12 @@ details button {
 .canvas .react-flow__edgeupdater {
   cursor: grab;
 }
-.error {
-  position: fixed;
-  z-index: 10;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--raised);
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  padding: 5px 12px;
-  max-width: 70vw;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 1439px) {
-  .workspace {
-    --dock-right-default: 320px;
-    --dock-left-default: 240px;
-  }
-}
-@media (max-width: 1279px) {
-  .workspace {
-    --dock-right-default: 300px;
-    --dock-left-default: 260px;
-  }
-  .command {
-    gap: 3px;
-    padding: 0 6px;
-    font-size: 12px;
-  }
-  .brand {
-    padding-right: 8px;
-  }
-  .segmented {
-    margin: 0 2px;
-  }
-  .command button,
-  .command summary {
-    padding: 0 7px;
-  }
-  .rail > section {
-    position: absolute;
-    left: 44px;
-    top: calc(68px + var(--ribbon-h));
-    bottom: 26px;
-    width: var(--dock-left);
-    z-index: 20;
-    border-right: 1px solid var(--border);
-  }
-}
-@media (max-width: 1100px) {
-  .ribbon .group-label {
-    display: none;
-  }
-  .agent {
-    max-width: 126px;
-  }
-}
-.command > button:not(.run, .cancel),
-.sp button:not(.catalog-item),
-.segmented button[aria-pressed="true"] {
+.sp button:not(.catalog-item) {
   background: var(--bg);
   border-color: var(--border);
 }
-.command > button:not(.run, .cancel):enabled:hover,
 .sp button:enabled:hover {
   background: var(--raised);
-}
-.segmented {
-  background: var(--raised);
-}
-.inspector nav {
-  flex-shrink: 0;
-  gap: 0;
-  padding: 0;
-  background: var(--raised);
-}
-.selection-summary {
-  text-wrap: balance;
-}
-.selection-total {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.selection-list {
-  padding: 8px;
-}
-.selection-list button {
-  width: 100%;
-  justify-content: space-between;
-  gap: 8px;
-  text-align: left;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  height: auto;
-  padding: 6px;
-}
-.selection-list small {
-  flex: none;
-  padding: 1px 5px;
-  border-radius: 3px;
-  color: var(--muted);
-  background: var(--raised);
-}
-.inspector nav button {
-  flex: 1 0 auto;
-  min-width: 0;
-  white-space: nowrap;
-  padding-inline: 3px;
-  font-size: 11.5px;
-  border-radius: 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-}
-.inspector nav button[aria-pressed="true"] {
-  background: var(--surface);
-  border-bottom-color: var(--accent);
-}
-@media (max-height: 820px) {
-  .drawer {
-    max-height: 28vh;
-  }
 }
 .unit .react-flow__handle.target svg {
   fill: var(--bg);

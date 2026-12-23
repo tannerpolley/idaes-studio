@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { ReactFlowProps, NodeProps, EdgeProps } from "@xyflow/react";
 import { FlowsheetCanvas } from "../../canvas/FlowsheetCanvas";
 import { EnergyEdge, type EnergyFlowEdge } from "../../canvas/EnergyEdge";
@@ -142,4 +142,45 @@ it("keeps energy separate from material arrows and persists all positions after 
       },
     ],
   });
+});
+
+it("shows no duty until a solve has calculated one, then marks it out of date after an edit", async () => {
+  const variable = "fs.H.duty";
+  const model = {
+    rev: 1,
+    state_seq: 1,
+    dof: 0,
+    struct_hash: "x",
+    topology: { units: [{ name: "H", type_id: "Heater" }], arcs: [] },
+    variables: [{ name: variable, fixed: false, value: 0, units: "W" }],
+  };
+  setStudio({
+    rev: 1,
+    projection: model,
+    manifest: {
+      rev: 1,
+      struct_hash: "x",
+      units: [
+        {
+          name: "H",
+          type_id: "Heater",
+          energy: [
+            { id: "H.duty", kind: "heat", unit: "H", variable, target: "H.duty" },
+          ],
+        },
+      ],
+    },
+  });
+  const { container } = render(<FlowsheetCanvas />);
+  await waitFor(() =>
+    expect(container.querySelector(".energy-stream")).toBeTruthy(),
+  );
+  const canvas = container.querySelector(".canvas")!;
+  expect(container.querySelector(".energy-stream")!.textContent).toBe("Q —");
+  act(() => setStudio({ solveStatus: "converged", resultsRev: 1 }));
+  expect(container.querySelector(".energy-stream")!.textContent).toBe("Q 0 kW");
+  expect(canvas.hasAttribute("data-stale")).toBe(false);
+  act(() => setStudio({ solveStatus: null, rev: 2 }));
+  expect(container.querySelector(".energy-stream")!.textContent).toBe("Q 0 kW");
+  expect(canvas.hasAttribute("data-stale")).toBe(true);
 });

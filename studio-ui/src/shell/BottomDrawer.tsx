@@ -1,4 +1,4 @@
-import { label } from "../utils/engineeringFormat";
+import { stageLabel } from "../utils/solve";
 import { useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { bottomTabs, setStudio, useStudioStore } from "../state/studioStore";
@@ -14,7 +14,7 @@ export function BottomDrawer({ panels }: { panels: Panels }) {
   const adjust = (n: number) =>
     resize(Math.max(100, Math.min(n, innerHeight * 0.55)));
   return (
-    <section className="drawer" style={{ height: open ? height : 38 }}>
+    <section className="drawer" style={{ height: open ? height : 28 }}>
       {open && (
         <div
           className="resize"
@@ -50,7 +50,7 @@ export function BottomDrawer({ panels }: { panels: Panels }) {
         ))}
         <small>
           {activeJob?.stage
-            ? label(activeJob.stage)
+            ? stageLabel(activeJob.stage)
             : connected
               ? "Connected"
               : "Disconnected"}

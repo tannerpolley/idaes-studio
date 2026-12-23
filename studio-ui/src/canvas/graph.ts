@@ -5,6 +5,7 @@ import type {
   DmPartitionSummary,
   ModelProjection,
   StreamInfo,
+  StudioManifest,
   UnitDiagnosticOverlay,
 } from "../api/contracts";
 export type Side = "left" | "right" | "top" | "bottom";
@@ -29,6 +30,8 @@ export type Unit = {
   converged?: boolean;
   connected?: string[];
   power?: boolean;
+  /** Ports a stream being dragged could end on. Unset when none is. */
+  targets?: string[];
 };
 export type Arc = {
   name: string;
@@ -61,6 +64,7 @@ function entries<T extends { name: string }>(value: unknown): T[] {
 export function graphOf(
   model: ModelProjection | null,
   system?: UnitSystem,
+  equipment?: StudioManifest["units"],
 ): Graph {
   const topology = model?.topology;
   const units = entries<Unit>(topology?.units).map((u) => ({
@@ -68,7 +72,12 @@ export function graphOf(
     type_id: u.type_id ?? "Custom",
     ports: entries<Port>(u.ports).map((p) => {
       const role =
-        p.role ?? (/inlet|feed|in\d*$/i.test(p.name) ? "inlet" : "outlet");
+        p.role ??
+        // Names such as "recycle" do not say which way a port faces.
+        equipment
+          ?.find((e) => e.name === u.name)
+          ?.ports?.find((known) => known.name === p.name)?.direction ??
+        (/inlet|feed|in\d*$/i.test(p.name) ? "inlet" : "outlet");
       return {
         ...p,
         role,

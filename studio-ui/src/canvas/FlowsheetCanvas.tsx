@@ -1,7 +1,10 @@
 import { EnergyNode, type EnergyFlowNode } from "./EnergyNode";
 import { EnergyEdge, type EnergyFlowEdge } from "./EnergyEdge";
 import { StreamPopover } from "./StreamPopover";
-import type { EnergyStreamInfo, FlowsheetOp } from "../api/contracts";
+import { StartSurface } from "./StartSurface";
+import { LabelScale } from "./LabelScale";
+import { connectionProblem } from "./connection";
+import type { EnergyStreamInfo } from "../api/contracts";
 import "./pfd.css";
 import {
   formatStreamName,
@@ -22,10 +25,16 @@ import {
   SelectionMode,
   NodeChangeset,
   type Connection,
+  type FitViewOptions,
+  type OnConnectEnd,
 } from "@xyflow/react";
-import { Network, Workflow } from "lucide-react";
+import { Network } from "lucide-react";
+import { addCatalogItem, deleteItems } from "../state/build";
 import {
   type MultiSelection,
+  isEmptyFlowsheet,
+  isLocked,
+  isStale,
   patch,
   previewSnapshot,
   setStudio,
@@ -49,17 +58,18 @@ import {
   height,
   width,
   type Graph,
+  type Unit,
 } from "./graph";
 import { layoutGraph, type Layout } from "./layoutEngine";
 type CanvasNode = UnitFlowNode | EnergyFlowNode;
 const nodeTypes = { unit: UnitNode, energy: EnergyNode },
   edgeTypes = { stream: StreamEdge, energy: EnergyEdge };
 export const paletteMime = "application/idaes-unit";
-function nextName(base: string, items: { name: string }[]) {
-  let n = 1;
-  while (items.some((item) => item.name === base + n)) n++;
-  return base + n;
-}
+const fitOptions = { padding: "24px", maxZoom: 1.1 } satisfies FitViewOptions;
+// Below this zoom captions collide. Only the explicit command goes further out.
+const autoFitOptions = { ...fitOptions, minZoom: 0.45 };
+type Dragged = { unit: string; port: string; outward: boolean };
+type Popover = { x: number; y: number; arc?: string; energy?: string };
 function addStream(c: Connection, name: string) {
   return {
     op: "add_arc" as const,
@@ -95,8 +105,8 @@ function selectionOf(
 function Canvas() {
   const model = useStudioStore(visibleProjection);
   const preview = useStudioStore((s) => !!s.paretoPreviewSnapshot);
-  const locked =
-    useStudioStore((s) => !!s.activeJob || s.staleWhileRunning) || preview;
+  const locked = useStudioStore(isLocked);
+  const stale = useStudioStore(isStale) && !preview;
   const report = useStudioStore((s) =>
     preview ? model?.diagnostics : s.diagnostics,
   );
@@ -111,21 +121,32 @@ function Canvas() {
     showEnergyStreams,
     canvasCommand,
     activeCenterTab,
-    selectedUnitId,
     selectedEnergyId,
     selectedArcId: selectedArc,
-    multiSelection,
   } = state;
   const selection = selectionOf(state);
-  const graph = useMemo(() => graphOf(model, unitSystem), [model, unitSystem]);
+  const graph = useMemo(
+    () => graphOf(model, unitSystem, manifest?.units),
+    [model, unitSystem, manifest?.units],
+  );
   const duties =
     manifest?.units
       ?.flatMap((u) => u.energy ?? [])
       .filter((e) => graph.units.some((u) => u.name === e.unit)) ?? [];
-  const [popover, open] = useState<{ x: number; y: number } | null>(null);
-  function inspect(x: number, y: number) {
+  const [popover, open] = useState<Popover | null>(null);
+  function inspect(
+    item: Pick<Popover, "arc" | "energy">,
+    x: number,
+    y: number,
+  ) {
     const box = canvas.current!.getBoundingClientRect();
+    setStudio(
+      item.arc
+        ? { selectedArcId: item.arc }
+        : { selectedEnergyId: item.energy },
+    );
     open({
+      ...item,
       x: Math.max(0, Math.min(box.width - 304, x - box.left)),
       y: Math.max(0, Math.min(box.height - 330, y - box.top)),
     });
@@ -144,10 +165,9 @@ function Canvas() {
       layout: { ...positions, stream_routes: routes },
     }).catch(showError);
   };
-  function replaceStream(name: string, connection?: Connection) {
+  function moveStream(name: string, connection: Connection) {
     const previous = manual.current[name];
     delete manual.current[name];
-    const ops = connection ? [addStream(connection, name)] : [];
     const layout = previous
       ? [
           {
@@ -159,21 +179,52 @@ function Canvas() {
           },
         ]
       : [];
-    void patch({ op: "remove_arc", name }, ...ops, ...layout)
+    void patch(
+      { op: "remove_arc", name },
+      addStream(connection, name),
+      ...layout,
+    ).catch((error) => {
+      if (previous) manual.current[name] = previous;
+      showError(error);
+    });
+  }
+  const deleting = useRef(false);
+  function remove({ units, arcs }: Pick<MultiSelection, "units" | "arcs">) {
+    if (deleting.current) return;
+    deleting.current = true;
+    const gone = new Set(units);
+    const keys = [
+      ...units,
+      ...duties.filter((d) => gone.has(d.unit)).map(energyKey),
+    ];
+    const routes = [
+      ...arcs,
+      ...graph.arcs
+        .filter((a) =>
+          [a.source, a.destination].some((path) => gone.has(endpoint(path)[0])),
+        )
+        .map((a) => a.name),
+    ];
+    void deleteItems(
+      { units, arcs },
+      { positions: positionsRef.current, stream_routes: manual.current },
+    )
       .then(() => {
-        if (!connection && useStudioStore.getState().selectedArcId === name)
-          setStudio({ selectedArcId: null });
+        for (const key of keys) delete positionsRef.current[key];
+        for (const name of routes) delete manual.current[name];
       })
-      .catch((error) => {
-        if (previous) manual.current[name] = previous;
-        showError(error);
+      .catch(showError)
+      .finally(() => {
+        deleting.current = false;
       });
   }
   const resetPending = useRef(false);
   const [generation, relayout] = useState(0);
   const { fitView, screenToFlowPosition } = useReactFlow();
   const [busy, setBusy] = useState(false);
-  const dropped = useRef<Layout["positions"]>({});
+  // Equipment already laid out. Anything new takes its saved position, even
+  // after Auto-Layout has discarded the others.
+  const known = useRef(new Set<string>());
   const canvas = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!canvas.current || typeof ResizeObserver === "undefined") return;
@@ -181,10 +232,7 @@ function Canvas() {
     const observer = new ResizeObserver(() => {
       clearTimeout(timer);
       timer = window.setTimeout(() => {
-        void fitView({
-          padding: { left: 48, right: 172, y: 60 },
-          maxZoom: 1.1,
-        });
+        void fitView(autoFitOptions);
       }, 150);
     });
     observer.observe(canvas.current);
@@ -211,6 +259,7 @@ function Canvas() {
     const controller = new AbortController();
     const shape: Graph & { duties: EnergyStreamInfo[] } = JSON.parse(structure);
     if (!shape.units.length) {
+      known.current.clear();
       setNodes([]);
       setBusy(false);
       return;
@@ -220,17 +269,19 @@ function Canvas() {
       model?.topology?.canvas_layout) as
       | { positions?: Layout["positions"]; stream_routes?: Layout["routes"] }
       | undefined;
-    if (!generation && saved && !preview) {
+    if (saved && !preview) {
       const positions = saved as Layout["positions"];
       for (const key of [
         ...shape.units.map((u) => u.name),
         ...shape.duties.map(energyKey),
       ]) {
+        if (generation && known.current.has(key)) continue;
         const point = positions[key] ?? saved.positions?.[key];
         if (Number.isFinite(point?.x) && Number.isFinite(point?.y))
           positionsRef.current[key] ??= point;
       }
       for (const arc of shape.arcs) {
+        if (generation && known.current.has(arc.name)) continue;
         const route = saved.stream_routes?.[arc.name];
         if (
           Array.isArray(route) &&
@@ -244,9 +295,7 @@ function Canvas() {
     layoutGraph(shape, controller.signal)
       .then(({ positions, routes }) => {
         if (controller.signal.aborted) return;
-        const custom = preview
-          ? {}
-          : { ...positionsRef.current, ...dropped.current };
+        const custom = preview ? {} : positionsRef.current;
         const placed = Object.fromEntries(
           shape.units.map((u) => [u.name, custom[u.name] ?? positions[u.name]]),
         );
@@ -276,6 +325,10 @@ function Canvas() {
           };
         });
         if (!preview) {
+          known.current = new Set([
+            ...Object.keys(placed),
+            ...shape.arcs.map((a) => a.name),
+          ]);
           positionsRef.current = placed;
           if (resetPending.current) {
             resetPending.current = false;
@@ -303,13 +356,8 @@ function Canvas() {
           ...(!moved ? routes : {}),
           ...(!preview ? manual.current : {}),
         });
-        dropped.current = {};
         requestAnimationFrame(() => {
-          if (!controller.signal.aborted)
-            void fitView({
-              padding: { left: 48, right: 172, y: 60 },
-              maxZoom: 1.1,
-            });
+          if (!controller.signal.aborted) void fitView(autoFitOptions);
         });
       })
       .catch((error) => {
@@ -320,6 +368,27 @@ function Canvas() {
       });
     return () => controller.abort();
   }, [structure, generation, fitView, setNodes, preview]);
+  const [connecting, setConnecting] = useState<Dragged>();
+  // The dragged port keeps full strength so its stream has a visible origin.
+  function targetsOf(unit: Unit, from: Dragged) {
+    return unit.ports.flatMap(({ name }) => {
+      if (unit.name === from.unit && name === from.port) return [name];
+      const [source, target] = from.outward
+        ? [from, { unit: unit.name, port: name }]
+        : [{ unit: unit.name, port: name }, from];
+      const problem = connectionProblem(
+        graph,
+        {
+          source: source.unit,
+          sourceHandle: source.port,
+          target: target.unit,
+          targetHandle: target.port,
+        },
+        reconnecting.current,
+      );
+      return problem ? [] : [name];
+    });
+  }
   const units = nodes.flatMap<CanvasNode>((n) => {
     if (n.type === "energy")
       return showEnergyStreams
@@ -339,6 +408,7 @@ function Canvas() {
                 .map(endpoint)
                 .filter(([name]) => name === u.name)
                 .map(([, port]) => port),
+              targets: connecting && targetsOf(u, connecting),
               members,
               overlay:
                 report?.unit_overlays?.[u.name] ??
@@ -356,13 +426,7 @@ function Canvas() {
 
   useEffect(() => {
     if (activeCenterTab !== "Flowsheet" || !canvas.current?.clientWidth) return;
-    const id = requestAnimationFrame(
-      () =>
-        void fitView({
-          padding: { left: 48, right: 172, y: 60 },
-          maxZoom: 1.1,
-        }),
-    );
+    const id = requestAnimationFrame(() => void fitView(autoFitOptions));
     return () => cancelAnimationFrame(id);
   }, [activeCenterTab, showEnergyStreams, fitView]);
   // Remember which arcs came only from the endpoints, so shrinking a
@@ -428,41 +492,6 @@ function Canvas() {
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [activeCenterTab]);
-  function deleteGroup(group: MultiSelection) {
-    const removed = new Set(group.units);
-    const arcs = new Set(group.arcs);
-    for (const arc of graph.arcs)
-      if (
-        removed.has(endpoint(arc.source)[0]) ||
-        removed.has(endpoint(arc.destination)[0])
-      )
-        arcs.add(arc.name);
-    // Duties belong to equipment and have no independent remove operation.
-    for (const duty of duties)
-      if (removed.has(duty.unit)) removed.add(energyKey(duty));
-    const ops: FlowsheetOp[] = [
-      ...Array.from(arcs, (name) => ({ op: "remove_arc" as const, name })),
-      ...group.units.map((name) => ({ op: "remove_unit" as const, name })),
-    ];
-    const [first, ...rest] = ops;
-    if (!first) return;
-    const positions = Object.fromEntries(
-      Object.entries(positionsRef.current).filter(([id]) => !removed.has(id)),
-    );
-    const remaining = Object.fromEntries(
-      Object.entries(manual.current).filter(([id]) => !arcs.has(id)),
-    );
-    void patch(first, ...rest, {
-      op: "update_canvas_layout",
-      layout: { ...positions, stream_routes: remaining },
-    })
-      .then(() => {
-        manual.current = remaining;
-        if (useStudioStore.getState().multiSelection === group)
-          clearSelection();
-      })
-      .catch(showError);
-  }
   function arrange() {
     manual.current = {};
     positionsRef.current = {};
@@ -472,19 +501,47 @@ function Canvas() {
   useEffect(() => {
     if (!canvasCommand) return;
     setStudio({ canvasCommand: null });
-    if (canvasCommand.kind === "fit")
-      void fitView({ padding: { left: 48, right: 172, y: 60 }, maxZoom: 1.1 });
+    if (canvasCommand.kind === "fit") void fitView(fitOptions);
     else if (!locked && !busy) {
       if (canvasCommand.kind === "layout") arrange();
-      else if (multiSelection) deleteGroup(multiSelection);
-      else if (selectedArc) replaceStream(selectedArc);
-      else if (selectedUnitId)
-        void patch({ op: "remove_unit", name: selectedUnitId })
-          .then(() => setStudio({ selectedUnitId: null }))
-          .catch(showError);
+      else remove(selection);
     }
   }, [canvasCommand]);
-  useEffect(() => open(null), [selectedArc, selectedEnergyId, activeCenterTab]);
+  // Keyed to its item, so selecting that item on the way in never closes it.
+  const inspecting =
+    !!popover &&
+    activeCenterTab === "Flowsheet" &&
+    (popover.arc
+      ? popover.arc === selectedArc
+      : popover.energy === selectedEnergyId);
+  useEffect(() => {
+    if (popover && !inspecting) open(null);
+  }, [popover, inspecting]);
+  const problemShown = useRef<string | null>(null);
+  const rejectConnection: OnConnectEnd = (_, end) => {
+    setConnecting(undefined);
+    const { fromHandle, toHandle, isValid } = end;
+    if (isValid || !fromHandle || !toHandle) return;
+    if (fromHandle.nodeId === toHandle.nodeId && fromHandle.id === toHandle.id)
+      return;
+    const [source, target] =
+      fromHandle.type === "source"
+        ? [fromHandle, toHandle]
+        : [toHandle, fromHandle];
+    const error = connectionProblem(
+      graph,
+      {
+        source: source.nodeId,
+        sourceHandle: source.id ?? null,
+        target: target.nodeId,
+        targetHandle: target.id ?? null,
+      },
+      reconnecting.current,
+    );
+    if (!error) return;
+    problemShown.current = error;
+    setStudio({ error });
+  };
   const edges: (StreamFlowEdge | EnergyFlowEdge)[] =
     graph.arcs.map<StreamFlowEdge>((a) => {
       const [source, sourceHandle] = endpoint(a.source),
@@ -516,7 +573,10 @@ function Canvas() {
         },
         data: {
           ...a,
-          inspect,
+          ends: [source, target].map((id) =>
+            formatUnitName(id, graph.units.find((u) => u.name === id)?.type_id),
+          ) as [string, string],
+          inspect: (x, y) => inspect({ arc: a.name }, x, y),
           overlay:
             report?.arc_overlays?.[a.name] ??
             report?.arc_overlays?.["fs." + a.name],
@@ -549,6 +609,7 @@ function Canvas() {
         data: { reverse: e.kind === "heat" && (value ?? 0) < 0 },
       });
     }
+  const empty = isEmptyFlowsheet(model);
   const dragStart = useRef<Layout["positions"] | null>(null);
   function draggedNodes(primary: CanvasNode, group: CanvasNode[]) {
     return group.some((n) => n.id === primary.id) ? group : [primary, ...group];
@@ -613,6 +674,8 @@ function Canvas() {
     <main
       ref={canvas}
       className="canvas"
+      data-stale={stale || undefined}
+      data-connecting={connecting ? true : undefined}
       onDragOver={(e) => {
         if (!locked) e.preventDefault();
       }}
@@ -623,26 +686,12 @@ function Canvas() {
           e.dataTransfer.getData(paletteMime) ||
           e.dataTransfer.getData("text/plain");
         if (!type_id) return;
-        const name = nextName(
-          type_id.split(":").pop()!.replace(/\W/g, "_"),
-          graph.units,
-        );
         const { x, y } = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-        dropped.current[name] = { x, y };
-        void patch(
-          { op: "add_unit", name, type_id },
-          {
-            op: "update_canvas_layout",
-            layout: {
-              ...positionsRef.current,
-              [name]: { x, y },
-              stream_routes: manual.current,
-            },
-          },
-        ).catch((error) => {
-          delete dropped.current[name];
-          showError(error);
-        });
+        void addCatalogItem(
+          { type_id },
+          { x: x - width / 2, y: y - height / 2 },
+          { positions: positionsRef.current, stream_routes: manual.current },
+        ).catch(showError);
       }}
     >
       <ReactFlow<CanvasNode, StreamFlowEdge | EnergyFlowEdge>
@@ -678,9 +727,15 @@ function Canvas() {
         onNodeDoubleClick={(event, n) => {
           if (n.type === "energy") {
             event.stopPropagation();
-            inspect(event.clientX, event.clientY);
+            inspect({ energy: n.data.id }, event.clientX, event.clientY);
           }
         }}
+        onEdgeDoubleClick={(event, e) => {
+          if (e.type !== "energy")
+            inspect({ arc: e.id }, event.clientX, event.clientY);
+        }}
+        // Zooming would move the stream out from under its editor.
+        zoomOnDoubleClick={false}
         onNodeClick={(event, n) => {
           // React Flow emits select changes before click in the same event.
           // Toggle from the selection rendered before that event.
@@ -727,6 +782,34 @@ function Canvas() {
         connectionRadius={24}
         edgesReconnectable={!locked}
         reconnectRadius={24}
+        isValidConnection={(c) =>
+          !connectionProblem(
+            graph,
+            {
+              source: c.source,
+              sourceHandle: c.sourceHandle ?? null,
+              target: c.target,
+              targetHandle: c.targetHandle ?? null,
+            },
+            reconnecting.current,
+          )
+        }
+        onConnectStart={(_, { nodeId, handleId, handleType }) => {
+          if (
+            problemShown.current &&
+            useStudioStore.getState().error === problemShown.current
+          )
+            setStudio({ error: null });
+          problemShown.current = null;
+          if (nodeId && handleId)
+            setConnecting({
+              unit: nodeId,
+              port: handleId,
+              outward: handleType === "source",
+            });
+        }}
+        onConnectEnd={rejectConnection}
+        onClickConnectEnd={rejectConnection}
         onConnect={(c) => {
           if (!locked && c.sourceHandle && c.targetHandle)
             void patch(addStream(c, nextStreamName(graph.arcs))).catch(
@@ -746,7 +829,7 @@ function Canvas() {
             edge.targetHandle === c.targetHandle
           )
             return;
-          replaceStream(edge.id, c);
+          moveStream(edge.id, c);
         }}
         onReconnectEnd={(event, edge, _, state) => {
           const pending = reconnecting.current === edge.id;
@@ -759,27 +842,37 @@ function Canvas() {
             event.target instanceof Element &&
             event.target.classList.contains("react-flow__pane")
           ) {
-            replaceStream(edge.id);
+            remove({ units: [], arcs: [edge.id] });
           }
         }}
         minZoom={0.08}
         maxZoom={2}
       >
         <Background gap={20} size={1.15} color="var(--grid)" />
-        <Controls showInteractive={false} />
-        <MiniMap
-          pannable
-          zoomable
-          nodeColor="var(--pipe)"
-          maskColor="var(--mask)"
-          style={{ width: 132, height: 84 }}
-        />
-        <Panel position="top-left">
-          <button disabled={busy || !units.length || locked} onClick={arrange}>
-            <Network />
-            {busy ? "Routing…" : "Auto-Layout"}
-          </button>
-        </Panel>
+        <LabelScale canvas={canvas} />
+        {!empty && (
+          <Controls showInteractive={false} fitViewOptions={fitOptions} />
+        )}
+        {graph.units.length > 20 && (
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor="var(--pipe)"
+            maskColor="var(--mask)"
+            style={{ width: 132, height: 84 }}
+          />
+        )}
+        {!empty && (
+          <Panel position="top-left">
+            <button
+              disabled={busy || !units.length || locked}
+              onClick={arrange}
+            >
+              <Network />
+              {busy ? "Routing…" : "Auto-Layout"}
+            </button>
+          </Panel>
+        )}
         {preview && (
           <Panel position="top-center">
             <button className="preview" onClick={() => previewSnapshot(null)}>
@@ -788,22 +881,16 @@ function Canvas() {
           </Panel>
         )}
       </ReactFlow>
-      {popover && <StreamPopover {...popover} close={() => open(null)} />}
-      {!graph.units.length && (
-        <div className="empty">
-          <Workflow size={34} />
-          <strong>{model ? "Empty flowsheet" : "Waiting for model"}</strong>
-          {model && (
-            <button
-              onClick={() =>
-                setStudio({ leftRailOpen: true, leftRailTab: "Palette" })
-              }
-            >
-              Open Palette
-            </button>
-          )}
-        </div>
+      {popover && inspecting && (
+        <StreamPopover
+          key={popover.arc ?? popover.energy}
+          x={popover.x}
+          y={popover.y}
+          close={() => open(null)}
+        />
       )}
+      {!model && <div className="empty">Waiting for model</div>}
+      {empty && <StartSurface />}
     </main>
   );
 }
