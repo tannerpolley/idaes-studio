@@ -30,3 +30,8 @@ export function equationLabel(code: string) {
 export function sourceLabel(id: string | null, sources: SourceInfo[]) {
   return sources.find((s) => s.id === id)?.title ?? id ?? "—";
 }
+
+export function formatNumericValue(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return value === 0 ? "0" : String(Number(value.toPrecision(7)));
+}

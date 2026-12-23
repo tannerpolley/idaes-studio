@@ -61,6 +61,18 @@ export function InteractionTable({
                 const rest = overrides.filter((r) => r !== record);
                 onChange(Object.keys(next).length > 1 ? [...rest, next] : rest);
               }
+              const hasEdited = fields.some((k) => record?.[k] !== undefined);
+              const hasUneditedDatabank = fields.some(
+                (k) =>
+                  cells[k] &&
+                  record?.[k] === undefined &&
+                  cells[k].origin === "databank",
+              );
+              const rowSource = hasEdited
+                ? hasUneditedDatabank && source
+                  ? `${sourceLabel(source, sources)} · Entered by user`
+                  : "Entered by user"
+                : sourceLabel(source, sources);
               return (
                 <tr key={pair.join(":")}>
                   <th>{name}</th>
@@ -95,7 +107,7 @@ export function InteractionTable({
                       </td>
                     );
                   })}
-                  <td>{sourceLabel(source, sources)}</td>
+                  <td>{rowSource}</td>
                 </tr>
               );
             })}

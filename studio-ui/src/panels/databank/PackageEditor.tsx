@@ -16,6 +16,7 @@ import { RangeFields } from "./RangeFields";
 import { ValidationList } from "./ValidationList";
 import { phases, states } from "./labels";
 import { packageOps } from "./packageOps";
+import { readableErrorMessage } from "./serverMessage";
 import "./databank.css";
 
 const conflict =
@@ -113,7 +114,10 @@ export function PackageEditor({
       setError(
         e instanceof Error && /409|REV_CONFLICT/.test(e.message)
           ? conflict
-          : "Could not apply this package. Check the name and selections.",
+          : readableErrorMessage(
+              e,
+              "Could not apply this package. Check the name and selections.",
+            ),
       );
       setApplying(false);
     }
