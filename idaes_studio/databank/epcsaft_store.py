@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
 from importlib.metadata import distribution
@@ -288,6 +289,19 @@ def uses_engine(model):
     # Building an ePC-SAFT package loads this module.
     package = sys.modules.get(f"{__package__}.epcsaft_package")
     return package is not None and package.uses_engine(model)
+
+
+@contextmanager
+def adjusted_factors(model):
+    """Adjust the factors that this block adds to an ePC-SAFT flowsheet."""
+    if not uses_engine(model):
+        yield
+        return
+    from .epcsaft_package import adjust_factors, unscaled_components
+
+    components = unscaled_components(model)
+    yield
+    adjust_factors(components)
 
 
 def evaluation_error(model, derivatives=False):

@@ -19,11 +19,12 @@ import epcsaft
 from epcsaft.parameters import document_mapping
 from epcsaft.idaes import PropertyExternalFunction
 from epcsaft_pse import generic_property_configuration
+from idaes.models.properties.modular_properties.phase_equil import SmoothVLE
 from idaes.models.properties.modular_properties.pure import RPP5
 from idaes.models.properties.modular_properties.state_definitions import FTPx, FcTP
 from pyomo.core.expr.numeric_expr import ExternalFunctionExpression
 from pyomo.core.expr.visitor import identify_components
-from pyomo.environ import Constraint, ExternalFunction, Objective, value
+from pyomo.environ import Constraint, ExternalFunction, Objective, Var, value
 from pyomo.environ import units as u
 
 # Engine models are immutable native handles that Python cannot copy. A string
@@ -81,6 +82,23 @@ def epcsaft_model(components, kij):
     )
 
 
+class NarrowSmoothVLE(SmoothVLE):
+    """SmoothVLE with less smoothing, for liquids close to an azeotrope.
+
+    A subcooled liquid at T has a solution only if its boiling range is at least
+    (eps_2 / eps_1)**2 * (T_bubble - T). Without one, the solver stops at any point
+    within its tolerance. The values in IDAES, 0.01 K and 0.0005 K, need 0.17 K at
+    67 K below the bubble point. These need 0.007 K.
+    """
+
+    @staticmethod
+    def phase_equil(b, phase_pair):
+        SmoothVLE.phase_equil(b, phase_pair)
+        suffix = "_".join(phase_pair)
+        b.component(f"eps_1_{suffix}").set_value(1e-3)
+        b.component(f"eps_2_{suffix}").set_value(1e-5)
+
+
 def epcsaft_configuration(components, kij, phases, state, bounds):
     """Return the Engine's GenericParameterBlock options with phases Liq and Vap."""
     engine = {"Liq": "liquid", "Vap": "vapor"}
@@ -102,7 +120,9 @@ def epcsaft_configuration(components, kij, phases, state, bounds):
         config["phases_in_equilibrium"] = [
             tuple(names[p] for p in pair) for pair in config["phases_in_equilibrium"]
         ]
-        config["phase_equilibrium_state"] = by_pair(config["phase_equilibrium_state"])
+        config["phase_equilibrium_state"] = {
+            pair: NarrowSmoothVLE for pair in config["phases_in_equilibrium"]
+        }
     for key, item in config["components"].items():
         c = components[key]
         parameters = item.setdefault("parameter_data", {})
@@ -160,6 +180,54 @@ def check_solution(model):
         )
 
 
+# Smallest factors of the equations that place a liquid at its bubble point. Scaled by
+# the Jacobian norm, IPOPT accepts errors of 5e-6 K and 1e-7 in ln f there. Close to an
+# azeotrope, 1e-6 K or 1e-8 in ln f changes the vapor fraction by 1e-4.
+PHASE_ROW_FACTORS = {
+    "_t1_constraint": 10,
+    "_teq_constraint": 10,
+    "eq_temperature_bubble": 100,
+    "eq_temperature_dew": 100,
+    "equilibrium_constraint": 100,
+}
+# Enthalpies contain heats of formation, which can be 30 times the duty. Scaled by them,
+# IPOPT accepts energy balance errors of 3e-7 of the duty.
+ENERGY_ROWS = ("enthalpy_balances", "enthalpy_mixing_equations")
+ENERGY_GAIN = 100
+
+
+def unscaled_components(model):
+    from idaes.core.scaling import get_scaling_factor
+
+    components = model.component_data_objects((Var, Constraint), descend_into=True)
+    return [c for c in components if get_scaling_factor(c) is None]
+
+
+def adjust_factors(components, limit=1e4):
+    """Adjust the factors that automatic scaling gave to these components.
+
+    A liquid can have a vapor fraction near 1e-9. With a factor of 1e9, IPOPT's
+    barrier multiplies that fraction in every iteration, although the start was
+    accurate. So variables get at most the limit, after the equations are scaled.
+    """
+    from idaes.core.scaling import get_scaling_factor, set_scaling_factor
+
+    for c in components:
+        factor = get_scaling_factor(c)
+        if factor is None:
+            continue
+        name = c.parent_component().local_name
+        if c.ctype is Var:
+            new = min(factor, limit)
+        elif name in ENERGY_ROWS:
+            new = ENERGY_GAIN * factor
+        else:
+            rows = (f for row, f in PHASE_ROW_FACTORS.items() if name.startswith(row))
+            new = max(factor, next(rows, 0))
+        if new != factor:
+            set_scaling_factor(c, new, overwrite=True)
+
+
 def scale(model, **limits):
     """Scale an initialized model as Studio does.
 
@@ -169,6 +237,7 @@ def scale(model, **limits):
     from idaes.core.scaling import AutoScaler
     from pyomo.contrib.pynumero.asl import AmplInterface
 
+    components = unscaled_components(model)
     scaler = AutoScaler(overwrite=False, **limits)
     scaler.scale_variables_by_magnitude(model)
     # The Jacobian ends the process if a property function fails.
@@ -180,3 +249,4 @@ def scale(model, **limits):
         and engine_failure(model, derivatives=True) is None
     ):
         scaler.scale_constraints_by_jacobian_norm(model)
+    adjust_factors(components)
