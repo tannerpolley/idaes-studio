@@ -209,6 +209,7 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
         if spec.bounds:
             bounds = bounds.model_copy(update=spec.bounds.model_dump())
         low, nominal, high = bounds.temperature
+        floor = max(d["cp_ig"]["t_range"][0] for d in data.values())
         if (
             any(
                 not lo <= nom <= hi or lo >= hi
@@ -243,12 +244,14 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
                     )
                 tc = d["tc"]["value"]
                 if spec.phases == "VL" and high >= tc:
-                    above = nominal >= tc
+                    above = nominal >= tc or tc - 1 <= floor
                     issue(
                         "error" if above else "warning",
                         "SUPERCRITICAL_COMPONENT",
                         (
-                            f"{d['name']} is above its critical temperature ({tc:g} K). Lower the nominal temperature or choose vapor only."
+                            f"{d['name']} is above its critical temperature ({tc:g} K) wherever the heat capacity data apply. Choose vapor only or other compounds."
+                            if tc - 1 <= floor
+                            else f"{d['name']} is above its critical temperature ({tc:g} K). Lower the nominal temperature or choose vapor only."
                             if above
                             else f"Two-phase calculations usually fail above {tc:g} K, the critical temperature of {d['name']}."
                         ),

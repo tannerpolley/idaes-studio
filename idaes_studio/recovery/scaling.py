@@ -32,6 +32,7 @@ from idaes_studio.adapters.pipeline import (
     drop_own_scaling,
     supports_mixed_jacobian_scaling,
 )
+from idaes_studio.databank.epcsaft_store import evaluation_error
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 
 from .contracts import HazardItem, ScalingTelemetry, SkipItem
@@ -79,8 +80,12 @@ def _has_scaling(block):
 
 
 def _ready(block):
-    return AmplInterface.available() and all(
-        v.value is not None for v in block.component_data_objects(Var, active=True)
+    return (
+        AmplInterface.available()
+        and all(
+            v.value is not None for v in block.component_data_objects(Var, active=True)
+        )
+        and evaluation_error(block, derivatives=True) is None
     )
 
 
@@ -110,7 +115,7 @@ def _scale_target(block, info):
         info.hazards.append(
             HazardItem(
                 code="jacobian_unavailable",
-                message="A derivative library or a starting value is missing.",
+                message="A derivative library, a starting value or a property value is missing.",
             )
         )
         return

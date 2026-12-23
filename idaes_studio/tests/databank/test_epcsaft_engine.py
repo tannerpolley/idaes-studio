@@ -17,11 +17,14 @@ import json
 import subprocess
 import sys
 from contextlib import contextmanager
+from itertools import combinations
 
 import pytest
 
 from idaes_studio.adapters.snapshots import SnapshotStore
 from idaes_studio.databank import epcsaft_store, store, validate_package
+from idaes_studio.databank.contracts import PackageSpec
+from idaes_studio.databank.expand import default_bounds
 from idaes_studio.kernel.ipc import KernelClient
 from idaes_studio.workspace import (
     FlowsheetDocument,
@@ -61,11 +64,12 @@ class Native:
             packet, label = RECORDS[key]
             selection.setdefault(packet, []).append(label)
         labels = {k: RECORDS[k][1] for k in keys}
-        self.model = epcsaft.Mixture(
+        kind = epcsaft.Pure if len(keys) == 1 else epcsaft.Mixture
+        self.model = kind(
             epcsaft.Parameters.from_packets(
                 epcsaft.installed_packet_root(),
                 list(selection.items()),
-                k_ij={tuple(labels.values()): kij},
+                k_ij={tuple(labels.values()): kij} if len(keys) > 1 else {},
             )
         )
         self.keys, self.labels = keys, labels
@@ -274,6 +278,17 @@ def test_databank():
 
 
 @pytest.mark.component
+def test_default_bounds_are_ordered():
+    pages = (store.search(limit=200, offset=k).items for k in (0, 200))
+    keys = [c.id for page in pages for c in page if c.epc_saft_data]
+    for pair in combinations(keys, 2):
+        low, nominal, high = default_bounds(
+            PackageSpec(method="epc_saft", components=list(pair))
+        ).temperature
+        assert low <= nominal <= high and low < high, pair
+
+
+@pytest.mark.component
 def test_renamed_components_keep_their_parameters():
     from idaes_studio.databank.epcsaft_package import epcsaft_model
 
@@ -380,6 +395,36 @@ def test_flowsheet_reopen_and_export(name, studio_project_dir):
 
 @pytest.mark.integration
 @pytest.mark.solver
+def test_example_solves_by_default(tmp_path, monkeypatch):
+    """The gallery project through the default action and the export."""
+    from idaes_studio.examples import cache, catalog
+
+    monkeypatch.setenv("IDAES_STUDIO_EXAMPLE_CACHE", str(tmp_path / "cache"))
+    recipe = next(r for r in catalog.available() if r.id == "epcsaft_flash")
+    project = tmp_path / "project"
+    catalog.stage(recipe, project)
+    # Match the unit names that the shared reader uses.
+    names = dict(FEED_1="f1", FEED_2="f2", M101="mixer", H101="heater", F101="flash")
+    code = READ
+    for name, short in names.items():
+        code = code.replace(f"fs.{short}.", f"fs.{name}.")
+    with kernel(project) as call:
+        solved = call("solve")
+        assert solved["status"] == "converged", solved["error"]
+        assert "initialize" in solved["run"]["stages"]
+        compare(call("exec_kernel_python", code=code)["result"], "propanol_benzene")
+        rows = call("run_diagnostics", checks=["property_reference"])["report"]
+        assert {r["status"] for r in rows["property_checks"]} == {"agrees"}
+    meta = cache.build_entry(recipe)
+    assert meta["termination"] == "optimal" and meta["thermodynamics"] == ["ePC-SAFT"]
+    # A build with the same version number is not the same Engine.
+    assert cache.metadata(recipe) == meta
+    monkeypatch.setattr(epcsaft_store, "engine_identity", lambda: "epcsaft 0.2.2")
+    assert cache.metadata(recipe) is None
+
+
+@pytest.mark.integration
+@pytest.mark.solver
 def test_component_flow_state(studio_project_dir):
     keys, T, kij, _ = CASES["benzene_toluene"]
     save_flowsheet_atomic(studio_project_dir, flowsheet(keys, T, kij, state="FcTP"))
@@ -444,7 +489,129 @@ def test_switch_method_in_place(studio_project_dir):
         compare(read(call), "benzene_toluene")
 
 
-def _state(keys, z, T):
+def benzene_heater(T, *specs):
+    keys = ["benzene"]
+    return FlowsheetDocument(
+        property_packages={"thermo": package(components=keys, phases="V")},
+        units=dict(source=block("Feed"), heater=block("Heater")),
+        arcs=dict(s=dict(source="source.outlet", destination="heater.inlet")),
+        specs=[
+            fix("source.outlet.temperature[0]", T),
+            fix("source.outlet.pressure[0]", P),
+            fix("source.outlet.flow_mol[0]", 1),
+            fix("source.outlet.mole_frac_comp[0,benzene]", 1),
+            *specs,
+        ],
+    )
+
+
+def raise_limit(T):
+    return dict(op="set_bounds", target="heater.outlet.temperature[0]", lb=50, ub=T)
+
+
+OUT_OF_RANGE = "A stream temperature left the heat capacity range."
+PATHS = ("initialize", "direct", "auto", "guided")
+
+
+def run_path(call, path, **options):
+    if path == "initialize":
+        return call("initialize")
+    return call("solve", pipeline=path, **options)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+@pytest.mark.parametrize("path", PATHS)
+def test_unavailable_property_never_converges(path, studio_project_dir):
+    """Ipopt takes the enthalpy that fails at 1050 K as zero and reports success."""
+    spec = "heater.outlet.temperature[0]"
+    doc = benzene_heater(400, raise_limit(1500), fix(spec, 1050))
+    save_flowsheet_atomic(studio_project_dir, doc)
+    with kernel(studio_project_dir) as call:
+        result = run_path(call, path)
+        assert result["status"] == "failed"
+        assert result["error"]["message"] == OUT_OF_RANGE
+        duty = "result = fs.heater.heat_duty[0].value"
+        # The value before the run, not the energy balance without its outlet.
+        assert call("exec_kernel_python", code=duty)["result"] == 0
+        # A Jacobian evaluated here would end the kernel.
+        report = call("run_diagnostics", checks=["numerical", "jacobian"])["report"]
+        assert {w["message"] for w in report["warnings"]} == {OUT_OF_RANGE}
+        # The last temperature with data solves.
+        call("apply_patch", expected_rev=0, ops=[dict(op="set_spec", target=spec, value=1000)])
+        result = run_path(call, path)
+        assert result["status"] == "converged", result["error"]
+        solved = call("exec_kernel_python", code=duty)["result"]
+    native = Native(["benzene"], None)
+    rise = native.enthalpy(1000, [1], "vapor") - native.enthalpy(400, [1], "vapor")
+    assert solved == pytest.approx(rise, rel=1e-8)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_export_refuses_unavailable_property(studio_project_dir):
+    """Linear presolve turns the failed call into a constant, and Ipopt succeeds."""
+    outlet = "heater.outlet.temperature[0]"
+    doc = benzene_heater(400, raise_limit(1500), fix(outlet, 900))
+    save_flowsheet_atomic(studio_project_dir, doc)
+    export_python(studio_project_dir)
+    code = f"""
+import runpy, sys
+script = runpy.run_path(sys.argv[1])
+solve = script["solve"]
+class Presolve(script["Ipopt"]):
+    def solve(self, m):
+        self.config.writer_config.linear_presolve = True
+        return super().solve(m)
+solve.__globals__["Ipopt"] = Presolve
+m = script["build_model"]()
+solve(m)
+print("EDITED")
+m.fs.{outlet}.fix(1050)
+solve(m)
+"""
+    export = subprocess.run(
+        [sys.executable, "-c", code, str(studio_project_dir / "export_flowsheet.py")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    before, after = export.stdout.split("EDITED")
+    assert "control_volume.heat[0.0]" in before
+    assert "control_volume.heat[0.0]" not in after and export.returncode
+    assert "cannot evaluate this solution" in export.stderr
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+@pytest.mark.parametrize("path", PATHS)
+def test_failure_at_the_heat_capacity_limit(path, studio_project_dir):
+    """The duty needs more than 1000 K, so the solver stops at the bound."""
+    doc = benzene_heater(950, fix("heater.heat_duty[0]", 50000))
+    save_flowsheet_atomic(studio_project_dir, doc)
+    with kernel(studio_project_dir) as call:
+        result = run_path(call, path)
+    assert result["status"] in ("failed", "infeasible")
+    assert result["error"]["message"] == OUT_OF_RANGE
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_recovered_property_failure_is_not_blamed(studio_project_dir):
+    doc = benzene_heater(400, raise_limit(1500), fix("heater.heat_duty[0]", 102000))
+    save_flowsheet_atomic(studio_project_dir, doc)
+    start = "fs.heater.outlet.temperature[0].set_value(120)"
+    logs = studio_project_dir / ".idaes-studio" / "jobs"
+    with kernel(studio_project_dir) as call:
+        for options, status in (({"max_iter": 2}, "failed"), ({}, "converged")):
+            call("exec_kernel_python", code=start, commit_mode="keep")
+            result = run_path(call, "direct", options=options)
+            log = (logs / result["job_id"] / "ipopt.log").read_text()
+            assert "OutsideInterval" in log
+            assert result["status"] == status and result["error"] is None
+
+
+def _state(keys, z, T, phases="VL"):
     """One solved state block with both phases allowed."""
     import pyomo.environ as pyo
     from idaes.core import FlowsheetBlock
@@ -457,7 +624,9 @@ def _state(keys, z, T):
     m = pyo.ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
     m.fs.thermo = GenericParameterBlock(
-        **materialize_config(dict(method="epc_saft", components=keys))
+        **materialize_config(
+            dict(method="epc_saft", components=keys, phases=phases)
+        )
     )
     m.fs.state = m.fs.thermo.build_state_block([0], defined_state=True)
     s = m.fs.state[0]
@@ -471,6 +640,42 @@ def _state(keys, z, T):
     m.fs.state.initialize()
     pyo.assert_optimal_termination(get_solver().solve(m))
     return m
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_check_needs_a_solved_flowsheet(studio_project_dir):
+    """Each state can satisfy its own equations while the flowsheet does not."""
+
+    def statuses(call):
+        report = call("run_diagnostics", checks=["property_reference"])["report"]
+        rows = report["property_checks"]
+        return {(r["status"], r["message"]) for r in rows}
+
+    unsolved = {("undecided", "Solve the flowsheet first.")}
+    keys, T, kij, _ = CASES["benzene_toluene"]
+    save_flowsheet_atomic(studio_project_dir, flowsheet(keys, T, kij))
+    with kernel(studio_project_dir) as call:
+        assert statuses(call) == unsolved
+        initialize_and_solve(call)
+        assert statuses(call) == {("agrees", None)}
+        edit = dict(op="set_spec", target="heater.outlet.temperature[0]", value=340)
+        call("apply_patch", expected_rev=0, ops=[edit])
+        assert statuses(call) == unsolved
+    doc = benzene_heater(400, fix("heater.outlet.temperature[0]", 450))
+    save_flowsheet_atomic(studio_project_dir, doc)
+    with kernel(studio_project_dir) as call:
+        assert statuses(call) == unsolved
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_check_counts_the_modeled_liquids():
+    m = _state(["c_1_pentanol", "water"], 0.5, 365, phases="V")
+    row = next(
+        r for r in epcsaft_store.check_states(m) if r["quantity"] == "Liquid phases"
+    )
+    assert (row["value"], row["reference"], row["status"]) == (0, 2, "differs")
 
 
 @pytest.mark.component

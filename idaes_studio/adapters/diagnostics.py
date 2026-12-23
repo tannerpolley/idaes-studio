@@ -48,7 +48,20 @@ from idaes_studio.contracts.diagnostics import (
     UnsupportedBlockItem,
     WarningItem,
 )
+from idaes_studio.databank.epcsaft_store import evaluation_error
+
 from .introspect import active_bound, equality_incidence, equation_values, model_dof
+
+
+_JACOBIAN_CHECKS = {
+    "numerical",
+    "scaling",
+    "svd",
+    "jacobian",
+    "jacobian_cond",
+    "degeneracy",
+    "degeneracy_hunter",
+}
 
 
 def dm_partition(model):
@@ -327,9 +340,15 @@ def run_diagnostics(
     )
     if "structural" in checks or "dm" in checks or "dm_partition" in checks:
         report.dm = dm_partition(model)
+    # PyNumero ends the process when a property function fails.
+    failure = evaluation_error(model, derivatives=True)
     for check in checks:
         try:
-            if check == "structural":
+            if failure and check in _JACOBIAN_CHECKS:
+                report.warnings.append(
+                    WarningItem(code=f"{check}_failed", message=failure)
+                )
+            elif check == "structural":
                 warnings, _ = toolbox._collect_structural_warnings()
                 report.warnings.extend(
                     WarningItem(code="structural", message=w) for w in warnings

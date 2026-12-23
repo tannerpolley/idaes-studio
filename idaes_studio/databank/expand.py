@@ -72,7 +72,10 @@ def default_bounds(spec):
     lo = max(a for _, (a, _) in ranges)
     hi = min(b for name, (_, b) in ranges if name != "dens_liq")
     if spec.method == "epc_saft" and spec.phases == "VL":
-        hi = min(hi, min(d["tc"]["value"] for d in data) - 1.0)
+        ceiling = min(d["tc"]["value"] for d in data) - 1.0
+        # Validation reports a compound without a two-phase range.
+        if ceiling > lo:
+            hi = min(hi, ceiling)
     if spec.method not in EOS and spec.phases != "V":
         # IDAES shares these bounds with bubble, dew and equilibrium temperatures.
         liquids = [d for d in data if store.liquid_data(d)]

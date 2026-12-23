@@ -17,9 +17,13 @@ from math import comb
 
 import epcsaft
 from epcsaft.parameters import document_mapping
+from epcsaft.idaes import PropertyExternalFunction
 from epcsaft_pse import generic_property_configuration
 from idaes.models.properties.modular_properties.pure import RPP5
 from idaes.models.properties.modular_properties.state_definitions import FTPx, FcTP
+from pyomo.core.expr.numeric_expr import ExternalFunctionExpression
+from pyomo.core.expr.visitor import identify_components
+from pyomo.environ import Constraint, ExternalFunction, Objective, value
 from pyomo.environ import units as u
 
 # Engine models are immutable native handles that Python cannot copy. A string
@@ -115,3 +119,42 @@ def epcsaft_configuration(components, kij, phases, state, bounds):
                     k: (v, None if k == "A" else u.K) for k, v in c["psat"].items()
                 }
     return config
+
+
+def uses_engine(model):
+    return any(
+        isinstance(f, PropertyExternalFunction)
+        for f in model.component_objects(ExternalFunction)
+    )
+
+
+def engine_failure(model, derivatives=False):
+    """Return the error of the first Engine call that fails at the current values.
+
+    Solver libraries replace a failed call by zero, so a solution can satisfy
+    equations that have no value there.
+    """
+    if not uses_engine(model):
+        return None
+    checked = set()
+    for row in model.component_data_objects((Constraint, Objective), active=True):
+        for call in identify_components(row.expr, {ExternalFunctionExpression}):
+            function = call._fcn
+            if not isinstance(function, PropertyExternalFunction):
+                continue
+            args = tuple(value(arg, exception=False) for arg in call.args)
+            if None in args or (id(function), args) in checked:
+                continue
+            checked.add((id(function), args))
+            try:
+                function.evaluate_fgh(args, fgh=int(derivatives))
+            except RuntimeError as exc:
+                return str(exc).splitlines()[0]
+    return None
+
+
+def check_solution(model):
+    if failure := engine_failure(model):
+        raise RuntimeError(
+            f"The ePC-SAFT Engine cannot evaluate this solution. {failure}"
+        )

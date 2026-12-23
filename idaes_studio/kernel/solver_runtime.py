@@ -24,12 +24,16 @@ from uuid import uuid4
 from pyomo.common.fileutils import Executable
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
 from pyomo.contrib.solver.common.util import NoSolutionError
-from pyomo.environ import Objective, value
+from pyomo.environ import Objective, Var, value
 
 from idaes_studio.adapters.snapshots import SnapshotStore
 from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
 from idaes_studio.contracts.mcp_io import SolveRunRecord
-from idaes_studio.databank.epcsaft_store import solve_error
+from idaes_studio.databank.epcsaft_store import (
+    evaluation_error,
+    solve_error,
+    uses_engine,
+)
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
 
@@ -161,6 +165,8 @@ class SolverRuntime:
             executable=self.executable,
         )
         self.last_row = self.termination = self.iterations = None
+        self.property_error = None
+        offset = self.log_offset()
         with (self.job_dir / "ipopt.log").open("a", encoding="utf-8") as log:
             result = solver.solve(
                 m,
@@ -173,26 +179,54 @@ class SolverRuntime:
         condition = result.termination_condition
         self.termination = condition.name
         self.iterations = result.extra_info.iteration_count
+        # Only a loaded solution shows whether the Engine can evaluate it.
+        engine = uses_engine(m)
+        start = [(v, v.value) for v in m.component_data_objects(Var)] if engine else ()
         if result.solution_status == SolutionStatus.optimal:
             result.solution_loader.load_solution()
-            return "converged"
+            self.property_error = evaluation_error(m)
+            if self.property_error is None:
+                return "converged"
+            self.termination = "propertyEvaluationError"
+            self._keep_iterate(load_failed_iterate, start)
+            return "failed"
         if condition == TerminationCondition.interrupted:
             return "cancelled"
         if condition == TerminationCondition.maxTimeLimit:
             return "timeout"
-        if load_failed_iterate and result.solution_loader is not None:
+        if result.solution_loader is not None and (
+            load_failed_iterate or engine
+        ):
             try:
                 result.solution_loader.load_vars()
             except NoSolutionError:
                 pass
             else:
-                self.iterate_recovered = True
+                # The final iterate can show which property limit stopped the solver.
+                if engine:
+                    self.property_error = solve_error(self._log_text(offset), m)
+                self._keep_iterate(load_failed_iterate, start)
         if condition in (
             TerminationCondition.provenInfeasible,
             TerminationCondition.locallyInfeasible,
         ):
             return "infeasible"
         return "failed"
+
+    def _keep_iterate(self, keep, start):
+        if keep:
+            self.iterate_recovered = True
+        else:
+            for v, x in start:
+                v.set_value(x, skip_validation=True)
+
+    def _log_text(self, offset=0):
+        try:
+            with (self.job_dir / "ipopt.log").open("rb") as log:
+                log.seek(offset)
+                return log.read().decode("utf-8", errors="replace")
+        except FileNotFoundError:
+            return ""
 
     def solve(
         self,
@@ -229,6 +263,7 @@ class SolverRuntime:
         self.restoration_rows = 0
         self.iterate_recovered = False
         self.iterations = self.last_row = self.termination = None
+        self.property_error = None
         self.metadata = dict(
             rev=rev, state_seq=state_seq, struct_hash=struct_hash, actor=actor
         )
@@ -245,15 +280,21 @@ class SolverRuntime:
                         require_duals=require_duals or mode == "optimize",
                     )
                 )
+                if status == "converged" and (message := evaluation_error(m)):
+                    # Initializers and continuation read solver results themselves.
+                    status, self.property_error = "failed", message
+                    self.termination = "propertyEvaluationError"
+                    restore_checkpoint(m, before)
             except Exception as exc:
                 status = "failed"
                 error = ErrorDetail(
                     code="SOLVE_FAILED", message=str(exc) or type(exc).__name__
                 )
-            if status == "failed" and property_engines:
-                log = self.job_dir / "ipopt.log"
-                text = log.read_text(encoding="utf-8") if log.exists() else ""
-                if message := solve_error(text):
+            if status in ("failed", "infeasible"):
+                message = self.property_error
+                if message is None and property_engines:
+                    message = solve_error(self._log_text(), m)
+                if message:
                     details = {"solver": error.message} if error else {}
                     error = ErrorDetail(
                         code="SOLVE_FAILED", message=message, details=details

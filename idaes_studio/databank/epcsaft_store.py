@@ -15,6 +15,7 @@
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass
 from functools import cache
 from importlib.util import find_spec
@@ -247,21 +248,78 @@ def register_library():
 
 _FAILURE = re.compile(
     r"epcsaft_property:(?:branch_mismatch:requested=(?P<phase>\d):returned=\d"
-    r":T=(?P<T>[^:]+):P=(?P<P>[^:\s]+)|OutsideInterval)"
+    r":T=(?P<T>[^:]+):P=(?P<P>[^:\s]+)|OutsideInterval"
+    r"|unavailable_derivative[^\n]*thermochemistry interval)"
 )
 
 
-def solve_error(log):
-    """Explain a solve that stopped on an Engine evaluation, from its solver log."""
+def uses_engine(model):
+    # Building an ePC-SAFT package loads this module.
+    package = sys.modules.get(f"{__package__}.epcsaft_package")
+    return package is not None and package.uses_engine(model)
+
+
+def evaluation_error(model, derivatives=False):
+    """Explain why the Engine cannot evaluate the model at its current values."""
+    if not uses_engine(model):
+        return None
+    from .epcsaft_package import engine_failure
+
+    failure = engine_failure(model, derivatives)
+    return failure and _explain(failure)
+
+
+def _at_heat_capacity_limit(model):
+    """Whether a solver stopped with a stream at the end of its valid range."""
+    from idaes.models.properties.modular_properties.base.generic_property import (
+        GenericStateBlockData,
+    )
+    from pyomo.environ import Block, value
+
+    for state in model.component_data_objects(Block, active=True):
+        if not isinstance(state, GenericStateBlockData) or not _engine_model(state):
+            continue
+        T = value(state.temperature, exception=False)
+        ranges = [
+            store.compound_data(j)["cp_ig"]["t_range"]
+            for j in state.params.component_list
+        ]
+        # Ipopt relaxes a bound by 1e-8 of its value, so it can stop on either side.
+        if T is not None and any(
+            T <= lo * (1 + 1e-6) or T >= hi * (1 - 1e-6) for lo, hi in ranges
+        ):
+            return True
+    return False
+
+
+def solve_error(log, model=None):
+    """Explain a solve that stopped on an Engine evaluation.
+
+    Ipopt recovers from failed trial points, and its own conclusion then stands.
+    The Engine is the cause if the last step failed, or if the solver stopped at
+    the limit that it had tried to cross.
+    """
+    last_run = log[log.rfind("This program contains Ipopt") + 1 :]
     failure = None
-    for failure in _FAILURE.finditer(log):
+    for failure in _FAILURE.finditer(last_run):
         pass
     if failure is None:
         return None
-    # Ipopt recovers from failed trial points. Its own conclusion then stands.
-    ending = log.rpartition("EXIT:")[2] if "EXIT:" in log[failure.end() :] else ""
+    ending = last_run[failure.end() :].partition("EXIT:")[2]
     if ending and "Invalid number" not in ending:
-        return None
+        if (
+            failure["phase"] is not None
+            or model is None
+            or not _at_heat_capacity_limit(model)
+        ):
+            return None
+    return _explain(failure[0])
+
+
+def _explain(text):
+    failure = _FAILURE.search(text)
+    if failure is None:
+        return f"The ePC-SAFT Engine could not evaluate a stream. {text}"
     if failure["phase"] is None:
         return "A stream temperature left the heat capacity range."
     phase = {"1": "vapor", "2": "liquid"}.get(failure["phase"], "phase")
@@ -303,7 +361,6 @@ def _discover(mixture, T, P, z):
 
 
 def _check_state(state, mixture):
-    from idaes.core.util.model_statistics import large_residuals_set
     from pyomo.environ import value
 
     T, P = value(state.temperature), value(state.pressure)
@@ -312,8 +369,6 @@ def _check_state(state, mixture):
     z = [value(state.mole_frac_comp[j]) for j in ids]
     two_phase = len(state.params.phase_list) == 2
     vapor = value(state.phase_frac["Vap"]) if "Vap" in state.params.phase_list else 0.0
-    if large_residuals_set(state, tol=1e-5):
-        raise RuntimeError("Solve the flowsheet first.")
     found = _discover(mixture, T, P, z)
     liquids = sum(kind == "Liquid" for kind, *_ in found)
     if len(found) == 1:
@@ -332,7 +387,8 @@ def _check_state(state, mixture):
     text = f"The Engine finds {text} at {T:.2f} K and {P:.0f} Pa."
     rows = [("Vapor fraction", vapor, reference)]
     if liquids > 1:
-        rows.append(("Liquid phases", 1.0, float(liquids)))
+        modeled = float("Liq" in state.params.phase_list)
+        rows.append(("Liquid phases", modeled, float(liquids)))
     elif two_phase and len(found) == 2 and AGREEMENT < vapor < 1 - AGREEMENT:
         for phase, label, (_, _, x, _) in zip(
             ("Vap", "Liq"), ("Vapor", "Liquid"), found
@@ -358,19 +414,27 @@ def _check_state(state, mixture):
 
 def check_states(model):
     """Compare each ePC-SAFT state with a native search for its stable phases."""
+    from idaes_studio.recovery.verify import is_solved
     from idaes.models.properties.modular_properties.base.generic_property import (
         GenericStateBlockData,
     )
     from pyomo.environ import Block
 
     rows = []
+    solved = None
     for state in model.component_data_objects(Block, active=True):
         if not isinstance(state, GenericStateBlockData):
             continue
         mixture = _engine_model(state)
         if mixture is None:
             continue
+        if solved is None:
+            # A state can hold its own equations while the rest of the flowsheet,
+            # such as an upstream specification, has moved on.
+            solved = is_solved(state.model(), AGREEMENT / 100)
         try:
+            if not solved:
+                raise RuntimeError("Solve the flowsheet first.")
             checks = list(_check_state(state, mixture))
         except Exception as exc:
             checks = [

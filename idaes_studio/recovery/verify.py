@@ -74,6 +74,27 @@ def residuals(m, tol=inf):
     return scaled, raw, relative, worst
 
 
+def is_solved(m, tol):
+    """Whether every active equation holds within tol of its largest current term.
+
+    Terms below one unit count as one, as in the solution checks.
+    """
+    visitor = NominalValueExtractionVisitor(nominal_value_callback=value)
+    for c in m.component_data_objects(Constraint, active=True):
+        violation = equation_values(c)[-1]
+        if violation is None:
+            return False
+        if violation <= tol:
+            continue
+        try:
+            largest = max(map(abs, visitor.walk_expression(c.expr)))
+        except (ArithmeticError, ValueError, TypeError):
+            return False
+        if not violation <= tol * largest:
+            return False
+    return True
+
+
 def free_variables(m):
     return (v for v in m.component_data_objects(Var, active=True) if not v.fixed)
 

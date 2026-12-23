@@ -43,6 +43,7 @@ from idaes.core.solvers.homotopy import homotopy as continue_solution
 from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
 from idaes_studio.contracts.mcp_io import ParetoPoint
+from idaes_studio.databank.epcsaft_store import evaluation_error
 from idaes_studio.kernel.checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
@@ -242,6 +243,10 @@ def _scale(m, hooks, runtime):
         or not AmplInterface.available()
         or any(v.value is None for v in m.component_data_objects(Var, active=True))
     ):
+        return
+    if evaluation_error(m, derivatives=True):
+        # PyNumero ends the process when a property function fails.
+        runtime.stage("skip_jacobian_properties")
         return
     if (
         any(not c.equality for c in constraints)

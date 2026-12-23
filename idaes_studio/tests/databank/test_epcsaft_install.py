@@ -54,6 +54,7 @@ def install(path, engine=ENGINE, bridge=None, packets=True):
     (path / "epcsaft").mkdir()
     (path / "epcsaft" / "__init__.py").write_text(engine)
     (path / "epcsaft" / "parameters.py").write_text("document_mapping = None")
+    (path / "epcsaft" / "idaes.py").write_text("PropertyExternalFunction = None")
     if packets:
         for packet in epcsaft_store.packet_ids():
             file = path / "epcsaft" / "packets" / packet / "parameters"
@@ -156,6 +157,19 @@ def test_limits(fake_engine):
     assert result.bounds.temperature[2] == pytest.approx(tc - 1)
     result, _ = check(phases="V")
     assert result.bounds.temperature[2] == 1000
+
+    # n-Butane data start at 200 K, above the critical temperature of methane.
+    result, issues = check(["methane", "n_butane"])
+    low, nominal, high = result.bounds.temperature
+    assert low <= nominal <= high and low < high
+    assert not result.ok
+    assert [k for k in issues if k[0] == "error"] == [("error", "SUPERCRITICAL_COMPONENT")]
+    issue = issues["error", "SUPERCRITICAL_COMPONENT"]
+    assert issue.components == ["methane"] and issue.message == (
+        "Methane is above its critical temperature (190.56 K) wherever the heat "
+        "capacity data apply. Choose vapor only or other compounds."
+    )
+    assert check(["methane", "n_butane"], phases="V")[0].ok
 
     bounds = {"temperature": [300, 400, tc]}
     result, issues = check(bounds=bounds)

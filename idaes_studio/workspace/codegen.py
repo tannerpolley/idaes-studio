@@ -226,6 +226,7 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
     checked_ref = getsource(_checked_ref) if expr.check_refs else ""
     statements = "\n    ".join(body)
     costing_defs, costing_call = render_costing(doc)
+    check = "    check_solution(m)\n" if "epcsaft" in expr.preamble else ""
     return f'''"""Standalone IDAES flowsheet. Run with Python and IPOPT installed."""
 
 from copy import deepcopy
@@ -269,7 +270,7 @@ def solve(m):
     results = solver.solve(m)
     if results.solution_status != SolutionStatus.optimal:
         raise RuntimeError(str(results.termination_condition))
-    print("IPOPT:", results.termination_condition)
+{check}    print("IPOPT:", results.termination_condition)
 {costing_call}
     for obj in m.component_data_objects(pyo.Objective, active=True):
         print(obj.name, pyo.value(obj))
