@@ -27,6 +27,7 @@ from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.environ import Block, Constraint, Suffix, Var
 
 from idaes_studio.adapters.pipeline import (
+    SCALING_LIMITS,
     _component,
     _units,
     drop_own_scaling,
@@ -99,14 +100,7 @@ def _unscaled_tiny(targets):
 
 
 def _scale_target(block, info):
-    auto = AutoScaler(
-        zero_tolerance=1e-8,
-        min_variable_scaling_factor=1e-8,
-        max_variable_scaling_factor=1e8,
-        min_constraint_scaling_factor=1e-8,
-        max_constraint_scaling_factor=1e8,
-        overwrite=False,
-    )
+    auto = AutoScaler(overwrite=False, **SCALING_LIMITS)
     auto.scale_variables_by_magnitude(block)
     constraints = list(block.component_data_objects(Constraint, active=True))
     if not constraints:

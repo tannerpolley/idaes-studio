@@ -190,6 +190,17 @@ def supports_mixed_jacobian_scaling():
     )
 
 
+# An absent phase has a flow near 1e-10. Scaling it to one leaves equations that
+# double precision cannot solve to the solver tolerance.
+SCALING_LIMITS = dict(
+    zero_tolerance=1e-8,
+    min_variable_scaling_factor=1e-8,
+    max_variable_scaling_factor=1e8,
+    min_constraint_scaling_factor=1e-8,
+    max_constraint_scaling_factor=1e8,
+)
+
+
 def _scaling_factors(m):
     return ComponentMap(
         item
@@ -235,7 +246,7 @@ def _scale(m, hooks, runtime):
                 # Upstream IDAES generic property scalers can raise TypeError when
                 # vapor-only components have phase_equilibrium_form=None.
                 runtime.stage(f"skip_scaler_{unit.local_name}")
-    auto = AutoScaler(overwrite=False)
+    auto = AutoScaler(overwrite=False, **SCALING_LIMITS)
     auto.scale_variables_by_magnitude(m)
     constraints = list(m.component_data_objects(Constraint, active=True))
     if (

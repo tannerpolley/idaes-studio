@@ -369,15 +369,23 @@ def test_failed_flow_order_releases_inlets():
 
 @pytest.mark.component
 @pytest.mark.solver
-def test_auto_solves_connected_flash(connected_flash, runtime):
-    """The property scalers raise ValueError without default factors for the flows."""
+@pytest.mark.parametrize(
+    "connected_flash, vapor",
+    [(("toluene", 368), (0.1, 0.9)), (("c_1_propanol", 353), (0, 1e-6))],
+    indirect=["connected_flash"],
+)
+def test_auto_solves_connected_flash(connected_flash, vapor, runtime):
+    """The property scalers raise ValueError without default factors for the flows.
+
+    The second mixture stays liquid. Its trace of vapor must not set the scaling.
+    """
     m = connected_flash
     fs = m.fs
     run = run_solve_pipeline(m, runtime)
     assert run.status == "converged", run
     assert "skip_scaler_F101" in run.stages
     out = fs.F101.control_volume.properties_out[0]
-    assert 0.1 < pyo.value(out.phase_frac["Vap"]) < 0.9
+    assert vapor[0] < pyo.value(out.phase_frac["Vap"]) < vapor[1]
     feeds = [fs.FEED_1.properties[0], fs.FEED_2.properties[0]]
     mass, energy = boundary_closure(feeds, [out], [fs.H101.heat_duty[0]])
     assert mass < 1e-9 and energy < 1e-8

@@ -36,20 +36,21 @@ def pytest_runtest_setup(item):
 
 
 @pytest.fixture
-def connected_flash(tmp_path):
-    """Two benzene and toluene feeds, a mixer, a heater and a flash at 368 K."""
+def connected_flash(request, tmp_path):
+    """The example flowsheet with Peng–Robinson, by default for toluene and benzene."""
     from idaes_studio.kernel.builder import build_model
     from idaes_studio.workspace import load_flowsheet
 
     source = Path(__file__).resolve().parents[1] / "examples/epcsaft_flash"
     text = (source / "flowsheet.yaml").read_text(encoding="utf-8")
-    text = text.replace("c_1_propanol", "toluene").replace("value: 353", "value: 368")
+    compound, T = getattr(request, "param", ("toluene", 368))
+    text = text.replace("c_1_propanol", compound).replace("value: 353", f"value: {T}")
     (tmp_path / "flowsheet.yaml").write_text(text, encoding="utf-8")
     doc = load_flowsheet(tmp_path)
     spec = doc.property_packages["thermo"].config["$databank"]
     spec.update(
         method="peng_robinson",
-        bounds={"temperature": [298.15, 368, 500]},
+        bounds={"temperature": [298.15, T, 500]},
         bips=[dict(pair=spec["components"], kij=0)],
     )
     return build_model(doc, tmp_path)
