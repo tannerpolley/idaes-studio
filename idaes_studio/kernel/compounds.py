@@ -22,7 +22,6 @@ from idaes_studio.databank import store
 
 # These hold port or stream names, which may equal the name of a compound.
 _PORT_NAMES = ("inlet_list", "outlet_list")
-_PORT_SETS = ("outlet_idx", "streams")
 
 
 def _compounds(block):
@@ -56,18 +55,6 @@ def _package(obj):
     return None
 
 
-def _indices(obj):
-    """Index values of a component and its blocks, without port names."""
-    while obj is not None:
-        index = obj.index() if hasattr(obj, "index") else None
-        index = index if isinstance(index, tuple) else (index,)
-        sets = list(obj.parent_component().index_set().subsets())
-        if len(sets) == len(index):
-            index = [i for i, s in zip(index, sets) if s.local_name not in _PORT_SETS]
-        yield from index
-        obj = obj.parent_block()
-
-
 def _refs(value):
     if isinstance(value, dict):
         if isinstance(value.get("$ref"), str):
@@ -82,7 +69,10 @@ def _mentions(value, keys):
     """Whether a block configuration names one of the compounds."""
     if isinstance(value, dict):
         return any(
-            k in keys or _mentions(v, keys)
+            k in keys
+            or _mentions(
+                list(v.values()) if k == "streams" and isinstance(v, dict) else v, keys
+            )
             for k, v in value.items()
             if k not in (*_PORT_NAMES, "$ref")
         )
@@ -104,13 +94,22 @@ def _targets(value):
         yield value
 
 
+class CompoundInUse(ValueError):
+    """Entries that need a compound prevent its removal."""
+
+
 class CompoundChange:
-    """Compare the packages of two documents, using the model of the first one."""
+    """Compare the packages of two documents, and the models built from them.
+
+    A name in a path can be a compound, a port or a stream. Only the rebuilt model
+    shows which entries lost their variable.
+    """
 
     def __init__(self, model, before, data):
         self.fs = model.fs
         self.before = before
         self.data = data
+        self.specs = []
         self.removed = []
         self.changes = {}
         for name, block in before.property_packages.items():
@@ -119,19 +118,6 @@ class CompoundChange:
             if old and new and set(old) != set(new):
                 self.changes[name] = old, new
         self.dropped = {n: set(o) - set(c) for n, (o, c) in self.changes.items()}
-
-    def _owner(self, path):
-        """The packages that an entry may belong to, and its component."""
-        obj = _find(self.fs, path)
-        package = _package(obj) if obj is not None else None
-        if package is not None:
-            names = [package.local_name] if package.parent_block() is self.fs else []
-        else:
-            # A shared variable of equipment with several packages names none.
-            unit = path.removeprefix("fs.").partition(".")[0]
-            block = self.before.units.get(unit)
-            names = list(dict.fromkeys(self._used(block))) if block else []
-        return names, obj
 
     def _used(self, block):
         """Property packages of a block, also those behind its reaction packages."""
@@ -142,72 +128,63 @@ class CompoundChange:
             elif ref in self.before.property_packages:
                 yield ref
 
-    def _drops(self, path):
-        """Whether an entry names a dropped compound. None means it is ambiguous."""
-        names, obj = self._owner(path)
-        dropped = set().union(*(self.dropped.get(n, ()) for n in names))
-        if not dropped:
-            return False
-        if obj is None:
-            # Only a dynamic target can name a variable the steady model lacks.
-            index = re.search(r"\[0,([^\]]+)\]$", path)
-            found = {index[1]} if index else set()
-        else:
-            found = set(_indices(obj))
-            package = self.fs.component(names[0])
-            if obj.parent_block() is package:
-                found.add(obj.local_name)
-            elif obj.parent_block().parent_block() is package:
-                found.add(obj.parent_block().local_name)
-        found &= dropped
-        if not found:
-            return False
-        kept = set()
-        for name in names:
-            block = self.data["property_packages"].get(name)
-            kept.update(_compounds(block) or self.fs.component(name).component_list)
-        return None if found & kept else True
-
-    def apply(self):
-        """Remove the specifications of dropped compounds, or refuse the edit."""
-        if any(self.dropped.values()):
-            drops = {s.target: self._drops(s.target) for s in self.before.specs}
-            self.removed = [t for t, drop in drops.items() if drop]
-            self.data["specs"] = [
-                s for s in self.data["specs"] if s["target"] not in self.removed
-            ]
-            self._refuse_other_entries([t for t, d in drops.items() if d is None])
-        if self.changes:
-            self._refuse_mixed_arcs()
-
-    def _refuse_other_entries(self, specs):
-        found = [f"specification fs.{p.removeprefix('fs.')}" for p in specs]
-        for section, label in (
-            ("optimization", "optimization setting"),
-            ("initialization", "initialization setting"),
-            ("costing", "costing entry"),
-            ("dynamic", "dynamics entry"),
-        ):
-            for path in dict.fromkeys(_targets(self.data.get(section))):
-                if self._drops(path) is not False:
-                    found.append(f"{label} fs.{path.removeprefix('fs.')}")
+    def check(self):
+        """Refuse an edit that the settings or streams of equipment prevent."""
+        found = []
         for section, label in (
             ("reaction_packages", "reaction package"),
             ("units", "settings of"),
         ):
             for name, block in getattr(self.before, section).items():
                 new = self.data[section].get(name)
-                keys = set().union(
-                    *(self.dropped.get(ref, ()) for ref in self._used(block))
-                )
+                keys = self._dropped_from(block)
                 if new is not None and _mentions(new["config"], keys):
                     found.append(f"{label} fs.{name}")
+        self._refuse(found)
+        self._refuse_mixed_arcs()
+
+    def _dropped_from(self, block):
+        return set().union(*(self.dropped.get(n, ()) for n in self._used(block)))
+
+    def _lost(self, path, fs):
+        """Whether the rebuilt flowsheet lacks the target with its compound."""
+        if not set().union(*self.dropped.values()) & set(re.findall(r"\w+", path)):
+            return False
+        if _find(self.fs, path) is not None:
+            return _find(fs, path) is None
+        # Only a dynamic target can name a variable the steady model lacks.
+        index = re.search(r"\[0,([^\]]+)\]$", path)
+        unit = self.before.units.get(path.removeprefix("fs.").partition(".")[0])
+        return bool(index and unit) and index[1] in self._dropped_from(unit)
+
+    def apply(self, model, doc):
+        """Remove the specifications of dropped compounds, or refuse the edit."""
+        self.specs = doc.specs
+        doc.specs = [s for s in self.specs if not self._lost(s.target, model.fs)]
+        kept = {s.target for s in doc.specs}
+        self.removed = list(
+            dict.fromkeys(s.target for s in self.specs if s.target not in kept)
+        )
+        self._refuse(
+            f"{label} fs.{path.removeprefix('fs.')}"
+            for section, label in (
+                ("optimization", "optimization setting"),
+                ("initialization", "initialization setting"),
+                ("costing", "costing entry"),
+                ("dynamic", "dynamics entry"),
+            )
+            for path in dict.fromkeys(_targets(self.data.get(section)))
+            if self._lost(path, model.fs)
+        )
+
+    def _refuse(self, entries):
+        found = list(entries)
         if found:
             names = ", ".join(
                 _name(k) for k in sorted(set().union(*self.dropped.values()))
             )
             more = f" and {len(found) - 3} more" if len(found) > 3 else ""
-            raise ValueError(
+            raise CompoundInUse(
                 f"Cannot remove {names} while other entries use it. "
                 f"Change or remove these first: {', '.join(found[:3])}{more}."
             )
@@ -234,28 +211,34 @@ class CompoundChange:
                     "change both packages, then connect the equipment again."
                 )
 
+    def _counterparts(self, path):
+        """The path with each new compound in the place of an old one."""
+        for old, new in self.changes.values():
+            for key in old:
+                for match in re.finditer(
+                    rf"(?<=[\[,\s'\"]){re.escape(key)}(?=[\],\s'\"])", path
+                ):
+                    for added in (k for k in new if k not in old):
+                        yield path[: match.start()] + added + path[match.end() :]
+
     def unspecified(self, model):
         """Free variables of new compounds beside those the user specified."""
+        # The document tells what the user fixed. A failed run can fix more.
+        fixed = {}
+        for spec in self.specs:
+            obj = _find(self.fs, spec.target)
+            if spec.op in ("set_spec", "unfix_spec") and obj is not None:
+                target, _ = fixed.get(obj.name, (spec.target, None))
+                fixed[obj.name] = target, spec.op == "set_spec" and spec.fixed
         result = {}
-        for spec in self.before.specs:
-            names, obj = self._owner(spec.target)
-            if spec.op != "set_spec" or not spec.fixed:
-                continue
-            # A later entry may have released the variable.
-            if not getattr(obj, "fixed", False):
-                continue
-            index = set(_indices(obj))
-            for name in names:
-                old, new = self.changes.get(name, ((), ()))
-                for key in index & set(old):
-                    for added in (k for k in new if k not in old):
-                        # The compound follows a port of the same name.
-                        path = re.sub(
-                            rf"(.*[\[,\s'\"]){re.escape(key)}(?=[\],\s'\"])",
-                            rf"\g<1>{added}",
-                            spec.target,
-                        )
-                        var = _find(model.fs, path)
-                        if var is not None and var.is_variable_type() and not var.fixed:
-                            result.setdefault(var.name, path)
+        for target in (t for t, is_fixed in fixed.values() if is_fixed):
+            for path in self._counterparts(target):
+                var = _find(model.fs, path)
+                if (
+                    var is not None
+                    and _find(self.fs, path) is None
+                    and var.is_variable_type()
+                    and not var.fixed
+                ):
+                    result.setdefault(var.name, path)
         return list(result.values())

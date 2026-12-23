@@ -25,8 +25,11 @@ from .own_scaling import add_record
 from .specs import apply_specs, find_target
 
 
-def build_model(doc, project_dir, *, hooks=None):
-    """Build once, including arcs that introduce equations on the parent block."""
+def build_model(doc, project_dir, *, hooks=None, before_specs=None):
+    """Build once, including arcs that introduce equations on the parent block.
+
+    before_specs(model, doc) can change the specifications before they apply.
+    """
     hooks = hooks if hooks is not None else load_hooks(project_dir)
     tracker = OriginTracker(project_dir)
     if hooks.build_model is not None:
@@ -81,6 +84,8 @@ def build_model(doc, project_dir, *, hooks=None):
         if next(model.component_data_objects(Arc, active=True), None) is not None:
             TransformationFactory("network.expand_arcs").apply_to(model)
     tracker.run(model, model._studio_hooks.custom_constraints)
+    if before_specs is not None:
+        before_specs(model, doc)
     apply_specs(model, doc, initial=True)
     add_record(model)
     # Whether the values come from an earlier solution.

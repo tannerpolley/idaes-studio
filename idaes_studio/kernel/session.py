@@ -59,7 +59,7 @@ from .checkpoint import (
     restore_checkpoint,
     variables_in,
 )
-from .compounds import CompoundChange
+from .compounds import CompoundChange, CompoundInUse
 from .solver_runtime import SolverRuntime
 from .specs import apply_specs, detect_spec_drift
 
@@ -149,7 +149,7 @@ def _edit(doc, ops, model):
         else:
             data["specs"].append(op.model_dump())
     change = CompoundChange(model, doc, data)
-    change.apply()
+    change.check()
     return FlowsheetDocument.model_validate(data), structural, change
 
 
@@ -287,10 +287,15 @@ class KernelSession:
         if structural:
             try:
                 model = build_model(
-                    doc, self.project_dir, hooks=self.model._studio_hooks
+                    doc,
+                    self.project_dir,
+                    hooks=self.model._studio_hooks,
+                    before_specs=compounds.apply if compounds.changes else None,
                 )
                 summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
                 model._studio_solved = self.model._studio_solved
+            except CompoundInUse:
+                raise
             except Exception as exc:
                 raise _Fault("BUILD_ERROR", str(exc)) from exc
         undo = (

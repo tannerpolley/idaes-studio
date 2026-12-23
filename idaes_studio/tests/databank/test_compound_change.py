@@ -331,18 +331,25 @@ def test_equipment_settings_are_named(studio_project_dir):
 
 
 @pytest.mark.parametrize(
-    "split, path, removed",
+    "split, index, removed, unspecified",
     [
-        ("totalFlow", "S1.split_fraction[0,benzene]", False),
-        ("componentFlow", "S1.split_fraction[0,benzene,toluene]", False),
-        ("componentFlow", "S1.split_fraction[0,benzene,benzene]", True),
+        ("totalFlow", "benzene", False, []),
+        ("phaseFlow", "benzene,Liq", False, []),
+        ("componentFlow", "benzene,toluene", False, ["benzene,ethanol"]),
+        ("componentFlow", "benzene,benzene", True, ["benzene,ethanol"]),
+        ("phaseComponentFlow", "benzene,Liq,toluene", False, ["benzene,Liq,ethanol"]),
+        ("phaseComponentFlow", "benzene,Liq,benzene", True, ["benzene,Liq,ethanol"]),
     ],
 )
-def test_outlet_named_after_a_compound(split, path, removed, studio_project_dir):
+@pytest.mark.parametrize("other", ["toluene", "ethanol"])
+def test_outlet_named_after_a_compound(
+    split, index, removed, unspecified, other, studio_project_dir
+):
+    path = f"S1.split_fraction[0,{index}]"
     kernel = session(studio_project_dir)
     config = {
         "property_package": {"$ref": "a"},
-        "outlet_list": ["benzene", "toluene"],
+        "outlet_list": ["benzene", other],
         "split_basis": {
             "$ref": "idaes.models.unit_models.separator:SplittingType." + split
         },
@@ -352,11 +359,10 @@ def test_outlet_named_after_a_compound(split, path, removed, studio_project_dir)
     change = update("a", ["toluene", "ethanol"])
     result = kernel.apply_patch(PatchRequest(expected_rev=1, ops=[change]))
     summary = result.diff_summary
-    assert summary.get("removed_specs", []) == ([path] if removed else [])
+    assert summary["removed_specs"] == ([path] if removed else [])
     # Only the compound is replaced, not the outlet.
-    added = "S1.split_fraction[0,benzene,ethanol]"
-    expected = [added] if split == "componentFlow" else []
-    assert summary.get("unspecified", []) == expected
+    expected = [f"S1.split_fraction[0,{i}]" for i in unspecified]
+    assert summary["unspecified"] == expected
     assert targets(studio_project_dir) == ([] if removed else [path])
 
 
@@ -387,6 +393,50 @@ def test_released_specification_is_not_requested(studio_project_dir):
     assert swap(kernel).diff_summary["unspecified"] == [
         "H1.outlet.mole_frac_comp[0,ethanol]"
     ]
+
+
+def test_variable_that_a_failed_run_fixed_is_not_requested(studio_project_dir):
+    specs = [fix(INLET, 0.2), dict(op="unfix_spec", target=INLET)]
+    kernel = session(studio_project_dir, specs=specs)
+    kernel.model.fs.H1.inlet.mole_frac_comp[0, "benzene"].fix()
+    assert swap(kernel).diff_summary["unspecified"] == []
+
+
+KEPT = "H1.inlet.mole_frac_comp[0,toluene]"
+NEW = "H1.inlet.mole_frac_comp[0,ethanol]"
+
+
+@pytest.mark.parametrize(
+    "ops, removed, unspecified",
+    [
+        ([fix("fs.H1.inlet.mole_frac_comp[0.0,'benzene']", 0.5)], True, [NEW]),
+        ([fix(KEPT, 0.5)], True, [NEW]),
+        ([dict(op="unfix_spec", target=INLET)], True, []),
+        ([dict(op="remove_spec", target=INLET)], False, []),
+        ([fix(NEW, 0.5)], True, []),
+    ],
+)
+def test_specifications_in_the_same_edit(ops, removed, unspecified, studio_project_dir):
+    kernel = session(studio_project_dir, specs=[fix(INLET, 0.2)])
+    change = update("a", ["toluene", "ethanol"])
+    for request in ([*ops, change], [change, *ops]):
+        summary = kernel.apply_patch(
+            PatchRequest(expected_rev=0, ops=request, dry_run=True)
+        ).diff_summary
+        assert bool(summary["removed_specs"]) == removed
+        assert summary["unspecified"] == unspecified
+    assert kernel.apply_patch(PatchRequest(expected_rev=0, ops=request)).ok
+    assert not any("benzene" in t for t in targets(studio_project_dir))
+
+
+def test_stream_named_after_a_compound(studio_project_dir):
+    kernel = session(studio_project_dir)
+    streams = {n: {"property_package": {"$ref": "a"}} for n in ("benzene", "other")}
+    config = dict(number_of_finite_elements=1, streams=streams)
+    add = dict(op="add_unit", name="MC", type_id=UNIT + "MSContactor", config=config)
+    kernel.apply_patch(PatchRequest(expected_rev=0, ops=[add]))
+    change = PatchRequest(expected_rev=1, ops=[update("a", ["toluene", "ethanol"])])
+    assert kernel.apply_patch(change).ok
 
 
 def test_stream_between_packages_is_named(studio_project_dir):
