@@ -14,10 +14,12 @@
 
 import shutil
 
+import pyomo.environ as pyo
 import pytest
 
 pytest.importorskip("fastapi")
 
+from idaes_studio import databank
 from idaes_studio.contracts.kernel_msgs import KernelRequest
 from idaes_studio.kernel import KernelClient
 from idaes_studio.kernel.session import KernelSession
@@ -316,24 +318,145 @@ def test_reload_transfer_and_detached_cache(project):
 
 
 @pytest.mark.component
-def test_rollback_keeps_symbolic_bounds(project):
+def test_rollback_keeps_assigned_bounds(project):
     (project / "hooks.py").write_text(
         HOOKS + "    m.fs.bound = pyo.Param(mutable=True, initialize=7)\n"
         "    m.fs.y.setub(m.fs.bound)\n"
+        "    kPa, Pa = pyo.units.kPa, pyo.units.Pa\n"
+        "    m.fs.low = pyo.Param(mutable=True, initialize=1, units=kPa)\n"
+        "    m.fs.p = pyo.Var(domain=pyo.PositiveReals, initialize=5000, units=Pa)\n"
+        "    m.fs.p.setlb(m.fs.low)\n"
+        "    m.fs.free = pyo.Var(domain=pyo.UnitInterval, initialize=0.5)\n"
     )
     session = KernelSession(project)
-    result = call(
-        session,
-        "apply_patch",
-        expected_rev=0,
-        ops=[
-            dict(op="set_bounds", target="y", lb=0, ub=5),
-            dict(op="set_spec", target="missing", value=1),
-        ],
+    fs = session.model.fs
+    bounds = dict(op="set_bounds", target="y", lb=0, ub=5)
+    missing = dict(op="set_spec", target="missing", value=1)
+    for ops, dry_run in [([bounds], True), ([bounds, missing], False)]:
+        result = call(session, "apply_patch", expected_rev=0, ops=ops, dry_run=dry_run)
+        assert result.ok == dry_run, result
+        if not dry_run:
+            assert "'missing'" in result.error.message
+        fs.bound.set_value(8)
+        fs.low.set_value(2)
+        assert fs.y.bounds == (None, 8)
+        assert fs.p.lb == pytest.approx(2000)
+        fs.bound.set_value(7)
+        fs.low.set_value(1)
+    # The domain still applies, but it was never written in as a bound.
+    assert fs.free.bounds == (0, 1)
+    fs.free.domain = fs.p.domain = pyo.Reals
+    assert fs.free.bounds == (None, None)
+    assert fs.p.lb == pytest.approx(1000)
+
+
+def rollback_state(session):
+    """Everything a dry run or rejected edit must leave alone."""
+    m = session.model
+    return dict(
+        # Identity of the assigned expressions, not only their current values.
+        variables={
+            v.name: (id(v), id(v._lb), id(v._ub), v.bounds, v.value, v.fixed)
+            for v in m.component_data_objects(pyo.Var)
+        },
+        components={c.name: id(c) for c in m.component_objects()},
+        scaling={
+            (s.name, c.name): x
+            for s in m.component_objects(pyo.Suffix)
+            for c, x in s.items()
+        },
+        overrides=(id(m._studio_overrides), dict(m._studio_overrides.defaults)),
+        origins=dict(m._studio_tracker.origins),
+        document=session.document,
+        projection=session.projection,
+        file=(session.project_dir / "flowsheet.yaml").read_bytes(),
     )
-    assert not result.ok
-    session.model.fs.bound.set_value(8)
-    assert session.model.fs.y.ub == 8
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    "method, component, enthalpy",
+    [
+        ("iapws95", "water", 5000),
+        ("helmholtz", "carbon_dioxide", 20000),
+        ("helmholtz", "1_1_1_2_tetrafluoroethane", 40000),
+    ],
+)
+def test_real_fluid_previews_are_reversible(
+    studio_project_dir, method, component, enthalpy
+):
+    from idaes.models.properties.general_helmholtz import helmholtz_available
+
+    if not helmholtz_available():
+        pytest.skip("Helmholtz external functions unavailable")
+    package = databank.validate_package(dict(method=method, components=[component]))
+    assert package.ok, package.issues
+    save_flowsheet_atomic(
+        studio_project_dir,
+        FlowsheetDocument(
+            property_packages={
+                "thermo": dict(
+                    type_id=package.type_id,
+                    config=package.model_dump(mode="json")["config"],
+                )
+            },
+            units={
+                name: dict(
+                    type_id=f"idaes.models.unit_models:{name}",
+                    config={"property_package": {"$ref": "thermo"}},
+                )
+                for name in ("Feed", "Heater", "Product")
+            },
+            arcs={
+                "S1": dict(source="Feed.outlet", destination="Heater.inlet"),
+                "S2": dict(source="Heater.outlet", destination="Product.inlet"),
+            },
+            specs=[dict(op="scale_spec", target="Feed.flow_mol[0]", factor=0.1)],
+        ),
+    )
+
+    def feed(flow):
+        return [
+            dict(op="set_spec", target=f"Feed.{name}[0]", value=value)
+            for name, value in [
+                ("flow_mol", flow),
+                ("pressure", 2e6),
+                ("enth_mol", enthalpy),
+            ]
+        ]
+
+    def preview_reject_commit(session, flow):
+        start, rev = rollback_state(session), session.rev
+        for _ in range(3):
+            preview = call(
+                session, "apply_patch", expected_rev=rev, ops=feed(flow), dry_run=True
+            )
+            assert preview.ok, preview
+            assert rollback_state(session) == start
+        missing = dict(op="set_spec", target="Feed.missing[0]", value=1)
+        bad = call(session, "apply_patch", expected_rev=rev, ops=[*feed(flow), missing])
+        assert not bad.ok and "'Feed.missing[0]'" in bad.error.message, bad
+        assert rollback_state(session) == start
+        # A bound taken from the property package still follows its Param.
+        pressure = session.model.fs.Feed.pressure[0]
+        limit = session.model.fs.thermo.pressure_max
+        original = limit.value
+        limit.set_value(original / 2)
+        assert pressure.ub == pytest.approx(original / 2)
+        limit.set_value(original)
+        commit = call(session, "apply_patch", expected_rev=rev, ops=feed(flow))
+        assert commit.ok, commit
+        assert commit.result["dof_after"] == preview.result["dof_after"]
+        fixed = session.model.fs.Feed.flow_mol[0]
+        assert fixed.fixed and fixed.value == flow
+
+    first = KernelSession(studio_project_dir)
+    assert first.projection.dof == 4
+    preview_reject_commit(first, 10)
+    reopened = KernelSession(studio_project_dir)
+    assert reopened.model.fs.Feed.flow_mol[0].value == 10
+    assert reopened.projection.dof == 1
+    preview_reject_commit(reopened, 12)
 
 
 @pytest.mark.integration
