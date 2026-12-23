@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { PropertyCheck, PropertyPackageInfo } from "../../api/contracts";
-import type { MethodInfo } from "../../api/databank";
+import type { MethodInfo, PackageSpec, SourceInfo } from "../../api/databank";
 import { api } from "../../api/http";
 import { useStudioStore } from "../../state/studioStore";
 import {
-  packageLabel,
+  componentLabel,
   qualified,
   unitName,
 } from "../../utils/engineeringFormat";
+import { formatNumericValue } from "./labels";
 import { methodAvailabilityText } from "./MethodSelector";
+import { PackageCard } from "./PackageCard";
+import { readableErrorMessage, sanitizeServerMessage } from "./serverMessage";
 
 type CheckFailureKind = "engine-missing" | "no-solution" | "error";
 
@@ -30,32 +33,23 @@ type CheckState =
       message: string;
     };
 
-const BANNED_PATTERN =
-  /\bMCP\b|\bJSON\b|\bAPI\b|\bschema\b|\bendpoint\b|\bpatch\b|\bop\b|fs\.|m\.dual|properties\[0|T_FEED|TOL_BOT|\ba0\d\b|idaes\.models|StoichiometricReactor|GenericParameterBlock|_unit\b/;
-
-function formatCheckState(state: string): string {
-  if (/\bfs\.|properties\[|control_volume/i.test(state)) {
-    return qualified(state);
-  }
-  return state;
-}
-
-function formatCheckValue(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  if (value === 0) return "0";
-  return String(Number(value.toPrecision(7)));
-}
-
-function formatCheckUnits(units: string | null | undefined): string {
-  if (!units) return "—";
-  return unitName(units);
-}
-
 const STATUS_LABEL = {
   agrees: "✓ Agrees",
   differs: "✕ Differs",
   undecided: "? Undecided",
 };
+
+const BANNER_TITLES: Record<CheckFailureKind, string> = {
+  "engine-missing": "Engine unavailable",
+  "no-solution": "No solution to check",
+  error: "Check failed",
+};
+
+function formatCheckState(state: string): string {
+  return /\bfs\.|properties\[|control_volume/i.test(state)
+    ? qualified(state)
+    : state;
+}
 
 function classifyMessage(text: string, code = ""): CheckFailureKind {
   const combined = `${code} ${text}`;
@@ -74,64 +68,76 @@ function classifyMessage(text: string, code = ""): CheckFailureKind {
   return "error";
 }
 
-function extractErrorMessage(err: unknown): string {
-  const raw = (err instanceof Error ? err.message : String(err)).trim();
-  const withoutStatus = raw.replace(/^\d{3}\s+/, "").trim();
-  let text = withoutStatus;
-  if (withoutStatus.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(withoutStatus) as {
-        detail?: unknown;
-        message?: unknown;
-        error?: { message?: unknown };
-      };
-      if (typeof parsed.detail === "string") text = parsed.detail.trim();
-      else if (typeof parsed.error?.message === "string")
-        text = parsed.error.message.trim();
-      else if (typeof parsed.message === "string") text = parsed.message.trim();
-    } catch {
-      // Keep original text if not valid JSON.
-    }
-  }
-  if (!text || BANNED_PATTERN.test(text)) {
-    return "Could not run the Engine check. Verify the flowsheet and try again.";
-  }
-  return text;
+function CheckBanner({
+  kind,
+  title,
+  message,
+  role,
+}: {
+  kind: CheckFailureKind;
+  title?: string;
+  message: string;
+  role?: "alert" | "status";
+}) {
+  return (
+    <div
+      role={role ?? (kind === "error" ? "alert" : "status")}
+      className="db-check-banner"
+      data-check-banner={kind}
+    >
+      {title ? (
+        <>
+          <strong>{title}</strong>
+          {message ? ` · ${message}` : ""}
+        </>
+      ) : (
+        message
+      )}
+    </div>
+  );
 }
 
-function sanitizeServerMessage(text: string): string {
-  const clean = text.trim();
-  if (!clean) return "";
-  if (BANNED_PATTERN.test(clean)) {
-    return clean.replace(/\bfs\.[\w.]+(?:\[[^\]]*\])?/g, qualified);
-  }
-  return clean;
+function summarizeChecks(checks: PropertyCheck[]): string {
+  const agrees = checks.filter((c) => c.status === "agrees").length;
+  const differs = checks.filter((c) => c.status === "differs").length;
+  const undecided = checks.filter((c) => c.status === "undecided").length;
+  return [
+    `${checks.length} ${checks.length === 1 ? "check" : "checks"}`,
+    agrees ? `${agrees} agree` : null,
+    differs ? `${differs} differ` : null,
+    undecided ? `${undecided} undecided` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function EngineVerification({
   packages,
   epcSaftMethod,
+  specs,
+  specsStatus = "loaded",
+  sources = [],
+  nameOf = componentLabel,
 }: {
   packages: PropertyPackageInfo[];
   epcSaftMethod?: MethodInfo;
+  specs?: ReadonlyMap<string, PackageSpec>;
+  specsStatus?: "loading" | "loaded" | "error";
+  sources?: SourceInfo[];
+  nameOf?: (id: string) => string;
 }) {
   const rev = useStudioStore((s) => s.rev);
   const stateSeq = useStudioStore((s) => s.stateSeq);
   const activeJob = useStudioStore((s) => s.activeJob);
   const preview = useStudioStore((s) => s.paretoPreviewSnapshot);
-  const storeDiagnostics = useStudioStore((s) => s.diagnostics);
   const [checkState, setCheckState] = useState<CheckState>({
     phase: "idle",
     forRev: rev,
     forStateSeq: stateSeq,
   });
   const reqIdRef = useRef(0);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
+  useEffect(() => () => {
+    reqIdRef.current += 1;
   }, []);
 
   if (!packages.length) return null;
@@ -146,18 +152,9 @@ export function EngineVerification({
       )
     : null;
 
-  const isCurrent =
-    checkState.forRev === rev && checkState.forStateSeq === stateSeq;
-  const activeState: CheckState = isCurrent
-    ? checkState
-    : storeDiagnostics?.property_checks?.length
-      ? {
-          phase: "done",
-          forRev: rev,
-          forStateSeq: stateSeq,
-          checks: storeDiagnostics.property_checks,
-          warnings: [],
-        }
+  const activeState: CheckState =
+    checkState.forRev === rev && checkState.forStateSeq === stateSeq
+      ? checkState
       : { phase: "idle", forRev: rev, forStateSeq: stateSeq };
 
   const busy = activeState.phase === "loading";
@@ -171,9 +168,8 @@ export function EngineVerification({
     setCheckState({ phase: "loading", forRev: callRev, forStateSeq: callSeq });
     try {
       const res = await api.diagnostics({ checks: ["property_reference"] });
-      if (!mountedRef.current || reqIdRef.current !== reqId) return;
+      if (reqIdRef.current !== reqId) return;
       const report = res.report;
-      const checks = report.property_checks ?? [];
       const warnings = [
         ...(report.warnings ?? [])
           .filter(
@@ -196,14 +192,17 @@ export function EngineVerification({
       ];
       setCheckState({
         phase: "done",
-        forRev: callRev,
-        forStateSeq: callSeq,
-        checks,
+        forRev: res.rev,
+        forStateSeq: res.state_seq,
+        checks: report.property_checks ?? [],
         warnings,
       });
     } catch (err) {
-      if (!mountedRef.current || reqIdRef.current !== reqId) return;
-      const msg = extractErrorMessage(err);
+      if (reqIdRef.current !== reqId) return;
+      const msg = readableErrorMessage(
+        err,
+        "Could not run the Engine check. Verify the flowsheet and try again.",
+      );
       setCheckState({
         phase: "error",
         forRev: callRev,
@@ -218,75 +217,31 @@ export function EngineVerification({
     <section className="db-engine-section" aria-labelledby="db-engine-heading">
       <div className="db-engine-header">
         <h3 id="db-engine-heading">ePC-SAFT Engine &amp; Parameter Sources</h3>
-        <button
-          type="button"
-          className="db-check-btn"
-          disabled={checkDisabled}
-          aria-busy={busy}
-          onClick={runCheck}
-        >
-          {busy ? "Checking against Engine…" : "Check against Engine"}
-        </button>
+        <div className="db-engine-check-bar">
+          <button
+            type="button"
+            className="db-check-btn"
+            disabled={checkDisabled}
+            aria-busy={busy}
+            onClick={runCheck}
+          >
+            {busy ? "Checking against Engine…" : "Check against Engine"}
+          </button>
+          <p className="db-engine-scope">
+            Compares vapor fraction, number of liquid phases and phase
+            compositions, not duty, enthalpy or density.
+          </p>
+        </div>
       </div>
 
       {methodUnavailable && methodAvailability && (
-        <div
+        <CheckBanner
+          kind="engine-missing"
+          title={methodAvailability.status}
+          message={methodAvailability.detail ?? ""}
           role="status"
-          className="db-check-banner"
-          data-check-banner="engine-missing"
-        >
-          <strong>{methodAvailability.status}</strong>
-          {methodAvailability.detail ? ` · ${methodAvailability.detail}` : ""}
-        </div>
+        />
       )}
-
-      {packages.map((pkg) => {
-        const prov = pkg.provenance;
-        const sources = prov?.sources ?? [];
-        return (
-          <div key={pkg.name} className="db-provenance-card">
-            <div className="db-provenance-head">
-              <strong>{packageLabel(pkg.name)}</strong>
-              {prov ? (
-                <span className="db-provenance-engine">
-                  <span className="db-muted">Engine:</span>{" "}
-                  <span className="db-mono">{prov.engine}</span>
-                </span>
-              ) : (
-                <span className="db-muted">Engine identity not reported.</span>
-              )}
-            </div>
-            {prov &&
-              (sources.length ? (
-                <div className="db-scroll">
-                  <table
-                    className="db-sources-table"
-                    aria-label="Parameter sources"
-                  >
-                    <thead>
-                      <tr>
-                        <th>Parameter source</th>
-                        <th>Packet</th>
-                        <th>Fingerprint</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sources.map((s) => (
-                        <tr key={s.id + ":" + s.fingerprint}>
-                          <th>{s.title}</th>
-                          <td className="db-mono">{s.id}</td>
-                          <td className="db-mono">{s.fingerprint}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="db-muted">No parameter sources reported.</p>
-              ))}
-          </div>
-        );
-      })}
 
       <div aria-live="polite" className="db-check-results">
         {activeState.phase === "loading" && (
@@ -296,54 +251,26 @@ export function EngineVerification({
         )}
 
         {activeState.phase === "error" && (
-          <div
-            role={activeState.kind === "error" ? "alert" : "status"}
-            className="db-check-banner"
-            data-check-banner={activeState.kind}
-          >
-            <strong>
-              {activeState.kind === "engine-missing"
-                ? "Engine unavailable"
-                : activeState.kind === "no-solution"
-                  ? "No solution to check"
-                  : "Check failed"}
-            </strong>{" "}
-            · {activeState.message}
-          </div>
+          <CheckBanner
+            kind={activeState.kind}
+            title={BANNER_TITLES[activeState.kind]}
+            message={activeState.message}
+          />
         )}
 
         {activeState.phase === "done" &&
           (activeState.checks.length > 0 ? (
             <>
-              <p className="db-check-summary">
-                {(() => {
-                  const agrees = activeState.checks.filter(
-                    (c) => c.status === "agrees",
-                  ).length;
-                  const differs = activeState.checks.filter(
-                    (c) => c.status === "differs",
-                  ).length;
-                  const undecided = activeState.checks.filter(
-                    (c) => c.status === "undecided",
-                  ).length;
-                  const parts = [
-                    `${activeState.checks.length} ${activeState.checks.length === 1 ? "check" : "checks"}`,
-                    agrees ? `${agrees} agree` : null,
-                    differs ? `${differs} differ` : null,
-                    undecided ? `${undecided} undecided` : null,
-                  ].filter(Boolean);
-                  return parts.join(" · ");
-                })()}
+              <p role="status" className="db-check-summary">
+                {summarizeChecks(activeState.checks)}
               </p>
               {activeState.warnings.map((w, i) => (
-                <div
+                <CheckBanner
                   key={i}
+                  kind={classifyMessage(w.message, w.code)}
+                  message={w.message}
                   role="status"
-                  className="db-check-banner"
-                  data-check-banner={classifyMessage(w.message, w.code)}
-                >
-                  {w.message}
-                </div>
+                />
               ))}
               <div className="db-scroll">
                 <table
@@ -367,12 +294,12 @@ export function EngineVerification({
                         <th>{formatCheckState(row.state)}</th>
                         <td>{row.quantity}</td>
                         <td className="db-num db-mono">
-                          {formatCheckValue(row.value)}
+                          {formatNumericValue(row.value)}
                         </td>
                         <td className="db-num db-mono">
-                          {formatCheckValue(row.reference)}
+                          {formatNumericValue(row.reference)}
                         </td>
-                        <td>{formatCheckUnits(row.units)}</td>
+                        <td>{row.units ? unitName(row.units) : "—"}</td>
                         <td>
                           <span
                             className="db-tag db-status"
@@ -396,34 +323,36 @@ export function EngineVerification({
             activeState.warnings.map((w, i) => {
               const kind = classifyMessage(w.message, w.code);
               return (
-                <div
+                <CheckBanner
                   key={i}
-                  role={kind === "error" ? "alert" : "status"}
-                  className="db-check-banner"
-                  data-check-banner={kind}
-                >
-                  <strong>
-                    {kind === "engine-missing"
-                      ? "Engine unavailable"
-                      : kind === "no-solution"
-                        ? "No solution to check"
-                        : "Check warning"}
-                  </strong>{" "}
-                  · {w.message}
-                </div>
+                  kind={kind}
+                  title={
+                    kind === "error" ? "Check warning" : BANNER_TITLES[kind]
+                  }
+                  message={w.message}
+                />
               );
             })
           ) : (
-            <div
+            <CheckBanner
+              kind="no-solution"
+              title="No solution to check"
+              message="Solve the flowsheet first, then run Check against Engine."
               role="status"
-              className="db-check-banner"
-              data-check-banner="no-solution"
-            >
-              <strong>No solution to check</strong> · Solve the flowsheet first,
-              then run Check against Engine.
-            </div>
+            />
           ))}
       </div>
+
+      {packages.map((pkg) => (
+        <PackageCard
+          key={pkg.name}
+          pkg={pkg}
+          spec={specs?.get(pkg.name)}
+          specsStatus={specsStatus}
+          sources={sources}
+          nameOf={nameOf}
+        />
+      ))}
     </section>
   );
 }

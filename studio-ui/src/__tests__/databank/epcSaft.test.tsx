@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -170,15 +171,17 @@ function validationFor(spec: PackageSpec): ValidationResult {
 function makeFetchMock({
   epcMethod = {},
   compounds = [propanol, benzene, toluene, argon],
+  helmholtzFluids = [] as { id: string; name: string }[],
   packages = [] as { name: string; spec: PackageSpec }[],
   packagesRev = 0,
   validate = validationFor,
 }: {
   epcMethod?: Partial<MethodInfo>;
   compounds?: CompoundSummary[];
+  helmholtzFluids?: { id: string; name: string }[];
   packages?: { name: string; spec: PackageSpec }[];
   packagesRev?: number;
-  validate?: (spec: PackageSpec) => ValidationResult;
+  validate?: (spec: PackageSpec) => ValidationResult | Promise<ValidationResult>;
 } = {}) {
   return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const path = String(input);
@@ -188,7 +191,7 @@ function makeFetchMock({
         families: ["alcohol", "aromatic", "inorganic"],
         methods: baseMethods(epcMethod),
         sources,
-        helmholtz_fluids: [],
+        helmholtz_fluids: helmholtzFluids,
       });
     }
     if (path.includes("/api/databank/compounds?")) {
@@ -223,7 +226,7 @@ function makeFetchMock({
     }
     if (path.endsWith("/api/databank/validate")) {
       const body = JSON.parse(String(init?.body)) as { spec: PackageSpec };
-      return Response.json(validate(body.spec));
+      return Response.json(await validate(body.spec));
     }
     return new Response("Not found", { status: 404 });
   });
@@ -764,4 +767,581 @@ it("handles no-solution, Engine-missing and error states for Check against Engin
       /Install the ePC-SAFT Engine and epcsaft-pse in Studio's Python environment/,
     ),
   ).toBeTruthy();
+});
+
+it("hides Liquid data and Gas only tags for databank compounds when ePC-SAFT is selected", async () => {
+  const butanol: CompoundSummary = {
+    id: "1_butanol",
+    name: "1-Butanol",
+    formula: "C₄H₁₀O",
+    cas: "71-36-3",
+    family: "alcohol",
+    liquid_data: false,
+    activity_data: false,
+    helmholtz: false,
+    epc_saft_data: true,
+  };
+  vi.stubGlobal(
+    "fetch",
+    makeFetchMock({
+      compounds: [butanol, benzene, argon],
+      helmholtzFluids: [{ id: "water_ref", name: "Water (Reference)" }],
+    }),
+  );
+  render(<PackageEditor onClose={vi.fn()} />);
+
+  // With Ideal selected, Liquid data / Gas only are shown
+  const butanolRow = await screen.findByRole("row", { name: /1-Butanol/ });
+  expect(within(butanolRow).getByText("Gas only")).toBeTruthy();
+  expect(
+    within(screen.getByRole("row", { name: /Benzene/ })).getByText(
+      "Liquid data",
+    ),
+  ).toBeTruthy();
+
+  // Switch to ePC-SAFT: Liquid data / Gas only are hidden for databank compounds
+  fireEvent.click(screen.getByRole("radio", { name: /ePC-SAFT/ }));
+  expect(
+    within(screen.getByRole("row", { name: /1-Butanol/ })).queryByText(
+      "Gas only",
+    ),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole("row", { name: /1-Butanol/ })).getByText(
+      "ePC-SAFT",
+    ),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole("row", { name: /Benzene/ })).queryByText(
+      "Liquid data",
+    ),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole("row", { name: /Argon/ })).queryByText("Gas only"),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole("row", { name: /Argon/ })).getByText("No ePC-SAFT"),
+  ).toBeTruthy();
+
+  // Switch back to Peng–Robinson: tags return
+  fireEvent.click(screen.getByRole("radio", { name: /Peng–Robinson/ }));
+  expect(
+    within(await screen.findByRole("row", { name: /1-Butanol/ })).getByText(
+      "Gas only",
+    ),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole("row", { name: /Benzene/ })).getByText(
+      "Liquid data",
+    ),
+  ).toBeTruthy();
+});
+
+it("resets offset and clears reference family when switching back to ePC-SAFT with filter enabled", async () => {
+  const manyCompounds: CompoundSummary[] = Array.from(
+    { length: 120 },
+    (_, i) => ({
+      id: `cmp_${i}`,
+      name: i < 10 ? `EpcFluid-${i + 1}` : `OtherFluid-${i + 1}`,
+      formula: "CH₄",
+      cas: `100-00-${i}`,
+      family: i < 10 ? "alcohol" : "aromatic",
+      liquid_data: true,
+      activity_data: true,
+      helmholtz: false,
+      epc_saft_data: i < 10,
+    }),
+  );
+  vi.stubGlobal(
+    "fetch",
+    makeFetchMock({
+      compounds: manyCompounds,
+      helmholtzFluids: [{ id: "r134a", name: "R-134a" }],
+    }),
+  );
+  render(<PackageEditor onClose={vi.fn()} />);
+
+  // Turn ePC-SAFT filter on
+  fireEvent.click(await screen.findByRole("radio", { name: /ePC-SAFT/ }));
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Only compounds with ePC-SAFT parameters",
+    }),
+  );
+  await screen.findByRole("row", { name: /EpcFluid-1\b/ });
+
+  // (a) Switch to Peng–Robinson, page to 101–120, switch back to ePC-SAFT
+  fireEvent.click(screen.getByRole("radio", { name: /Peng–Robinson/ }));
+  await screen.findByText(/1–50 of 120/);
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText(/51–100 of 120/);
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText(/101–120 of 120/);
+
+  fireEvent.click(screen.getByRole("radio", { name: /ePC-SAFT/ }));
+  expect(
+    await screen.findByRole("row", { name: /EpcFluid-1\b/ }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText("No matching compounds with ePC-SAFT parameters."),
+  ).toBeNull();
+
+  // (b) Switch to Peng–Robinson, choose Reference fluids, switch back to ePC-SAFT
+  fireEvent.click(screen.getByRole("radio", { name: /Peng–Robinson/ }));
+  const familySelect = screen.getByLabelText("Family") as HTMLSelectElement;
+  fireEvent.change(familySelect, { target: { value: "reference" } });
+  await screen.findByRole("row", { name: /R-134a/ });
+
+  fireEvent.click(screen.getByRole("radio", { name: /ePC-SAFT/ }));
+  expect(familySelect.value).toBe("");
+  expect(
+    await screen.findByRole("row", { name: /EpcFluid-1\b/ }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText("No matching compounds with ePC-SAFT parameters."),
+  ).toBeNull();
+});
+
+it("places Engine check results directly below the header above package cards and announces completion", async () => {
+  const epcPkg: PropertyPackageInfo = {
+    name: "epc_vle",
+    type_id:
+      "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+    components: ["1_propanol", "benzene"],
+    phases: [{ name: "Liq", kind: "liquid", eos: "other" }],
+    state_definition: "FTPx",
+    provenance: {
+      engine: "epcsaft 0.2.2",
+      sources: [
+        {
+          id: "feos-gross-sadowski-2001/1",
+          title: "Gross & Sadowski (2001)",
+          fingerprint: "sha256:aaa111",
+        },
+      ],
+    },
+  };
+  setStudio({
+    rev: 2,
+    stateSeq: 1,
+    manifest: {
+      rev: 2,
+      struct_hash: "h3",
+      property_packages: [epcPkg],
+      reaction_packages: [],
+      units: [],
+    },
+  });
+  vi.stubGlobal(
+    "fetch",
+    makeFetchMock({
+      packagesRev: 2,
+      packages: [
+        {
+          name: "epc_vle",
+          spec: {
+            method: "epc_saft",
+            components: ["1_propanol", "benzene"],
+            phases: "VL",
+            state: "FTPx",
+          },
+        },
+      ],
+    }),
+  );
+  vi.spyOn(api, "diagnostics").mockResolvedValueOnce({
+    rev: 2,
+    state_seq: 1,
+    report: {
+      dof: 0,
+      property_checks: [
+        {
+          state: "Flash outlet",
+          quantity: "Vapor fraction",
+          value: 0.5,
+          reference: 0.5,
+          units: "1",
+          status: "agrees",
+          message: "Within tolerance.",
+        },
+      ],
+    },
+  });
+
+  const { container } = render(<CompoundsView />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Check against Engine" }),
+  );
+  const summary = await screen.findByText("1 check · 1 agree");
+  expect(summary.getAttribute("role")).toBe("status");
+  expect(summary.closest("[aria-live='polite']")).toBeTruthy();
+
+  const header = container.querySelector(".db-engine-header")!;
+  const results = container.querySelector(".db-check-results")!;
+  const firstCard = container.querySelector(".db-provenance-card")!;
+  expect(
+    header.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    results.compareDocumentPosition(firstCard) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("never flashes stale Engine check rows after a new solve or revision change", async () => {
+  const epcPkg: PropertyPackageInfo = {
+    name: "epc_vle",
+    type_id:
+      "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+    components: ["1_propanol", "benzene"],
+    phases: [{ name: "Liq", kind: "liquid", eos: "other" }],
+    state_definition: "FTPx",
+    provenance: { engine: "epcsaft 0.2.2", sources: [] },
+  };
+  const oldCheck: PropertyCheck = {
+    state: "Flash outlet",
+    quantity: "Vapor fraction",
+    value: 0.45,
+    reference: 0.45,
+    units: "1",
+    status: "agrees",
+    message: "Within tolerance.",
+  };
+  setStudio({
+    rev: 4,
+    stateSeq: 2,
+    diagnostics: { dof: 0, property_checks: [oldCheck] },
+    manifest: {
+      rev: 4,
+      struct_hash: "h4",
+      property_packages: [epcPkg],
+      reaction_packages: [],
+      units: [],
+    },
+  });
+  vi.stubGlobal(
+    "fetch",
+    makeFetchMock({
+      packagesRev: 4,
+      packages: [
+        {
+          name: "epc_vle",
+          spec: {
+            method: "epc_saft",
+            components: ["1_propanol", "benzene"],
+            phases: "VL",
+            state: "FTPx",
+          },
+        },
+      ],
+    }),
+  );
+  vi.spyOn(api, "diagnostics").mockResolvedValueOnce({
+    rev: 4,
+    state_seq: 2,
+    report: { dof: 0, property_checks: [oldCheck] },
+  });
+
+  render(<CompoundsView />);
+
+  // Store fallback from earlier diagnostics must not show on mount
+  expect(screen.queryByText("✓ Agrees")).toBeNull();
+
+  // Run check at stateSeq 2 -> shows row
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Check against Engine" }),
+  );
+  expect(await screen.findByText("✓ Agrees")).toBeTruthy();
+
+  // New solve advances stateSeq to 3 while store.diagnostics still holds oldCheck
+  act(() => {
+    setStudio({
+      stateSeq: 3,
+      diagnostics: { dof: 0, property_checks: [oldCheck] },
+    });
+  });
+  expect(screen.queryByText("✓ Agrees")).toBeNull();
+  expect(
+    screen.queryByRole("table", { name: "Engine check results" }),
+  ).toBeNull();
+});
+
+it("lists every k_ij pair with value and origin on each package card, handling loading, failure and single-compound packages", async () => {
+  const mixSpec: PackageSpec = {
+    method: "epc_saft",
+    components: ["1_propanol", "benzene", "toluene"],
+    phases: "VL",
+    state: "FTPx",
+    bips: [{ pair: ["1_propanol", "toluene"], kij: 0.045 }],
+  };
+  const pureSpec: PackageSpec = {
+    method: "epc_saft",
+    components: ["benzene"],
+    phases: "L",
+    state: "FTPx",
+  };
+  const mixPkg: PropertyPackageInfo = {
+    name: "epc_mix",
+    type_id:
+      "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+    components: ["1_propanol", "benzene", "toluene"],
+    phases: [{ name: "Liq", kind: "liquid", eos: "other" }],
+    state_definition: "FTPx",
+    provenance: { engine: "epcsaft 0.2.2", sources: [] },
+  };
+  const purePkg: PropertyPackageInfo = {
+    name: "epc_pure",
+    type_id:
+      "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+    components: ["benzene"],
+    phases: [{ name: "Liq", kind: "liquid", eos: "other" }],
+    state_definition: "FTPx",
+    provenance: { engine: "epcsaft 0.2.2", sources: [] },
+  };
+  setStudio({
+    rev: 1,
+    stateSeq: 1,
+    manifest: {
+      rev: 1,
+      struct_hash: "h5",
+      property_packages: [mixPkg, purePkg],
+      reaction_packages: [],
+      units: [],
+    },
+  });
+
+  let resolveMix!: (result: ValidationResult) => void;
+  const validateMock = vi.fn(
+    (spec: PackageSpec) =>
+      new Promise<ValidationResult>((resolve) => {
+        resolveMix = resolve;
+        void spec;
+      }),
+  );
+  vi.stubGlobal(
+    "fetch",
+    makeFetchMock({
+      packagesRev: 1,
+      packages: [
+        { name: "epc_mix", spec: mixSpec },
+        { name: "epc_pure", spec: pureSpec },
+      ],
+      validate: validateMock,
+    }),
+  );
+
+  const { container, unmount } = render(<CompoundsView />);
+
+  // Single-compound package shows single-compound note without calling validatePackage for it
+  expect(
+    await screen.findByText(
+      "Single-compound package — no binary interaction pairs.",
+    ),
+  ).toBeTruthy();
+  // Multi-compound package shows loading state while validatePackage is pending
+  expect(await screen.findByText("Loading binary interactions…")).toBeTruthy();
+  expect(validateMock).toHaveBeenCalledTimes(1);
+
+  resolveMix(validationFor(mixSpec));
+
+  const bipTable = await screen.findByRole("table", {
+    name: /binary interactions/i,
+  });
+  const sourcedRow = within(bipTable).getByRole("row", {
+    name: /1-Propanol \/ Benzene/,
+  });
+  expect(within(sourcedRow).getByText("0.02")).toBeTruthy();
+  expect(within(sourcedRow).getByText("Sourced")).toBeTruthy();
+  expect(
+    within(sourcedRow).getByText("Gross & Sadowski (2002) binary packet"),
+  ).toBeTruthy();
+
+  const editedRow = within(bipTable).getByRole("row", {
+    name: /1-Propanol \/ Toluene/,
+  });
+  expect(within(editedRow).getByText("0.045")).toBeTruthy();
+  expect(within(editedRow).getByText("Entered by user")).toBeTruthy();
+
+  const defaultRow = within(bipTable).getByRole("row", {
+    name: /Benzene \/ Toluene/,
+  });
+  expect(within(defaultRow).getByText("0")).toBeTruthy();
+  expect(
+    within(defaultRow).getByText("No sourced value, using 0"),
+  ).toBeTruthy();
+  expect(container.textContent).not.toMatch(BANNED);
+  unmount();
+
+  // Failure state when validatePackage fails
+  const baseFetch = makeFetchMock({
+    packagesRev: 1,
+    packages: [{ name: "epc_mix", spec: mixSpec }],
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith("/api/databank/validate")) {
+        return new Response("boom", { status: 500 });
+      }
+      return baseFetch(input, init);
+    }),
+  );
+  setStudio({
+    rev: 1,
+    stateSeq: 1,
+    manifest: {
+      rev: 1,
+      struct_hash: "h5",
+      property_packages: [mixPkg],
+      reaction_packages: [],
+      units: [],
+    },
+  });
+  render(<CompoundsView />);
+  expect(
+    await screen.findByText("Could not load binary interactions."),
+  ).toBeTruthy();
+});
+
+it("shows Entered by user as the source for an edited k_ij and restores paper source on reset", async () => {
+  vi.stubGlobal("fetch", makeFetchMock());
+  render(<PackageEditor onClose={vi.fn()} />);
+
+  fireEvent.click(await screen.findByRole("radio", { name: /ePC-SAFT/ }));
+  for (const name of ["1-Propanol", "Benzene"]) {
+    const row = await screen.findByRole("row", { name: new RegExp(name) });
+    fireEvent.click(within(row).getByRole("button", { name: "Add" }));
+  }
+
+  const row = await screen.findByRole("row", { name: /1-Propanol \/ Benzene/ });
+  expect(
+    within(row).getByText("Gross & Sadowski (2002) binary packet"),
+  ).toBeTruthy();
+
+  const input = within(row).getByLabelText("1-Propanol / Benzene kᵢⱼ");
+  fireEvent.change(input, { target: { value: "0.035" } });
+  expect(within(row).getByText("Entered by user")).toBeTruthy();
+  expect(
+    within(row).queryByText("Gross & Sadowski (2002) binary packet"),
+  ).toBeNull();
+
+  fireEvent.click(within(row).getByRole("button", { name: "Reset" }));
+  expect(
+    within(row).getByText("Gross & Sadowski (2002) binary packet"),
+  ).toBeTruthy();
+  expect(within(row).queryByText("Entered by user")).toBeNull();
+});
+
+it("shows readable server error on Apply while keeping fallback for unreadable errors and revision conflicts", async () => {
+  const existing = {
+    name: "epc_vle",
+    type_id:
+      "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+    spec: {
+      method: "epc_saft" as const,
+      components: ["1_propanol", "benzene"],
+      phases: "VL" as const,
+      state: "FTPx" as const,
+    },
+  };
+  vi.stubGlobal("fetch", makeFetchMock());
+
+  // 1. Readable plain-text server rejection
+  const patchSpy = vi.spyOn(api, "patch").mockResolvedValueOnce({
+    ok: false,
+    dry_run: false,
+    rev: 0,
+    state_seq: 0,
+    struct_hash: "",
+    errors: [
+      {
+        code: "VALIDATION_ERROR",
+        message: "Tray columns do not support ePC-SAFT packages yet.",
+      },
+    ],
+  });
+
+  const { container } = render(
+    <PackageEditor existing={existing} onClose={vi.fn()} />,
+  );
+  const applyBtn = screen.getByRole("button", {
+    name: "Apply",
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(applyBtn.disabled).toBe(false));
+  fireEvent.click(applyBtn);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Tray columns do not support ePC-SAFT packages yet.",
+  );
+  expect(container.textContent).not.toMatch(BANNED);
+
+  // 2. Unreadable technical / banned server message falls back to generic guidance
+  patchSpy.mockRejectedValueOnce(
+    new Error('400 {"detail":"Invalid JSON schema in patch op"}'),
+  );
+  fireEvent.click(applyBtn);
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not apply this package. Check the name and selections.",
+    ),
+  );
+  expect(container.textContent).not.toMatch(BANNED);
+
+  // 3. Revision conflict keeps dedicated conflict message
+  patchSpy.mockRejectedValueOnce(new Error("409 REV_CONFLICT"));
+  fireEvent.click(applyBtn);
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The flowsheet changed while you were editing. Reload the package and apply again.",
+    ),
+  );
+});
+
+it("states what Check against Engine compares beside the button", async () => {
+  const epcPkg: PropertyPackageInfo = {
+    name: "epc_vle",
+    type_id:
+      "idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock",
+    components: ["1_propanol", "benzene"],
+    phases: [{ name: "Liq", kind: "liquid", eos: "other" }],
+    state_definition: "FTPx",
+    provenance: { engine: "epcsaft 0.2.2", sources: [] },
+  };
+  setStudio({
+    rev: 1,
+    stateSeq: 1,
+    manifest: {
+      rev: 1,
+      struct_hash: "h8",
+      property_packages: [epcPkg],
+      reaction_packages: [],
+      units: [],
+    },
+  });
+  vi.stubGlobal(
+    "fetch",
+    makeFetchMock({
+      packagesRev: 1,
+      packages: [
+        {
+          name: "epc_vle",
+          spec: {
+            method: "epc_saft",
+            components: ["1_propanol", "benzene"],
+            phases: "VL",
+            state: "FTPx",
+          },
+        },
+      ],
+    }),
+  );
+
+  const { container } = render(<CompoundsView />);
+  const checkBtn = await screen.findByRole("button", {
+    name: "Check against Engine",
+  });
+  const checkBar = checkBtn.closest(".db-engine-check-bar")!;
+  expect(checkBar.textContent).toContain(
+    "Compares vapor fraction, number of liquid phases and phase compositions, not duty, enthalpy or density.",
+  );
+  expect(container.textContent).not.toMatch(BANNED);
 });

@@ -52,6 +52,12 @@ export function CompoundPicker({
     [epcSaftOnly, setEpcSaftOnly] = useState(false);
   const [page, setPage] = useState<CompoundsPage | null>(),
     [open, setOpen] = useState("");
+  const [prevEpcSaft, setPrevEpcSaft] = useState(epcSaft);
+  if (prevEpcSaft !== epcSaft) {
+    setPrevEpcSaft(epcSaft);
+    setOffset(0);
+    if (family === "reference") setFamily("");
+  }
   const filterEpcSaft = Boolean(epcSaft && epcSaftOnly);
   const references =
     helmholtzOnly || (!filterEpcSaft && family === "reference");
@@ -205,13 +211,13 @@ export function CompoundPicker({
                         <td>{data?.cas ?? "—"}</td>
                         <td>
                           <div className="db-tags">
-                            <span className="db-tag">
-                              {!data
-                                ? "Reference fluid"
-                                : data.liquid_data
-                                  ? "Liquid data"
-                                  : "Gas only"}
-                            </span>
+                            {!data ? (
+                              <span className="db-tag">Reference fluid</span>
+                            ) : !epcSaft ? (
+                              <span className="db-tag">
+                                {data.liquid_data ? "Liquid data" : "Gas only"}
+                              </span>
+                            ) : null}
                             {data &&
                               (data.epc_saft_data ? (
                                 <span

@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   getCompound,
   getInfo,
   listPackages,
   type DatabankPackagesResponse,
   type MethodInfo,
+  type PackageSpec,
+  type SourceInfo,
 } from "../../api/databank";
 import { EngineVerification } from "../databank/EngineVerification";
 import { PackageEditor, type ExistingPackage } from "../databank/PackageEditor";
@@ -40,27 +42,37 @@ function equation(reaction: ReactionInfo) {
 export default function CompoundsView() {
   const rev = useStudioStore((s) => s.rev);
   const manifest = useStudioStore((s) => s.manifest);
-  const [managedState, setManagedState] = useState<{
-    forRev: number;
-    data: DatabankPackagesResponse;
-  }>();
+  const [managedState, setManagedState] = useState<
+    | { forRev: number; status: "loaded"; data: DatabankPackagesResponse }
+    | { forRev: number; status: "error" }
+  >();
   const [epcSaftMethod, setEpcSaftMethod] = useState<MethodInfo>();
+  const [sources, setSources] = useState<SourceInfo[]>([]);
   const [names, setNames] = useState(new Map<string, string>());
   const [editor, setEditor] = useState<ExistingPackage | null>();
   useEffect(() => {
     const c = new AbortController();
     listPackages(c.signal)
       .then((data) => {
-        if (!c.signal.aborted) setManagedState({ forRev: rev, data });
+        if (!c.signal.aborted)
+          setManagedState({ forRev: rev, status: "loaded", data });
       })
       .catch(() => {
-        if (!c.signal.aborted) setManagedState(undefined);
+        if (!c.signal.aborted)
+          setManagedState({ forRev: rev, status: "error" });
       });
     return () => c.abort();
   }, [rev, editor]);
 
-  const editable =
-    managedState?.forRev === rev ? managedState.data.packages : [];
+  const managedStatus =
+    managedState?.forRev === rev ? managedState.status : "loading";
+  const editable = useMemo(
+    () =>
+      managedState?.forRev === rev && managedState.status === "loaded"
+        ? managedState.data.packages
+        : [],
+    [managedState, rev],
+  );
   const packages = manifest?.property_packages ?? [];
   const hasEpcSaft =
     packages.some((p) => p.provenance != null) ||
@@ -85,12 +97,17 @@ export default function CompoundsView() {
             .filter((f) => fluids.has(f.id))
             .forEach(remember);
           setEpcSaftMethod(info.methods.find((m) => m.id === "epc_saft"));
+          setSources(info.sources ?? []);
         })
         .catch(() => {
-          if (!c.signal.aborted) setEpcSaftMethod(undefined);
+          if (!c.signal.aborted) {
+            setEpcSaftMethod(undefined);
+            setSources([]);
+          }
         });
     } else {
       setEpcSaftMethod(undefined);
+      setSources([]);
     }
     for (const id of ids) {
       getCompound(id, c.signal)
@@ -98,7 +115,16 @@ export default function CompoundsView() {
         .catch(() => {});
     }
     return () => c.abort();
-  }, [managedState, rev, hasEpcSaft]);
+  }, [editable, rev, hasEpcSaft]);
+
+  const epcSaftSpecs = useMemo(
+    () =>
+      new Map<string, PackageSpec>(
+        editable.map((item) => [item.name, item.spec]),
+      ),
+    [editable],
+  );
+  const nameOf = (id: string) => names.get(id) ?? componentLabel(id);
 
   const displayEquation = (pkg: PropertyPackageInfo, code?: string | null) => {
     const method = editable.find((item) => item.name === pkg.name)?.spec.method;
@@ -201,6 +227,10 @@ export default function CompoundsView() {
           <EngineVerification
             packages={epcSaftPackages}
             epcSaftMethod={epcSaftMethod}
+            specs={epcSaftSpecs}
+            specsStatus={managedStatus}
+            sources={sources}
+            nameOf={nameOf}
           />
           <h3>Compounds</h3>
           <div className="db-scroll">
