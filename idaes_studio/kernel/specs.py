@@ -62,7 +62,8 @@ class _Overrides:
     objective: bool = False
     dual: bool = False
     hook_expr: object = None
-    unscaled: bool = False
+    # Limit violations that custom_scaling waits for. Empty once it has run.
+    unscaled: list = field(default_factory=list)
 
 
 def _variable(model, name):
@@ -106,7 +107,7 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
                 if not obj.fixed:
                     free[path] = obj.value
     _restore(model, old)
-    state = _Overrides(hook_expr=old.hook_expr, unscaled=initial or old.unscaled)
+    state = _Overrides(hook_expr=old.hook_expr)
     model._studio_overrides = state
     for spec in doc.specs:
         if spec.op == "scale_spec":
@@ -132,9 +133,10 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
     # Scale once, before any inequality is added. A hook may evaluate the whole
     # model, which Pyomo refuses while a variable is fixed outside its limits, so
     # wait for the correction instead of refusing to open the project.
-    if hooks and state.unscaled and not limit_warnings(model, doc):
-        model._studio_tracker.run(model, hooks.custom_scaling)
-        state.unscaled = False
+    if hooks and hooks.custom_scaling and (initial or old.unscaled):
+        state.unscaled = limit_warnings(model, doc)
+        if not state.unscaled:
+            model._studio_tracker.run(model, hooks.custom_scaling)
     if doc.mode == "optimize":
         _optimize(model, doc.optimization, hooks, state)
     for path, value in free.items():
@@ -209,6 +211,16 @@ def limit_warnings(model, doc):
             f"{side} its {kind} limit of {limit:.12g}{units}."
         )
     return warnings
+
+
+def require_scaled(model):
+    """Refuse to solve while custom_scaling waits for a value to be corrected."""
+    overrides = getattr(model, "_studio_overrides", None)
+    if overrides and overrides.unscaled:
+        raise ValueError(
+            " ".join(overrides.unscaled)
+            + " The model cannot be scaled or solved until this is corrected."
+        )
 
 
 def detect_spec_drift(model, doc):

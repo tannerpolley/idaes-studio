@@ -282,15 +282,22 @@ class KernelSession:
         before = model_dof(self.model)
         summary = {"ops": [op.op for op in request.ops], "rebuilt": structural}
         model = self.model
+        unscaled = model._studio_overrides.unscaled
         checkpoint = capture_checkpoint(model) if change else None
         if structural:
             try:
                 model = build_model(
                     doc, self.project_dir, hooks=self.model._studio_hooks
                 )
-                summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
+                # Values from before scaling must not replace the hook's start.
+                if not unscaled or model._studio_overrides.unscaled:
+                    summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
             except Exception as exc:
                 raise _Fault("BUILD_ERROR", str(exc)) from exc
+        elif change and unscaled:
+            # This edit may run custom_scaling, which can rewrite constraints.
+            # A checkpoint cannot undo that, so edit a detached copy.
+            model = model.clone()
         undo = (
             _transaction(model, checkpoint, rollback_only=request.dry_run)
             if change and model is self.model
@@ -306,7 +313,12 @@ class KernelSession:
                 apply_specs(model, doc, changed_values=values)
             after = model_dof(model)
             # Moving equipment must not repeat a warning about a specification.
-            warnings = limit_warnings(model, doc) if change else []
+            # A released decision no longer warns but can still hold scaling back.
+            warnings = []
+            if change:
+                warnings += model._studio_overrides.unscaled or limit_warnings(
+                    model, doc
+                )
             if after < 0 or (doc.mode == "simulate" and after):
                 warnings.append(
                     f"Model has {after} degrees of freedom in {doc.mode} mode"
@@ -331,8 +343,10 @@ class KernelSession:
                     "update_solver_config",
                     "update_init_config",
                 }
-                values_changed = structural or any(
-                    op.op not in _INCREMENTAL_SAFE_OPS for op in request.ops
+                values_changed = (
+                    structural
+                    or bool(unscaled)
+                    or any(op.op not in _INCREMENTAL_SAFE_OPS for op in request.ops)
                 )
                 cache = self._capture(
                     model,

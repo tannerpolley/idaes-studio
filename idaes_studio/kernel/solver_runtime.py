@@ -31,6 +31,7 @@ from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
 from idaes_studio.contracts.mcp_io import SolveRunRecord
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
+from idaes_studio.kernel.specs import require_scaled
 
 
 class _Interrupted(Exception):
@@ -233,6 +234,7 @@ class SolverRuntime:
         error = before = None
         try:
             try:
+                require_scaled(m)
                 before = capture_checkpoint(m)
                 status = (
                     operation(self)
