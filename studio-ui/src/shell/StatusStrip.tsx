@@ -1,5 +1,6 @@
 import {
   Check,
+  CircleDashed,
   History,
   LoaderCircle,
   Pencil,
@@ -8,13 +9,17 @@ import {
 } from "lucide-react";
 import * as commands from "../state/commands";
 import {
+  activeRestoredSnapshot,
   isEmptyFlowsheet,
+  isFullySpecified,
   isLocked,
   isStale,
+  isUnverified,
   setStudio,
   useStudioStore,
   type StudioState,
 } from "../state/studioStore";
+import { label } from "../utils/engineeringFormat";
 import { failureHeadline, solveSummary, stageLabel } from "../utils/solve";
 import { runAction } from "./MenuBar";
 
@@ -25,6 +30,8 @@ type Strip = {
   hint?: string;
   action?: () => unknown;
   disabled?: boolean;
+  /** Offers saved snapshots next to the main action. */
+  snapshots?: boolean;
 };
 
 function running(s: StudioState) {
@@ -105,6 +112,29 @@ function current(s: StudioState): Strip | null {
       action: () =>
         setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" }),
     };
+  if (isUnverified(s)) {
+    const snapshot = activeRestoredSnapshot(s);
+    const ready = isFullySpecified(s);
+    const next = ready ? "Run to calculate results" : "Open Diagnostics";
+    return {
+      tone: "stale",
+      Icon: CircleDashed,
+      text: snapshot
+        ? "Snapshot restored · not verified"
+        : "Not solved · " +
+          (ready
+            ? "initial values"
+            : s.projection!.dof > 0
+              ? "specifications needed"
+              : "overconstrained"),
+      hint: snapshot ? `Restored “${label(snapshot.name)}”. ${next}` : next,
+      action: ready
+        ? () => runAction(commands.solve)
+        : () => commands.openResults("Diagnostics"),
+      disabled: ready && isLocked(s),
+      snapshots: true,
+    };
+  }
   return null;
 }
 
@@ -135,6 +165,15 @@ export function StatusStrip() {
             {body}
           </span>
         ))}
+      {strip?.snapshots && (
+        <button
+          className="snapshots-link"
+          title="Open saved snapshots"
+          onClick={() => setStudio({ leftRailOpen: true, leftRailTab: "Snapshots" })}
+        >
+          Snapshots
+        </button>
+      )}
     </div>
   );
 }

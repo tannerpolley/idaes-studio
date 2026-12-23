@@ -15,6 +15,7 @@ import {
   qualified,
   unitName,
 } from "../utils/engineeringFormat";
+import { valueSystem } from "../utils/specs";
 import {
   Dual,
   extra,
@@ -78,6 +79,7 @@ function Page() {
       {controls}
       {variables.map((v) => {
         const dual = extra(data ?? null, "variable_duals", v.name);
+        const system = valueSystem(v.name, v.units, unitSystem);
         const status = v.fixed ? "Specified" : "Calculated";
         const bound =
           v.active_bound === "both"
@@ -98,7 +100,7 @@ function Page() {
               <VariableValue
                 value={v.value}
                 units={v.units}
-                system={unitSystem}
+                system={system}
               />{" "}
               <span className="inspection-status">{bound ?? status}</span>
             </summary>
@@ -109,7 +111,7 @@ function Page() {
                 <VariableValue
                   value={v.value}
                   units={v.units}
-                  system={unitSystem}
+                  system={system}
                 />
               </dd>
               <dt>Lower limit</dt>
@@ -120,7 +122,7 @@ function Page() {
                   <VariableValue
                     value={v.lb}
                     units={v.units}
-                    system={unitSystem}
+                    system={system}
                   />
                 )}
               </dd>
@@ -132,7 +134,7 @@ function Page() {
                   <VariableValue
                     value={v.ub}
                     units={v.units}
-                    system={unitSystem}
+                    system={system}
                   />
                 )}
               </dd>

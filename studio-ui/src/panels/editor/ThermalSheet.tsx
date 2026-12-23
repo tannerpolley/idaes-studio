@@ -4,6 +4,8 @@ import { formatUnitName, label } from "../../utils/engineeringFormat";
 import { formatQuantity, type UnitSystem } from "../../utils/unitSystem";
 import { openRef, runNoticeAction } from "../../state/navigation";
 import { isStale, setStudio, useStudioStore } from "../../state/studioStore";
+import { ResultsNotice } from "../workspace/ResultsNotice";
+import { resultsNote } from "../workspace/StreamTable";
 
 const kpiLabels: Record<string, string> = {
   T: "Temperature",
@@ -77,6 +79,7 @@ function formatKpiValue(
 export default function ThermalSheet() {
   const { unit, arc, energy, duties, model, system } = useSelection();
   const stale = useStudioStore(isStale);
+  const outdated = useStudioStore((s) => isStale(s) || !!resultsNote(s));
   const hasSolved = useStudioStore(
     (s) =>
       s.resultsRev != null ||
@@ -93,11 +96,13 @@ export default function ThermalSheet() {
     <div className="stale-notice" role="status">
       Results out of date — edited since last solve
     </div>
-  ) : null;
+  ) : (
+    <ResultsNotice />
+  );
 
   if (arc)
     return (
-      <div className={"sp property-sheet" + (stale ? " is-stale" : "")}>
+      <div className="sp property-sheet" data-outdated={outdated}>
         {staleNotice}
         {["enth_mol", "enth_mass", "flow_mass", "flow_mol"].map((k) => (
           <div className="property-row" key={k}>
@@ -130,7 +135,7 @@ export default function ThermalSheet() {
   const ocCount = overlay?.oc?.length ?? 0;
 
   return (
-    <div className={"sp property-sheet" + (stale ? " is-stale" : "")}>
+    <div className="sp property-sheet" data-outdated={outdated}>
       {staleNotice}
       <h3>{energy ? "Current Value" : "Energy Streams"}</h3>
       <div className="duty-list">

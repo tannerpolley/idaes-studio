@@ -531,6 +531,10 @@ details button {
   gap: 1em;
   color: var(--muted);
 }
+.stream-callout em {
+  font-style: normal;
+  color: var(--uc);
+}
 .canvas:has(.stream-popover) .stream-callout {
   display: none;
 }

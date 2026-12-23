@@ -157,6 +157,10 @@
 .status-strip .ok svg {
   color: var(--ok);
 }
+.status-strip .snapshots-link {
+  flex: none;
+  border-color: var(--border);
+}
 .status-strip button:enabled:hover {
   color: var(--text);
 }
