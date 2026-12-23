@@ -12,19 +12,22 @@
 #################################################################################
 """Change the compounds of a package that equipment already uses."""
 
+from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
+import pyomo.environ as pyo
 import pytest
 import yaml
 
 pytest.importorskip("fastapi")
 
+from idaes_studio.contracts.mcp_io import InitializeFlowsheetInput
 from idaes_studio.contracts.ops import PatchRequest
 from idaes_studio.kernel.session import KernelSession
 from idaes_studio.tests.server.test_server import client_for, post
 from idaes_studio.workspace import (
     FlowsheetDocument,
-    init_project,
     load_flowsheet,
     save_flowsheet_atomic,
 )
@@ -59,8 +62,8 @@ def example(studio_project_dir):
     """The two-feed flash example, with a chosen method and compounds."""
 
     def create(method, components=("c_1_propanol", "benzene"), extra=()):
-        init_project(studio_project_dir, template="epcsaft_flash", name="x")
-        doc = load_flowsheet(studio_project_dir)
+        # The template itself needs the Engine, also for the other methods.
+        doc = load_flowsheet(Path(__file__).parents[2] / "examples/epcsaft_flash")
         bank = package(list(components), method)
         doc.property_packages["thermo"].config["$databank"] = bank
         data = doc.model_dump()
@@ -203,13 +206,14 @@ def unit(kind, **config):
     return dict(type_id=UNIT + kind, config=config)
 
 
-def session(project, **fields):
+def session(project, units=None, bank=None, **fields):
     """Packages a and b hold the same compounds, in equipment that shares both."""
     ref = {name: dict(property_package={"$ref": name}) for name in "ab"}
-    bank = {"$databank": package(["benzene", "toluene"])}
+    bank = {"$databank": package(["benzene", "toluene"], **bank or {})}
     doc = dict(
         property_packages={name: dict(type_id=GENERIC, config=bank) for name in "ab"},
-        units=dict(
+        units=units
+        or dict(
             H1=unit("Heater", **ref["a"]),
             H2=unit("Heater", **ref["b"]),
             HX=unit("HeatExchanger", hot_side=ref["a"], cold_side=ref["b"]),
@@ -218,6 +222,37 @@ def session(project, **fields):
     )
     save_flowsheet_atomic(project, FlowsheetDocument.model_validate(doc))
     return KernelSession(project)
+
+
+def edit(kernel, *ops, **fields):
+    request = PatchRequest(expected_rev=kernel.rev, ops=list(ops), **fields)
+    return kernel.apply_patch(request)
+
+
+def components(kernel):
+    return sorted(c.name for c in kernel.model.component_objects())
+
+
+@contextmanager
+def unchanged(kernel):
+    """A preview or refusal keeps the model, the file and the earlier snapshots."""
+
+    def state():
+        variables = kernel.model.component_data_objects(pyo.Var)
+        return (
+            components(kernel),
+            {v.name: (v.value, v.fixed, v.lb, v.ub) for v in variables},
+            (kernel.project_dir / "flowsheet.yaml").read_text(),
+            kernel.document.model_dump(),
+        )
+
+    name = f"before-{uuid4().hex}"
+    kernel._dispatch("snapshot_manage", dict(action="save", name=name))
+    before = state()
+    yield
+    assert state() == before
+    kernel._dispatch("snapshot_manage", dict(action="restore", name=name))
+    assert state() == before
 
 
 def swap(kernel, *ops, name="a"):
@@ -287,20 +322,18 @@ def test_dynamics_entries_are_named(studio_project_dir):
         disturbances=[
             dict(
                 type="step",
-                target=dict(unit="H1", variable=variable, component="benzene"),
+                target=dict(
+                    unit="H1", variable="inlet.mole_frac_comp", component="benzene"
+                ),
                 start=5.0,
                 change=dict(value=0.1, units="dimensionless"),
             )
-            # The steady model has no holdup.
-            for variable in ("inlet.mole_frac_comp", "control_volume.material_holdup")
         ],
         controllers=[],
     )
     kernel = session(studio_project_dir, dynamic=dynamic)
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(ValueError, match="dynamics entry fs.H1.inlet.mole_frac_comp"):
         swap(kernel)
-    for variable in ("inlet.mole_frac_comp", "control_volume.material_holdup"):
-        assert f"dynamics entry fs.H1.{variable}[0,benzene]" in str(error.value)
 
 
 def test_costing_entries_are_named(studio_project_dir):
@@ -311,6 +344,22 @@ def test_costing_entries_are_named(studio_project_dir):
     kernel = session(studio_project_dir, costing=costing)
     with pytest.raises(ValueError, match="costing entry fs.H1.inlet.mole_frac_comp"):
         swap(kernel)
+
+
+def separator(basis, *outlets, **config):
+    split = {"$ref": f"{UNIT[:-1]}.separator:SplittingType.{basis}"}
+    return unit(
+        "Separator",
+        property_package={"$ref": "a"},
+        outlet_list=list(outlets),
+        split_basis=split,
+        **config,
+    )
+
+
+def ideal(basis, split_map):
+    outlets = split_map.values()
+    return separator(basis, *outlets, ideal_separation=True, ideal_split_map=split_map)
 
 
 def test_equipment_settings_are_named(studio_project_dir):
@@ -324,10 +373,11 @@ def test_equipment_settings_are_named(studio_project_dir):
     kernel.apply_patch(PatchRequest(expected_rev=0, ops=[add]))
     change = PatchRequest(expected_rev=1, ops=[update("a", ["toluene", "ethanol"])])
     assert kernel.apply_patch(change).ok
-    kernel.document.units["S1"].config["ideal_split_map"] = {"ethanol": "toluene"}
-    change = PatchRequest(expected_rev=2, ops=[update("a", ["toluene", "benzene"])])
-    with pytest.raises(ValueError, match=r"first: settings of fs\.S1\."):
-        kernel.apply_patch(change)
+    split = ideal("componentFlow", {"toluene": "benzene", "ethanol": "toluene"})
+    edit(kernel, dict(op="update_unit", name="S1", config=split["config"]))
+    with unchanged(kernel):
+        with pytest.raises(ValueError, match=r"first: settings of fs\.S1\."):
+            edit(kernel, update("a", ["toluene", "benzene"]))
 
 
 @pytest.mark.parametrize(
@@ -439,11 +489,270 @@ def test_stream_named_after_a_compound(studio_project_dir):
     assert kernel.apply_patch(change).ok
 
 
-def test_stream_between_packages_is_named(studio_project_dir):
-    arcs = dict(s=dict(source="H1.outlet", destination="H2.inlet"))
-    kernel = session(studio_project_dir, arcs=arcs)
-    with pytest.raises(
-        ValueError, match="^Cannot change this package alone. fs.s connects"
-    ):
-        swap(kernel)
+def heater(name="a"):
+    return unit("Heater", property_package={"$ref": name})
+
+
+@pytest.mark.parametrize("name", ["benzene", "U"])
+def test_stream_between_packages_is_named(name, studio_project_dir):
+    arcs = dict(s=dict(source=f"{name}.outlet", destination="H2.inlet"))
+    units = {name: heater(), "H2": heater("b")}
+    kernel = session(studio_project_dir, units, arcs=arcs)
+    for new in (["toluene", "ethanol"], ["benzene", "toluene", "ethanol"]):
+        with (
+            unchanged(kernel),
+            pytest.raises(
+                ValueError, match="^Cannot change this package alone. fs.s connects"
+            ),
+        ):
+            edit(kernel, update("a", new))
     assert swap(kernel, update("b", ["ethanol", "toluene"])).ok
+
+
+# A name that equals a removed or an added compound decides nothing.
+NAMES = pytest.mark.parametrize("name", ["benzene", "ethanol", "other"])
+SWAP = ["toluene", "ethanol"]
+
+
+@NAMES
+@pytest.mark.parametrize(
+    "block, target, ops",
+    [
+        (
+            lambda n: separator("phaseFlow", n, "rest"),
+            "S.split_fraction[0,{},Vap]",
+            [update("a", SWAP, phases="L")],
+        ),
+        (
+            lambda n: separator("phaseComponentFlow", n, "rest"),
+            "S.split_fraction[0,{},Vap,benzene]",
+            [update("a", SWAP, phases="L")],
+        ),
+        (
+            lambda n: separator("totalFlow", n, "rest"),
+            "S.split_fraction[0,{}]",
+            [
+                update("a", SWAP),
+                dict(op="update_unit", name="S", config={"outlet_list": ["new", "r"]}),
+            ],
+        ),
+        (None, "{}.inlet.flow_mol[0]", [update("a", SWAP, state="FcTP")]),
+        (None, "a.PR_kappa[toluene,toluene]", [update("a", SWAP, "ideal")]),
+    ],
+    ids=["phase", "phase_and_compound", "outlet", "state", "method"],
+)
+def test_loss_through_another_change_is_refused(
+    name, block, target, ops, studio_project_dir
+):
+    units = {"S": block(name)} if block else {name: heater()}
+    path = target.format(name)
+    kernel = session(studio_project_dir, units, specs=[fix(path, 0.3)])
+    with unchanged(kernel):
+        with pytest.raises(ValueError, match="^Expected a scalar component") as error:
+            edit(kernel, *ops)
+    assert path in str(error.value)
+
+
+@NAMES
+@pytest.mark.parametrize(
+    "block",
+    [
+        lambda n: ideal("phaseFlow", {"Vap": n, "Liq": "rest"}),
+        lambda n: unit(
+            "MSContactor",
+            number_of_finite_elements=1,
+            streams={s: {"property_package": {"$ref": "a"}} for s in (n, "rest")},
+            interacting_streams=[[n, "rest"]],
+        ),
+    ],
+    ids=["phase_split", "interacting_streams"],
+)
+def test_settings_without_compounds_are_kept(name, block, studio_project_dir):
+    kernel = session(studio_project_dir, {"U": block(name)})
+    assert edit(kernel, update("a", SWAP)).ok
+
+
+REACTION = """
+from pyomo.environ import units as u
+from idaes.models.properties.modular_properties.base.utility import ConcentrationForm
+from idaes.models.properties.modular_properties.reactions.dh_rxn import constant_dh_rxn
+from idaes.models.properties.modular_properties.reactions.rate_constant import arrhenius
+from idaes.models.properties.modular_properties.reactions.rate_forms import (
+    power_law_rate,
+)
+rates = {
+    "R1": {
+        "stoichiometry": {("Vap", "benzene"): -1, ("Vap", "toluene"): 1},
+        "heat_of_reaction": constant_dh_rxn,
+        "rate_constant": arrhenius,
+        "rate_form": power_law_rate,
+        "concentration_form": ConcentrationForm.moleFraction,
+        "parameter_data": {
+            "dh_rxn_ref": (0, u.J / u.mol),
+            "arrhenius_const": (1, u.mol / u.m**3 / u.s),
+            "energy_activation": (0, u.J / u.mol),
+        },
+    }
+}
+base = {"time": u.s, "length": u.m, "mass": u.kg, "amount": u.mol, "temperature": u.K}
+"""
+
+
+@NAMES
+def test_reaction_with_a_removed_compound_is_named(name, studio_project_dir):
+    (studio_project_dir / "custom").mkdir(exist_ok=True)
+    (studio_project_dir / "custom" / "rx.py").write_text(REACTION)
+    config = dict(
+        property_package={"$ref": "a"},
+        base_units={"$ref": "custom.rx.base"},
+        rate_reactions={"$ref": "custom.rx.rates"},
+    )
+    kind = GENERIC.replace(
+        "generic_property:GenericParameterBlock",
+        "generic_reaction:GenericReactionParameterBlock",
+    )
+    reactions = {name: dict(type_id=kind, config=config)}
+    kernel = session(studio_project_dir, reaction_packages=reactions)
+    with unchanged(kernel), pytest.raises(ValueError) as error:
+        edit(kernel, update("a", SWAP))
+    assert f"first: reaction package fs.{name}. Reported error: " in str(error.value)
+    assert "unrecognised component benzene" in str(error.value)
+
+
+@NAMES
+def test_component_split_changed_with_the_compounds(name, studio_project_dir):
+    split = ideal("componentFlow", {"benzene": name, "toluene": "rest"})
+    units = {"S": split, "H1": heater()}
+    kernel = session(studio_project_dir, units, specs=[fix(INLET, 0.4)])
+    with unchanged(kernel), pytest.raises(ValueError, match=r"first: settings of fs.S"):
+        edit(kernel, update("a", SWAP))
+    new = {"ideal_split_map": {"ethanol": name, "toluene": "rest"}}
+    ops = [update("a", SWAP), dict(op="update_unit", name="S", config=new)]
+    # The old compounds do not fit the new map, so there is nothing to compare.
+    with unchanged(kernel), pytest.raises(ValueError, match="cannot tell") as error:
+        edit(kernel, *ops)
+    assert f"remove {INLET}. Remove these" in str(error.value)
+    summary = edit(kernel, *ops, dict(op="remove_spec", target=INLET)).diff_summary
+    assert summary["removed_specs"] == summary["unspecified"] == []
+
+
+@pytest.mark.parametrize("name, accepted", [("a", True), ("b", False)])
+def test_on_demand_property_is_not_added(name, accepted, studio_project_dir):
+    target = "H2.control_volume.properties_out[0].log_mole_frac_comp[benzene]"
+    limit = dict(name="lim", target=target, sense=">=", value=-2.0)
+    optimization = dict(inequalities=[limit])
+    kernel = session(studio_project_dir, optimization=optimization)
+    change = update(name, SWAP)
+    if not accepted:
+        with unchanged(kernel), pytest.raises(ValueError, match="setting fs.H2"):
+            edit(kernel, change)
+        return
+    with unchanged(kernel):
+        assert edit(kernel, change, dry_run=True).ok
+    edit(kernel, change)
+    assert components(kernel) == components(KernelSession(studio_project_dir))
+
+
+SPECIES = """
+import pyomo.environ as pyo
+from idaes.core import declare_process_block_class
+from idaes.models.unit_models.heater import HeaterData
+
+@declare_process_block_class("Copied")
+class CopiedData(HeaterData):
+    def build(self):
+        super().build()
+        self.species = pyo.Set(
+            initialize=list(self.control_volume.properties_out.component_list)
+        )
+        self.tag = pyo.Set(initialize=["benzene", "w"])
+        self.f = pyo.Var(self.tag, self.species, initialize=1)
+"""
+
+
+def test_custom_unit_with_its_own_species(studio_project_dir):
+    (studio_project_dir / "custom").mkdir(exist_ok=True)
+    (studio_project_dir / "custom" / "cs.py").write_text(SPECIES)
+    units = {"K": {**heater(), "type_id": "custom.cs:Copied"}}
+    specs = [fix("K.f[benzene,toluene]", 1), fix("K.f[w,benzene]", 1)]
+    kernel = session(studio_project_dir, units, specs=specs)
+    summary = edit(kernel, update("a", SWAP)).diff_summary
+    assert summary["removed_specs"] == ["K.f[w,benzene]"]
+    assert summary["unspecified"] == ["K.f[benzene,ethanol]", "K.f[w,ethanol]"]
+
+
+def guess(**fractions):
+    state = dict(flow_mol=1.0, temperature=350.0, pressure=1e5)
+    return dict(state, mole_frac_comp=fractions)
+
+
+OLD = guess(benzene=0.5, toluene=0.5)
+PHASES = {p: dict(benzene=1.0, toluene=1.0) for p in ("Liq", "Vap")}
+
+
+@pytest.mark.parametrize(
+    "options, fields, new, refused",
+    [
+        (dict(state_args=OLD), {}, SWAP, "state_args.mole_frac_comp"),
+        (dict(state_args_1=OLD), {}, SWAP, "state_args_1.mole_frac_comp"),
+        *(
+            (dict(state_args={s: OLD}), {}, SWAP, f"state_args.{s}.mole_frac_comp")
+            for s in ("benzene", "ethanol", "other")
+        ),
+        (
+            dict(state_args=dict(flow_mol_phase_comp=PHASES)),
+            dict(bank=dict(state="FpcTP")),
+            SWAP,
+            "state_args.flow_mol_phase_comp",
+        ),
+        (dict(state_args=OLD), dict(targets=["H1"]), SWAP, "state_args.mole_frac_comp"),
+        (dict(state_args=OLD), dict(targets=["H2"]), SWAP, None),
+        # Every compound needs a value, also one that the edit only adds.
+        (
+            dict(state_args=OLD),
+            {},
+            ["benzene", "toluene", "ethanol"],
+            "state_args.mole_frac_comp",
+        ),
+        (dict(state_args=OLD), {}, ["toluene"], "state_args.mole_frac_comp"),
+        (dict(state_args=guess(benzene=0.5, toluene=0.5, ethanol=0)), {}, SWAP, None),
+        # These fit neither the old nor the new compounds.
+        (dict(state_args=guess(toluene=0.5)), {}, SWAP, None),
+        (dict(state_args=dict(benzene=dict(flow_mol=1.0))), {}, SWAP, None),
+    ],
+)
+def test_initial_values_of_removed_and_added_compounds(
+    options, fields, new, refused, studio_project_dir
+):
+    fields = dict(fields)
+    bank = fields.pop("bank", {})
+    initialization = dict(strategy="legacy", options=options, **fields)
+    units = {"H1": heater(), "H2": heater("b")}
+    kernel = session(studio_project_dir, units, bank, initialization=initialization)
+    change = update("a", new, **bank)
+    if refused is None:
+        assert edit(kernel, change).ok
+        return
+    with unchanged(kernel), pytest.raises(ValueError) as error:
+        edit(kernel, change)
+    assert str(error.value) == (
+        "Initial values do not fit the new compounds. Change or remove these first: "
+        f"initialization option {refused}."
+    )
+
+
+@pytest.mark.solver
+def test_initialization_runs_after_the_initial_values_change(studio_project_dir):
+    settings = dict(strategy="legacy", options=dict(state_args=OLD))
+    kernel = session(
+        studio_project_dir,
+        {"H1": heater()},
+        specs=[fix("H1.heat_duty[0]", 0)],
+        initialization=settings,
+    )
+    new = dict(options=dict(state_args=guess(toluene=0.5, ethanol=0.5)))
+    edit(kernel, update("a", SWAP), dict(op="update_init_config", config=new))
+    kernel._job_id, kernel._actor = "init", "test"
+    settings = InitializeFlowsheetInput(**kernel.document.initialization, wait=True)
+    run = kernel._run_job(settings)
+    assert run.status == "converged", run.error

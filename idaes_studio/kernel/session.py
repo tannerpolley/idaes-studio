@@ -52,7 +52,7 @@ from idaes_studio.workspace import (
 from idaes_studio.databank.epcsaft_store import property_engines, register_library
 from idaes_studio.workspace.project import project_path
 
-from .builder import build_model
+from .builder import build_model, build_structure
 from .checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
@@ -87,7 +87,7 @@ class _Fault(ValueError):
         self.code = code
 
 
-def _edit(doc, ops, model):
+def _edit(doc, ops):
     """Edit detached JSON. Validate the complete batch before touching Pyomo."""
     data = doc.model_dump()
     opt = data["optimization"]
@@ -148,9 +148,7 @@ def _edit(doc, ops, model):
             parent[field] = retained
         else:
             data["specs"].append(op.model_dump())
-    change = CompoundChange(model, doc, data)
-    change.check()
-    return FlowsheetDocument.model_validate(data), structural, change
+    return FlowsheetDocument.model_validate(data), structural
 
 
 @contextmanager
@@ -276,7 +274,8 @@ class KernelSession:
                 "REV_CONFLICT",
                 f"Expected revision {request.expected_rev}, current {self.rev}",
             )
-        doc, structural, compounds = _edit(self.document, request.ops, self.model)
+        doc, structural = _edit(self.document, request.ops)
+        compounds = CompoundChange(self.document, doc)
         change = structural or any(op.op not in _SETTINGS for op in request.ops)
         rev, seq = self.rev + int(not layout), self.state_seq + int(change)
         struct_hash = compute_struct_hash(doc, self._signature)
@@ -285,13 +284,13 @@ class KernelSession:
         model = self.model
         checkpoint = capture_checkpoint(model) if change else None
         if structural:
+            hooks = self.model._studio_hooks
             try:
-                model = build_model(
-                    doc,
-                    self.project_dir,
-                    hooks=self.model._studio_hooks,
-                    before_specs=compounds.apply if compounds.changes else None,
-                )
+                if compounds.changes:
+                    compounds.apply(
+                        lambda d: build_structure(d, self.project_dir, hooks=hooks)
+                    )
+                model = build_model(doc, self.project_dir, hooks=hooks)
                 summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
                 model._studio_solved = self.model._studio_solved
             except CompoundInUse:
@@ -319,9 +318,7 @@ class KernelSession:
                 )
             if compounds.changes:
                 summary["removed_specs"] = compounds.removed
-                summary["unspecified"] = (
-                    compounds.unspecified(model) if after > 0 else []
-                )
+                summary["unspecified"] = compounds.unspecified if after > 0 else []
             result = PatchResult(
                 ok=True,
                 rev=self.rev if request.dry_run else rev,
@@ -370,8 +367,10 @@ class KernelSession:
         namespace = {"m": model, "model": model, "fs": model.fs, "pyo": pyo}
         stdout, stderr = StringIO(), StringIO()
         try:
-            with redirect_stdout(stdout), redirect_stderr(stderr), _deadline(
-                request.timeout_s
+            with (
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+                _deadline(request.timeout_s),
             ):
                 exec(compile(request.code, "<kernel>", "exec"), namespace)
         finally:

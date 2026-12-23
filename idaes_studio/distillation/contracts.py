@@ -242,7 +242,7 @@ def validate_columns(doc):
             raise ValueError("Product specs must replace distinct ratios")
         for s in specs:
             if bank and s.component not in bank.get("components", []):
-                raise ValueError("Unknown product component")
+                raise ValueError(f"Unknown product component in {name}")
             part = "condenser" if s.replaces == "reflux_ratio" else "reboiler"
             if f"{name}.{part}.{s.replaces}" in fixed:
                 raise ValueError(f"Cannot replace fixed {s.replaces}")
