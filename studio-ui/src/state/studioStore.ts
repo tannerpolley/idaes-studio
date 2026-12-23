@@ -291,7 +291,9 @@ function applyFinish(s: StudioState, e: SolveFinished): StudioState {
     next.error = parsedError?.text ?? null;
     next.errorAction = "diagnostics";
   } else {
-    // cancelled or timeout: kernel restores previous values
+    // cancelled or timeout: kernel restores previous values. Null means they are
+    // not known to be solved; an older server leaves the field out.
+    if (e.results_rev !== undefined) next.resultsRev = e.results_rev;
     next.error = parsedError?.text ?? null;
     next.errorAction = null;
     next.notice = {

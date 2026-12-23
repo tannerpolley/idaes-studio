@@ -93,6 +93,8 @@ class StudioService:
         self._writer = asyncio.Lock()
         self._job = self.active_job = self.latest_run = None
         self._last_finished = None
+        # Revision at which the values now held last converged, if they did.
+        self._results_rev = None
         self._undo_stack = deque(maxlen=UNDO_DEPTH)
         self._redo_stack = deque(maxlen=UNDO_DEPTH)
         self._manifest = self._manifest_key = None
@@ -151,7 +153,7 @@ class StudioService:
         doc = load_flowsheet(self.project_dir) if edited else self.document
         if not edited:
             # New values at the same revision: the last outcome no longer applies.
-            self._last_finished = None
+            self._last_finished = self._results_rev = None
         changed = view.struct_hash != self._status["struct_hash"]
         self._publish(view, doc)
         if changed:
@@ -256,7 +258,7 @@ class StudioService:
                     rev=self.rev,
                 )
             if not req.dry_run and not layout:
-                previous = self.document, await self.supervisor.request("export_values")
+                previous = await self._history_entry()
             output = PatchResult.model_validate(
                 await self.supervisor.request("apply_patch", req.model_dump())
             )
@@ -282,6 +284,10 @@ class StudioService:
                 )
             return output
 
+    async def _history_entry(self):
+        values = await self.supervisor.request("export_values")
+        return self.document, values, self._results_rev
+
     async def undo(self, *, actor="human"):
         return await self._restore("undo", self._undo_stack, self._redo_stack, actor)
 
@@ -292,8 +298,8 @@ class StudioService:
         async with self._write():
             if not source:
                 raise StudioError("VALIDATION_ERROR", f"Nothing to {action}")
-            doc, values = source[-1]
-            current = self.document, await self.supervisor.request("export_values")
+            doc, values, results_rev = source[-1]
+            current = await self._history_entry()
             before = self._status["dof"]
             save_flowsheet_atomic(self.project_dir, doc)
             try:
@@ -301,6 +307,7 @@ class StudioService:
             except StudioError:
                 save_flowsheet_atomic(self.project_dir, self.document)
                 raise
+            self._results_rev = results_rev
             source.pop()
             destination.append(current)
             return PatchResult(
@@ -332,6 +339,9 @@ class StudioService:
             self._log(actor, "Workspace reload failed", error=exc.error.model_dump())
             raise
         self._example_id = None
+        if not report.loaded:
+            # None of the earlier values survived.
+            self._last_finished = self._results_rev = None
         self.loaded_fingerprint = code_fingerprint(self.project_dir)
         if not keep_history:
             self._undo_stack.clear()
@@ -418,7 +428,7 @@ class StudioService:
             except Exception as exc:
                 raise StudioError("BUILD_ERROR", str(exc)) from exc
             self._example_id = recipe.id
-            self.latest_run = self._last_finished = None
+            self.latest_run = self._last_finished = self._results_rev = None
             view = self.supervisor.projection
             solved = (
                 values is not None
@@ -428,12 +438,14 @@ class StudioService:
                 <= meta["max_residual"] * (1 + 1e-9) + 1e-12
             )
             if solved:
+                self._results_rev = self.rev
                 self._last_finished = self.hub.emit(
                     "solve_finished",
                     actor,
                     job_id=f"example:{recipe.id}",
                     status="converged",
                     error=None,
+                    results_rev=self._results_rev,
                 )
                 self._log(
                     actor,
@@ -564,6 +576,11 @@ class StudioService:
             response = output(job_id=job_id, status="failed", error=error)
         finally:
             self.active_job = None
+        # The kernel runs a job on a copy, so a stopped run leaves the values alone.
+        if response.status == "converged":
+            self._results_rev = self.rev
+        elif response.status not in ("cancelled", "timeout"):
+            self._results_rev = None
         self._last_finished = self.hub.emit(
             "solve_finished",
             actor,
@@ -571,6 +588,7 @@ class StudioService:
             status=response.status,
             error=response.error,
             kind=kind,
+            results_rev=self._results_rev,
             **facts,
         )
         self._log(actor, f"Job {response.status}", job_id=job_id)

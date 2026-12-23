@@ -120,7 +120,7 @@ class CostingFacade:
                 if operation != "save":
                     return result
                 path = s.project_dir / "flowsheet.yaml"
-                previous = await s.supervisor.request("export_values")
+                previous = await s._history_entry()
                 original = path.read_text(encoding="utf-8")
                 try:
                     disk = load_flowsheet(original)
@@ -135,11 +135,11 @@ class CostingFacade:
                 )
                 save_flowsheet_atomic(s.project_dir, updated)
                 try:
-                    await s._reload(False, actor, values=previous, keep_history=True)
+                    await s._reload(False, actor, values=previous[1], keep_history=True)
                 except BaseException:
                     atomic_write_text(path, original)
                     raise
-                s._undo_stack.append((document, previous))
+                s._undo_stack.append(previous)
                 s._redo_stack.clear()
                 return Saved(
                     rev=s.rev, state_seq=s.state_seq, costing=s.document.costing
