@@ -62,7 +62,7 @@ class _Overrides:
     objective: bool = False
     dual: bool = False
     hook_expr: object = None
-    # Limit violations that custom_scaling waits for. Empty once it has run.
+    # Limit violations that kept custom_scaling from running when the model was built.
     unscaled: list = field(default_factory=list)
 
 
@@ -107,7 +107,7 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
                 if not obj.fixed:
                     free[path] = obj.value
     _restore(model, old)
-    state = _Overrides(hook_expr=old.hook_expr)
+    state = _Overrides(hook_expr=old.hook_expr, unscaled=old.unscaled)
     model._studio_overrides = state
     for spec in doc.specs:
         if spec.op == "scale_spec":
@@ -130,10 +130,10 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
             obj.unfix()
 
     hooks = getattr(model, "_studio_hooks", None)
-    # Scale once, before any inequality is added. A hook may evaluate the whole
-    # model, which Pyomo refuses while a variable is fixed outside its limits, so
-    # wait for the correction instead of refusing to open the project.
-    if hooks and hooks.custom_scaling and (initial or old.unscaled):
+    # A hook may evaluate the whole model, which Pyomo refuses while a variable is
+    # fixed outside its limits. Open the project without scaling then. The session
+    # rebuilds an unscaled model on the next edit, and no solver accepts it.
+    if initial and hooks and hooks.custom_scaling:
         state.unscaled = limit_warnings(model, doc)
         if not state.unscaled:
             model._studio_tracker.run(model, hooks.custom_scaling)
@@ -213,11 +213,11 @@ def limit_warnings(model, doc):
     return warnings
 
 
-def require_scaled(model):
-    """Refuse to solve while custom_scaling waits for a value to be corrected."""
+def scaling_refusal(model):
+    """Say why a model that custom_scaling has not reached must not be solved."""
     overrides = getattr(model, "_studio_overrides", None)
     if overrides and overrides.unscaled:
-        raise ValueError(
+        return (
             " ".join(overrides.unscaled)
             + " The model cannot be scaled or solved until this is corrected."
         )

@@ -31,7 +31,7 @@ from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
 from idaes_studio.contracts.mcp_io import SolveRunRecord
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
-from idaes_studio.kernel.specs import require_scaled
+from idaes_studio.kernel.specs import scaling_refusal
 
 
 class _Interrupted(Exception):
@@ -221,6 +221,11 @@ class SolverRuntime:
             self.cancel_file = self.job_dir / "cancel"
             self.job_id = job_id
             self._accept_cancel = True
+        if refusal := scaling_refusal(m):
+            # Refuse within the job, so that it is recorded like any failed run.
+            def operation(_):
+                raise ValueError(refusal)
+
         started = datetime.now(timezone.utc)
         start = time.monotonic()
         self.deadline = start + timeout_s
@@ -234,7 +239,6 @@ class SolverRuntime:
         error = before = None
         try:
             try:
-                require_scaled(m)
                 before = capture_checkpoint(m)
                 status = (
                     operation(self)
