@@ -295,9 +295,10 @@ def initialize_phosphorus_digestion(m):
     """Start with every digester microbe alive and polyphosphate below its limit.
 
     The equations also hold when microbes are missing from the digester, and WaterTAP's
-    own start ends there. They also hold above the ASM2d limit X_PP = 0.34 X_PAO, where
-    the storage rate changes sign twice and no longer stops. Neither state can last or
-    arise in a plant. The limit is imposed only while initializing.
+    own start ends there. Such a state is unstable: the missing microbes grow back. The
+    equations also hold above the ASM2d limit X_PP = 0.34 X_PAO, where the storage rate
+    has changed sign twice and no longer stops. The limit is imposed only while
+    initializing.
     """
     import idaes.logger as idaeslog
     from pyomo.environ import Constraint, Var, assert_optimal_termination
