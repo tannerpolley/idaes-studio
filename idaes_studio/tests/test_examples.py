@@ -43,6 +43,14 @@ def test_optional_gate(monkeypatch):
 
 
 @pytest.mark.unit
+def test_objective_labels_preserve_cached_solutions():
+    recipe = next(r for r in catalog.CORE if r.id == "hda_membrane")
+    assert cache._key(replace(recipe, objective_units={})) == cache._key(recipe)
+    changed = replace(recipe, workspace="other_template")
+    assert cache._key(changed) != cache._key(recipe)
+
+
+@pytest.mark.unit
 def test_server_import():
     pytest.importorskip("fastapi")
     subprocess.run(

@@ -41,7 +41,9 @@ def cache_dir(id):
 
 def _key(recipe):
     data = asdict(recipe)
+    # Presentation changes do not change the model or its solved values.
     data.pop("category", None)
+    data.pop("objective_units", None)
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
