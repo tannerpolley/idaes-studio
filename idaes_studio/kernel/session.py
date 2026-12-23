@@ -291,7 +291,7 @@ class KernelSession:
                 model = build_model(
                     doc, self.project_dir, hooks=self.model._studio_hooks
                 )
-                # An unscaled model was never solved. Keep the start the hook gives.
+                # Values of an unscaled model must not replace the hook's start.
                 if not unscaled:
                     summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
             except Exception as exc:

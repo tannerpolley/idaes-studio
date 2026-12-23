@@ -44,7 +44,7 @@ def custom_scaling(m):
         raise ValueError("trivially infeasible")
     if m.fs.component("cap") is not None:
         raise ValueError("scaled after the inequalities")
-    m.fs.runs = pyo.Param(initialize=1)
+    m.fs.runs = pyo.Param(initialize=m.fs.y.value)
     set_scaling_factor(m.fs.x, 0.1)
     m.fs.balance.set_value(10 * m.fs.x == 10 * m.fs.y)
     if m.fs.t.value == 801:
@@ -263,3 +263,11 @@ def test_equipment_changes_while_outside_limits(studio_project_dir):
     second = dict(unit, name="H2")
     assert limits(patch(session, second, spec(810))) == []
     assert scaled(session) and session.model.fs.y.value == 3
+
+    # A plain correction also scales a new model (y = 2), not the solved values:
+    # factors taken from those differ from the ones a reopened project gets.
+    session.model.fs.y.set_value(4)
+    assert limits(patch(session, spec(877.5), dict(unit, name="H3"))) == [HIGH]
+    assert session.model.fs.y.value == 4
+    assert limits(patch(session, spec(810))) == []
+    assert session.model.fs.runs.value == 2 and session.model.fs.y.value == 3
