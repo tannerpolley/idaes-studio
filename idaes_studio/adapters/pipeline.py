@@ -30,7 +30,10 @@ from pyomo.environ import (
 from pyomo.network import Arc, SequentialDecomposition
 
 from idaes.core import UnitModelBlockData
-from idaes.core.initialization import BlockTriangularizationInitializer
+from idaes.core.initialization import (
+    BlockTriangularizationInitializer,
+    SingleControlVolumeUnitInitializer,
+)
 from idaes.core.scaling import (
     AutoScaler,
     CustomScalerBase,
@@ -42,6 +45,7 @@ from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
 from idaes_studio.contracts.mcp_io import ParetoPoint
 from idaes_studio.databank.epcsaft_store import (
+    adjusted_factors,
     depends_on_start,
     evaluation_error,
     solve_error,
@@ -121,11 +125,22 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
     if strategy not in ("default", "unit_default", "legacy", "sequential"):
         raise ValueError(f"Unknown initialization strategy {strategy}")
 
+    engine = uses_engine(m)
+
     def initialize(unit):
         initializer = getattr(unit, "default_initializer", None)
         if initializer is not None and strategy != "legacy":
+            settings = options
+            if (
+                engine
+                and isinstance(initializer, type)
+                and issubclass(initializer, SingleControlVolumeUnitInitializer)
+            ):
+                # Start the outlet from the inlet. At the package's nominal pressure
+                # it can boil while the real outlet is a liquid, and IPOPT then fails.
+                settings = {"always_estimate_states": True, **options}
             try:
-                initializer(**options).initialize(unit)
+                initializer(**settings).initialize(unit)
                 return
             except NotImplementedError:
                 if not hasattr(unit, "initialize"):
@@ -196,8 +211,8 @@ def supports_mixed_jacobian_scaling():
 
 # A trace of vapor can have a flow near 1e-10. Rounding a flow of 1 mol/s gives an error
 # of 2e-16, and a factor above 1e7 lifts that to the solver tolerance of 1e-8. Variables
-# keep the default limits: a tiny variable without its own factor would hide the error in
-# its equations.
+# keep the default limits while the equations are scaled: a tiny variable without its own
+# factor would hide the error in its equations. adjusted_factors reduces them later.
 SCALING_LIMITS = dict(max_constraint_scaling_factor=1e7)
 
 
@@ -206,7 +221,7 @@ def _scale(m, hooks, runtime):
     hook = getattr(hooks, "custom_scaling", None)
     if hook:
         hook(m)
-    with own_scaling(m):
+    with own_scaling(m), adjusted_factors(m):
         _add_scaling(m, runtime)
 
 

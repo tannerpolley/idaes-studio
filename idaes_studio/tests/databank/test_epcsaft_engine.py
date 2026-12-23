@@ -656,7 +656,6 @@ def test_one_run_after_the_vapor_disappears(name, T, pressure, studio_project_di
         call("apply_patch", expected_rev=0, ops=edits(T, pressure))
         result = call("solve", pipeline="auto")
         assert result["status"] == "converged", result["error"]
-        assert result["run"]["stages"].count("reinitialize") == 1
         code = READ + """
 mixer, heater = fs.mixer, fs.heater.control_volume
 result["vapor"] = [
@@ -701,6 +700,147 @@ result["energy"] = [
     line = next(x for x in export.stdout.splitlines() if x.startswith(name))
     duty = float(line.removeprefix(name))
     assert duty == pytest.approx(expected, abs=tolerance)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_second_start_after_a_bad_one(studio_project_dir):
+    keys, T, given, kij = CASES["propanol_benzene"]
+    save_flowsheet_atomic(studio_project_dir, flowsheet(keys, T, given))
+    # The heat capacities end above 120 K.
+    code = "for b in fs.component_data_objects(pyo.Block):\n"
+    code += "    if b.component('temperature_bubble') is not None:\n"
+    code += "        b.temperature_bubble['Vap', 'Liq'].set_value(120)\n"
+    with kernel(studio_project_dir) as call:
+        assert call("solve")["status"] == "converged"
+        call("exec_kernel_python", code=code, commit_mode="keep")
+        result = call("solve")
+        assert result["status"] == "converged", result["error"]
+        assert result["run"]["stages"].count("reinitialize") == 1
+        result = read(call)
+    # This test is about the second start, so it uses the limit for smoothing. The
+    # tighter limit in compare() is below the solver tolerance: with IDAES 2.15, accepted
+    # residuals of 3e-10 mol/s in the mixer balances change the vapor fraction by 1.4e-9.
+    native = Native(keys, kij)
+    vapor, x, y = native.flash(T, result["P"])
+    duty = vapor * native.enthalpy(T, y, "vapor", result["P"])
+    duty += (1 - vapor) * native.enthalpy(T, x, "liquid", result["P"])
+    duty -= sum(0.5 * native.enthalpy(Ti, [z, 1 - z], "liquid") for z, Ti in FEEDS)
+    assert result["split"] == pytest.approx([vapor, *x, *y], abs=5e-6)
+    assert result["duty"] == pytest.approx(duty, rel=5e-6)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_first_run_far_from_the_nominal_state(studio_project_dir):
+    """At the nominal 1 bar this heater outlet would boil. At 3 bar it is a liquid."""
+    keys, T, given, kij = CASES["benzene_toluene"]
+    doc = flowsheet(keys, T, given)
+    for spec in doc.specs:
+        if spec.target.endswith("pressure[0]"):
+            spec.value = 3e5
+    save_flowsheet_atomic(studio_project_dir, doc)
+    with kernel(studio_project_dir) as call:
+        solved = call("solve")
+        assert solved["status"] == "converged", solved["error"]
+        assert "reinitialize" not in solved["run"]["stages"]
+        duty = read(call)["duty"]
+    native = Native(keys, kij)
+    expected = native.enthalpy(T, (0.5, 0.5), "liquid", 3e5) - sum(
+        0.5 * native.enthalpy(Ti, (x, 1 - x), "liquid", 3e5) for x, Ti in FEEDS
+    )
+    assert duty == pytest.approx(expected, rel=5e-6)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+def test_feed_near_an_azeotrope(studio_project_dir):
+    """At 3 bar the second feed boils within 0.019 K. Every route must find the liquid.
+
+    SmoothVLE puts a liquid feed at Teq = Tb + eps_1**2 / (4 * (Tb - T))
+    - eps_2**2 / (4 * (Td - Tb)). It has a solution only if this is at least Tb.
+    """
+    keys, T, given, kij = CASES["propanol_benzene"]
+    pressure = 3e5
+    save_flowsheet_atomic(studio_project_dir, flowsheet(keys, T, given))
+    code = READ + """
+s, pair = fs.mixer.b_state[0], ("Vap", "Liq")
+result["feed"] = [v(s.temperature), v(s.temperature_bubble[pair]), v(s.temperature_dew[pair])]
+result["eps"] = [v(s.eps_1_Vap_Liq), v(s.eps_2_Vap_Liq)]
+"""
+    routes = {}
+    with kernel(studio_project_dir) as call:
+        assert call("solve")["status"] == "converged"
+        call("apply_patch", expected_rev=0, ops=edits(T, pressure))
+        assert call("solve")["status"] == "converged"
+        routes["run"] = call("exec_kernel_python", code=code)["result"]
+    with kernel(studio_project_dir) as call:
+        assert call("solve")["status"] == "converged"
+        routes["reopened"] = call("exec_kernel_python", code=code)["result"]
+    export_python(studio_project_dir)
+    script = "import json, runpy, sys; script = runpy.run_path(sys.argv[1])\n"
+    script += "m = script['build_model'](); script['solve'](m)\n"
+    script += "import pyomo.environ as pyo; fs = m.fs\n" + code
+    script += "print(json.dumps(result))"
+    export = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            script,
+            str(studio_project_dir / "export_flowsheet.py"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert not export.returncode, export.stderr
+    routes["export"] = json.loads(export.stdout.splitlines()[-1])
+
+    native = Native(keys, kij)
+    expected = native.enthalpy(T, (0.5, 0.5), "liquid", pressure) - sum(
+        0.5 * native.enthalpy(Ti, (x, 1 - x), "liquid", pressure) for x, Ti in FEEDS
+    )
+    (x, Ti), step = FEEDS[1], 1e-5
+    for route, result in routes.items():
+        feed_T, bubble, dew = result["feed"]
+        eps_1, eps_2 = result["eps"]
+        rise = eps_1**2 / (4 * (bubble - feed_T))
+        fall = eps_2**2 / (4 * (dew - bubble))
+        assert rise >= fall, f"{route}: the smoothed equations have no solution"
+        # Limit: the vapor that this rise makes and the heat it takes, 0.011 W, and as
+        # much again for where IPOPT stops. The values of IDAES give up to 7.7 W.
+        slope = native.flash(bubble + step, pressure, (x, 1 - x))[0] / step
+        liquid = native.enthalpy(Ti, (x, 1 - x), "liquid", pressure)
+        evaporation = native.enthalpy(Ti, (x, 1 - x), "vapor", 1e3) - liquid
+        smoothing = 0.5 * slope * rise * evaporation
+        print(route, result["duty"], expected, result["duty"] - expected, smoothing)
+        assert result["duty"] == pytest.approx(expected, abs=2 * smoothing)
+
+
+@pytest.mark.integration
+@pytest.mark.solver
+@pytest.mark.parametrize("pipeline", ["auto", "guided"])
+def test_vapor_factors_in_a_liquid(pipeline, studio_project_dir):
+    """A factor near 1/V makes the barrier push the vapor fraction V away from zero."""
+    keys, _, given, _ = CASES["propanol_benzene"]
+    doc = flowsheet(keys, 340, given).model_dump()
+    chosen = "fs.mixer.b_state[0].phase_frac[Vap]"
+    doc["specs"].append(dict(op="scale_spec", target=chosen, factor=1e6))
+    save_flowsheet_atomic(studio_project_dir, FlowsheetDocument.model_validate(doc))
+    code = f"""
+from idaes.core.scaling import get_scaling_factor as factor
+rest = [v for v in m.component_data_objects(pyo.Var) if v is not m.find_component("{chosen}")]
+result = [factor(m.find_component("{chosen}")), max(factor(v) or 0 for v in rest)]
+result.append(factor(fs.heater.control_volume.properties_out[0].phase_fraction_constraint["Vap"]))
+"""
+    with kernel(studio_project_dir) as call:
+        solved = call("solve", pipeline=pipeline)
+        assert solved["status"] == "converged", solved["error"]
+        user, largest, equation = call("exec_kernel_python", code=code)["result"]
+    assert user == 1e6 and largest == 1e4
+    # The error that the solver accepts in this equation must stay as small as before.
+    assert equation == 1e7
 
 
 @pytest.mark.integration
@@ -792,8 +932,8 @@ def test_liquid_package_under_pressure(studio_project_dir):
     assert duty == pytest.approx(expected, rel=1e-8)
 
 
-def _state(keys, z, T, phases="VL"):
-    """One solved state block with both phases allowed."""
+def _state(keys, z, T, phases="VL", eps=None):
+    """One solved state block with both phases allowed, optionally with other smoothing."""
     import pyomo.environ as pyo
     from idaes.core import FlowsheetBlock
     from idaes.core.solvers import get_solver
@@ -811,6 +951,9 @@ def _state(keys, z, T, phases="VL"):
     )
     m.fs.state = m.fs.thermo.build_state_block([0], defined_state=True)
     s = m.fs.state[0]
+    if eps:
+        s.eps_1_Vap_Liq.set_value(eps[0])
+        s.eps_2_Vap_Liq.set_value(eps[1])
     s.flow_mol.fix(1)
     s.temperature.fix(T)
     s.pressure.fix(P)
@@ -862,8 +1005,9 @@ def test_check_counts_the_modeled_liquids():
 @pytest.mark.component
 @pytest.mark.solver
 def test_check_reports_invented_vapor():
-    # Smoothing splits this near-azeotropic liquid below its bubble point.
-    (row,) = epcsaft_store.check_states(_state(["c_1_propanol", "benzene"], 0.21, 349.8))
+    # The smoothing of IDAES splits this near-azeotropic liquid below its bubble point.
+    state = _state(["c_1_propanol", "benzene"], 0.21, 349.8, eps=(0.01, 0.0005))
+    (row,) = epcsaft_store.check_states(state)
     assert row["value"] > 0.1 and row["reference"] == 0
     assert row["status"] == "differs" and "one liquid phase" in row["message"]
 

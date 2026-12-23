@@ -14,13 +14,14 @@ Engine**. The example is also in the **Examples** tab.
 
 | Result | Studio | Engine alone |
 | --- | --- | --- |
-| Vapor fraction | 0.473770 | 0.473767 |
-| 1-Propanol in the liquid | 0.621789 | 0.621788 |
-| 1-Propanol in the vapor | 0.364726 | 0.364725 |
-| Heater duty | 22560.62 W | 22560.59 W |
+| Vapor fraction | 0.473767 | 0.473767 |
+| 1-Propanol in the liquid | 0.621788 | 0.621788 |
+| 1-Propanol in the vapor | 0.364725 | 0.364725 |
+| Heater duty | 22560.59 W | 22560.59 W |
 
-The small differences come from the smoothed phase-equilibrium equations in
-IDAES. They solve the equilibrium at 353.000016 K instead of 353 K.
+The smoothed phase-equilibrium equations in IDAES solve the equilibrium at
+353.00000016 K instead of 353 K. This changes the vapor fraction by 5e-8 and the
+duty by 0.001 W.
 
 ## Inputs
 

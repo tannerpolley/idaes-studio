@@ -32,7 +32,11 @@ from idaes_studio.adapters.pipeline import (
     _units,
     supports_mixed_jacobian_scaling,
 )
-from idaes_studio.databank.epcsaft_store import evaluation_error, uses_engine
+from idaes_studio.databank.epcsaft_store import (
+    adjusted_factors,
+    evaluation_error,
+    uses_engine,
+)
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.own_scaling import drop_own_scaling, own_scaling
 
@@ -191,7 +195,7 @@ def apply_guarded_scaling(
             info.mechanism = "legacy_present"
     selected = [_component(m, name) for name in units] if units else _units(m)
     targets = selected if units else [m]
-    with own_scaling(m):
+    with own_scaling(m), adjusted_factors(m):
         _fill_gaps(selected, targets, info, uses_engine(m))
     if info.condition_before is not None:
         after = info.condition_after = _condition(m, True, info)
