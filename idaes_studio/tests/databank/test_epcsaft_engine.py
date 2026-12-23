@@ -652,6 +652,17 @@ def test_one_run_after_the_vapor_disappears(name, T, pressure, studio_project_di
         vapor, duty = call("exec_kernel_python", code=code)["result"]
         rows = call("run_diagnostics", checks=["property_reference"])["report"]
         assert {r["status"] for r in rows["property_checks"]} == {"agrees"}
+    export_python(studio_project_dir)
+    export = subprocess.run(
+        [sys.executable, str(studio_project_dir / "export_flowsheet.py")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert not export.returncode, export.stderr
+    name = "fs.heater.control_volume.heat[0.0] "
+    line = next(x for x in export.stdout.splitlines() if x.startswith(name))
+    assert float(line.removeprefix(name)) == pytest.approx(duty, rel=5e-5)
     native = Native(keys, kij)
     enthalpy = native.enthalpy(T, (0.5, 0.5), "liquid", pressure) - sum(
         0.5 * native.enthalpy(Ti, (x, 1 - x), "liquid", pressure) for x, Ti in FEEDS

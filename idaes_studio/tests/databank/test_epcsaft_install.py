@@ -302,10 +302,12 @@ def test_solve_error(ending, expected):
     else:
         assert message == (
             "The Engine found no distinct vapor at 299.78 K and 3000000 Pa. "
-            "Cold liquid under pressure, hot gas and mixtures with a compound above "
-            "its critical temperature can have only one phase. Change the stream "
-            "conditions, or use a liquid-only or vapor-only package."
+            "Cold liquid under pressure, hot gas and supercritical compounds can have "
+            "only one phase. Change the stream conditions, or use a liquid-only or "
+            "vapor-only package."
         )
+        # The interface replaces longer messages.
+        assert len(message) <= 240
     assert epcsaft_store.solve_error("EXIT: Restoration Failed!") is None
     # An initializer raises the message, and the log ends with an earlier success.
     raised = epcsaft_store.solve_error("EXIT: Optimal Solution Found.", raised=line)

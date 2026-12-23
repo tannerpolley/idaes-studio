@@ -158,3 +158,25 @@ def check_solution(model):
         raise RuntimeError(
             f"The ePC-SAFT Engine cannot evaluate this solution. {failure}"
         )
+
+
+def scale(model, **limits):
+    """Scale an initialized model as Studio does.
+
+    Without scaling, Ipopt can reject a solution of a liquid stream, where the
+    trace of vapor is close to rounding error.
+    """
+    from idaes.core.scaling import AutoScaler
+    from pyomo.contrib.pynumero.asl import AmplInterface
+
+    scaler = AutoScaler(overwrite=False, **limits)
+    scaler.scale_variables_by_magnitude(model)
+    # The Jacobian ends the process if a property function fails.
+    if (
+        AmplInterface.available()
+        and all(
+            c.equality for c in model.component_data_objects(Constraint, active=True)
+        )
+        and engine_failure(model, derivatives=True) is None
+    ):
+        scaler.scale_constraints_by_jacobian_norm(model)

@@ -266,9 +266,9 @@ _FAILURE = re.compile(
 
 
 _ADVICE = (
-    "Cold liquid under pressure, hot gas and mixtures with a compound above its "
-    "critical temperature can have only one phase. Change the stream conditions, or "
-    "use a liquid-only or vapor-only package."
+    "Cold liquid under pressure, hot gas and supercritical compounds can have only "
+    "one phase. Change the stream conditions, or use a liquid-only or vapor-only "
+    "package."
 )
 
 

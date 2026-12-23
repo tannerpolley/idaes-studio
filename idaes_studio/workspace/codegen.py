@@ -226,7 +226,12 @@ def generate_python(doc: FlowsheetDocument, *, project_root=".") -> str:
     checked_ref = getsource(_checked_ref) if expr.check_refs else ""
     statements = "\n    ".join(body)
     costing_defs, costing_call = render_costing(doc)
-    check = "    check_solution(m)\n" if "epcsaft" in expr.preamble else ""
+    scale = check = ""
+    if "epcsaft" in expr.preamble:
+        from ..adapters.pipeline import SCALING_LIMITS
+
+        scale = f"    scale(m, **{SCALING_LIMITS!r})\n"
+        check = "    check_solution(m)\n"
     return f'''"""Standalone IDAES flowsheet. Run with Python and IPOPT installed."""
 
 from copy import deepcopy
@@ -264,7 +269,7 @@ def build_model():
 
 
 def solve(m):
-    solver = Ipopt()
+{scale}    solver = Ipopt()
     solver.config.writer_config.linear_presolve = False
     solver.config.solver_options.update({options!r})
     results = solver.solve(m)
