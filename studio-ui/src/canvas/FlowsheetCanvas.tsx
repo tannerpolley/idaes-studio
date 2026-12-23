@@ -44,30 +44,54 @@ import {
 } from "../state/studioStore";
 import { UnitNode, type UnitFlowNode } from "./UnitNode";
 import {
-  anchorRoute,
   ConnectionPreview,
   StreamEdge,
+  streamLabel,
   type StreamFlowEdge,
 } from "./StreamEdge";
+import { TransferEdge, type TransferFlowEdge } from "./TransferEdge";
+import {
+  anchorRoute,
+  dutyBox,
+  dutyLine,
+  placeLabel,
+  placeLabels,
+  routeAll,
+  unitBoxes,
+  type LabelPlace,
+} from "./routing";
 import {
   energyKey,
   energyName,
   dmMembers,
   endpoint,
   graphOf,
+  transfersOf,
   height,
   width,
   type Graph,
+  type Transfer,
   type Unit,
 } from "./graph";
 import { layoutGraph, type Layout } from "./layoutEngine";
 type CanvasNode = UnitFlowNode | EnergyFlowNode;
 const nodeTypes = { unit: UnitNode, energy: EnergyNode },
-  edgeTypes = { stream: StreamEdge, energy: EnergyEdge };
+  edgeTypes = {
+    stream: StreamEdge,
+    energy: EnergyEdge,
+    transfer: TransferEdge,
+  };
 export const paletteMime = "application/idaes-unit";
-const fitOptions = { padding: "24px", maxZoom: 1.1 } satisfies FitViewOptions;
+// The view fits the nodes. Values below the lowest equipment need more room.
+const fitOptions = {
+  padding: { top: "16px", x: "24px", bottom: "38px" },
+  maxZoom: 1.1,
+} satisfies FitViewOptions;
 // Below this zoom captions collide. Only the explicit command goes further out.
 const autoFitOptions = { ...fitOptions, minZoom: 0.45 };
+// Widths at the largest scale the drawing uses while values are shown.
+const labelWidth = (text: string) => 8 + 11 * text.length,
+  transferLabelWidth = 156;
 type Dragged = { unit: string; port: string; outward: boolean };
 type Popover = { x: number; y: number; arc?: string; energy?: string };
 function addStream(c: Connection, name: string) {
@@ -110,6 +134,8 @@ function Canvas() {
   const report = useStudioStore((s) =>
     preview ? model?.diagnostics : s.diagnostics,
   );
+  // Trade-off snapshots carry results only, so the live model declares these.
+  const declared = useStudioStore((s) => s.projection?.topology?.canvas);
   const members = useMemo(() => dmMembers(report?.dm), [report?.dm]);
   const client = useStudioStore((s) => s.mcpClient),
     edits = useStudioStore((s) => s.recentMcpEditUnitIds);
@@ -128,6 +154,10 @@ function Canvas() {
   const graph = useMemo(
     () => graphOf(model, unitSystem, manifest?.units),
     [model, unitSystem, manifest?.units],
+  );
+  const transfers = useMemo(
+    () => transfersOf(declared, graph),
+    [declared, graph],
   );
   const duties =
     manifest?.units
@@ -222,6 +252,7 @@ function Canvas() {
   const [generation, relayout] = useState(0);
   const { fitView, screenToFlowPosition } = useReactFlow();
   const [busy, setBusy] = useState(false);
+  const [arranged, setArranged] = useState(0);
   // Equipment already laid out. Anything new takes its saved position, even
   // after Auto-Layout has discarded the others.
   const known = useRef(new Set<string>());
@@ -305,11 +336,18 @@ function Canvas() {
           const offset = shape.duties
             .slice(0, i)
             .filter((d) => d.unit === e.unit && d.kind === e.kind).length;
+          // A bottom port's stream leaves where the duty would otherwise sit.
+          const drains = shape.units.some(
+            (u) =>
+              u.name === e.unit && u.ports.some((p) => p.side === "bottom"),
+          );
           const position = custom[id] ?? {
             x: parent.x,
             y:
               parent.y +
-              (e.kind === "work" ? -58 - offset * 30 : 84 + offset * 30),
+              (e.kind === "work"
+                ? -58 - offset * 30
+                : (drains ? 134 : 84) + offset * 30),
           };
           placed[id] = position;
           return {
@@ -356,9 +394,7 @@ function Canvas() {
           ...(!moved ? routes : {}),
           ...(!preview ? manual.current : {}),
         });
-        requestAnimationFrame(() => {
-          if (!controller.signal.aborted) void fitView(autoFitOptions);
-        });
+        setArranged((n) => n + 1);
       })
       .catch((error) => {
         if (!controller.signal.aborted) showError(error);
@@ -367,7 +403,13 @@ function Canvas() {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [structure, generation, fitView, setNodes, preview]);
+  }, [structure, generation, setNodes, preview]);
+  // Only once the new positions are drawn. Any sooner fits the previous ones.
+  useEffect(() => {
+    if (!arranged) return;
+    const id = requestAnimationFrame(() => void fitView(autoFitOptions));
+    return () => cancelAnimationFrame(id);
+  }, [arranged, fitView]);
   const [connecting, setConnecting] = useState<Dragged>();
   // The dragged port keeps full strength so its stream has a visible origin.
   function targetsOf(unit: Unit, from: Dragged) {
@@ -389,6 +431,15 @@ function Canvas() {
       return problem ? [] : [name];
     });
   }
+  const portsOn = (
+    unit: string,
+    links: Pick<Transfer, "source" | "destination">[],
+  ) =>
+    links
+      .flatMap((l) => [l.source, l.destination])
+      .map(endpoint)
+      .filter(([name]) => name === unit)
+      .map(([, port]) => port);
   const units = nodes.flatMap<CanvasNode>((n) => {
     if (n.type === "energy")
       return showEnergyStreams
@@ -403,11 +454,8 @@ function Canvas() {
             data: {
               ...u,
               power: duties.some((e) => e.unit === u.name),
-              connected: graph.arcs
-                .flatMap((a) => [a.source, a.destination])
-                .map(endpoint)
-                .filter(([name]) => name === u.name)
-                .map(([, port]) => port),
+              connected: portsOn(u.name, graph.arcs),
+              transferred: portsOn(u.name, transfers),
               targets: connecting && targetsOf(u, connecting),
               members,
               overlay:
@@ -542,7 +590,84 @@ function Canvas() {
     problemShown.current = error;
     setStudio({ error });
   };
-  const edges: (StreamFlowEdge | EnergyFlowEdge)[] =
+  // Keyed on what shapes a route, so results and overlays never move a stream.
+  const placedKey = JSON.stringify(
+      nodes.map(({ id, position, dragging }) => ({ id, position, dragging })),
+    ),
+    transferKey = JSON.stringify(transfers);
+  const settled = useRef<{
+    paths: Layout["routes"];
+    labels: Record<string, LabelPlace>;
+  }>({ paths: {}, labels: {} });
+  const drawing = useMemo(() => {
+    const shape: Graph & { duties: EnergyStreamInfo[] } = JSON.parse(structure);
+    const links = [...shape.arcs, ...(JSON.parse(transferKey) as Transfer[])];
+    const placed: Pick<CanvasNode, "id" | "position" | "dragging">[] =
+      JSON.parse(placedKey);
+    const at = Object.fromEntries(placed.map((n) => [n.id, n.position]));
+    const moving = new Set(placed.filter((n) => n.dragging).map((n) => n.id));
+    const shown = shape.duties.filter(
+      (e) => showEnergyStreams && at[energyKey(e)] && at[e.unit],
+    );
+    const boxes = [
+      ...shape.units.flatMap((u) =>
+        at[u.name] ? unitBoxes(u, at[u.name]) : [],
+      ),
+      ...shown.map((e) => dutyBox(e.kind, at[energyKey(e)])),
+    ];
+    const dutyLines = shown.map((e) =>
+      dutyLine(e.kind, at[energyKey(e)], at[e.unit]),
+    );
+    // A drag holds every stream that is not attached to the moving equipment
+    // and leaves the search for a clear route until release.
+    const held = links
+      .filter(
+        ({ name, source, destination }) =>
+          moving.size &&
+          settled.current.paths[name] &&
+          ![source, destination].some((path) => moving.has(endpoint(path)[0])),
+      )
+      .map(({ name }) => name);
+    const heldPaths = held.map((name) => [name, settled.current.paths[name]]);
+    const paths = routeAll({
+      units: shape.units,
+      links,
+      at,
+      boxes,
+      manual: Object.fromEntries(
+        Object.entries(routes).filter(([id, r]) => r === manual.current[id]),
+      ),
+      preferred: { ...routes, ...Object.fromEntries(heldPaths) },
+      duties: dutyLines,
+      search: !moving.size,
+    });
+    if (moving.size) {
+      const labels = Object.fromEntries(
+        Object.entries(paths).map(([name, path]) => [
+          name,
+          held.includes(name) ? settled.current.labels[name] : placeLabel(path),
+        ]),
+      );
+      return { paths, labels };
+    }
+    // What the automatic fit is sure to show.
+    const bounds = {
+      l: Math.min(...placed.map((n) => n.position.x)) - 20,
+      t: Math.min(...placed.map((n) => n.position.y)) - 14,
+      r: Math.max(...placed.map((n) => n.position.x)) + width + 20,
+      b: Math.max(...placed.map((n) => n.position.y)) + height + 30,
+    };
+    const labels = placeLabels(
+      paths,
+      (name) =>
+        shape.arcs.some((a) => a.name === name)
+          ? labelWidth(streamLabel(name))
+          : transferLabelWidth,
+      { boxes, lines: [...Object.values(paths), ...dutyLines], bounds },
+    );
+    return (settled.current = { paths, labels });
+  }, [structure, placedKey, routes, showEnergyStreams, transferKey]);
+  const edges: (StreamFlowEdge | EnergyFlowEdge | TransferFlowEdge)[] =
     graph.arcs.map<StreamFlowEdge>((a) => {
       const [source, sourceHandle] = endpoint(a.source),
         [target, targetHandle] = endpoint(a.destination);
@@ -580,7 +705,8 @@ function Canvas() {
           overlay:
             report?.arc_overlays?.[a.name] ??
             report?.arc_overlays?.["fs." + a.name],
-          route,
+          route: drawing.paths[a.name],
+          labelAt: drawing.labels[a.name],
           recycle,
           move: locked
             ? undefined
@@ -609,6 +735,33 @@ function Canvas() {
         data: { reverse: e.kind === "heat" && (value ?? 0) < 0 },
       });
     }
+  for (const t of transfers) {
+    const [source, sourceHandle] = endpoint(t.source),
+      [target, targetHandle] = endpoint(t.destination);
+    const ends = [source, target]
+      .map((id) =>
+        formatUnitName(id, graph.units.find((u) => u.name === id)?.type_id),
+      )
+      .join(" → ");
+    edges.push({
+      type: "transfer",
+      id: t.name,
+      ariaLabel: "Package transfer · " + ends,
+      source,
+      sourceHandle,
+      target,
+      targetHandle,
+      selectable: false,
+      focusable: false,
+      reconnectable: false,
+      deletable: false,
+      data: {
+        title: [ends, t.note, "Read-only"].filter(Boolean).join("\n"),
+        route: drawing.paths[t.name],
+        labelAt: drawing.labels[t.name],
+      },
+    });
+  }
   const empty = isEmptyFlowsheet(model);
   const dragStart = useRef<Layout["positions"] | null>(null);
   function draggedNodes(primary: CanvasNode, group: CanvasNode[]) {
@@ -694,7 +847,7 @@ function Canvas() {
         ).catch(showError);
       }}
     >
-      <ReactFlow<CanvasNode, StreamFlowEdge | EnergyFlowEdge>
+      <ReactFlow<CanvasNode, StreamFlowEdge | EnergyFlowEdge | TransferFlowEdge>
         proOptions={{ hideAttribution: true }}
         nodes={units}
         edges={edges}
@@ -731,7 +884,7 @@ function Canvas() {
           }
         }}
         onEdgeDoubleClick={(event, e) => {
-          if (e.type !== "energy")
+          if (e.type === "stream")
             inspect({ arc: e.id }, event.clientX, event.clientY);
         }}
         // Zooming would move the stream out from under its editor.
@@ -749,6 +902,7 @@ function Canvas() {
           else setStudio({ selectedUnitId: n.id });
         }}
         onEdgeClick={(event, e) => {
+          if (e.type === "transfer") return;
           if (event.shiftKey || event.metaKey || event.ctrlKey) {
             if (e.type === "energy") {
               const duty = duties.find((d) => energyKey(d) === e.id);

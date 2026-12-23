@@ -323,7 +323,6 @@ details button {
 .unit-caption {
   top: calc(100% - 3px);
   width: max-content;
-  max-width: 180px;
   text-align: center;
   white-space: normal;
   background: var(--bg);
@@ -337,7 +336,10 @@ details button {
   top: 66%;
   transform: none;
 }
+/* Only the name wraps. Values stay on the one line the layout allows for. */
 .unit header {
+  max-width: 174px;
+  margin-inline: auto;
   justify-content: center;
   gap: 6px;
   font-size: calc(13px * var(--label-scale, 1));
@@ -356,8 +358,13 @@ details button {
   height: 6px;
 }
 .unit footer {
+  white-space: nowrap;
   display: block;
-  font-size: calc(11.5px * var(--label-scale, 1));
+  /* Long readings shrink before they reach the duty line beside the unit. */
+  font-size: min(
+    11.5px * var(--label-scale, 1),
+    365px / max(1, var(--characters, 1))
+  );
   line-height: 1.25;
   color: var(--muted);
 }

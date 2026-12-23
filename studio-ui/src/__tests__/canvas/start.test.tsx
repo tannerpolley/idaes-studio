@@ -149,7 +149,7 @@ it("floors the automatic fit but not the explicit command", async () => {
   render(<FlowsheetCanvas />);
   await waitFor(() => expect(fitView).toHaveBeenCalled());
   expect(fitView.mock.lastCall![0]).toMatchObject({
-    padding: "24px",
+    padding: { top: "16px", x: "24px", bottom: "38px" },
     minZoom: 0.45,
   });
   fitView.mockClear();
