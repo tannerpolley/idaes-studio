@@ -19,10 +19,9 @@ from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import quote
 
+from . import epcsaft_store
 from .contracts import (
     BIP_FIELDS,
-    GENERIC_STATES,
-    PURE,
     CompoundDetail,
     CompoundPage,
     CompoundSummary,
@@ -31,6 +30,7 @@ from .contracts import (
     MethodInfo,
     PropertyValue,
     SourceInfo,
+    method_states,
 )
 
 DATABANK_VERSION = "2026.12.0"
@@ -72,7 +72,7 @@ _METHODS = {
     "helmholtz": ("Helmholtz", "Reference equations of state for pure fluids."),
     "coolprop": ("CoolProp", "Thermophysical properties of fluids."),
     "reaktoro": ("Reaktoro", "Chemical equilibrium and speciation."),
-    "epc_saft": ("ePC-SAFT", "Electrolyte and associating fluid properties."),
+    "epc_saft": ("ePC-SAFT", "Equation of state for nonpolar and associating fluids."),
 }
 _LABELS = {
     "mw": "Molar mass",
@@ -100,8 +100,12 @@ def _load(directory):
 
     data = read("compounds")
     bips = read("bips")
+    # The ePC-SAFT Engine supplies its own interactions.
     pairs = {
-        (method, *item["pair"]): item for method in BIP_FIELDS for item in bips[method]
+        (method, *item["pair"]): item
+        for method in BIP_FIELDS
+        if method != "epc_saft"
+        for item in bips[method]
     }
     return data["compounds"], pairs, {**data["sources"], **bips["sources"]}
 
@@ -119,6 +123,8 @@ def compound_data(key):
 
 
 def get_bip(method, i, j):
+    if method == "epc_saft":
+        return epcsaft_store.get_bip(i, j)
     return _data()[1].get((method, *sorted((i, j))))
 
 
@@ -140,6 +146,7 @@ def _summary(key, d):
         liquid_data=liquid_data(d),
         activity_data="uniquac" in d,
         helmholtz=key in HELMHOLTZ_FLUIDS,
+        epc_saft_data=epcsaft_store.has_parameters(d),
     )
 
 
@@ -195,21 +202,24 @@ def methods():
         coolprop_available,
     )
 
+    engine = epcsaft_store.capability()
     optional = {
         "coolprop": bool(coolprop_available),
         "reaktoro": find_spec("reaktoro") is not None,
-        "epc_saft": find_spec("pcsaft") is not None,
     }
     installed = {
         "iapws95": iapws95_available(),
         "helmholtz": helmholtz_available(),
+        "epc_saft": engine.installed,
         **optional,
     }
     result = []
     for key, (label, description) in _METHODS.items():
         available = installed.get(key, True)
         reason = None
-        if not available:
+        if key == "epc_saft":
+            reason = engine.reason
+        elif not available:
             reason = "Not installed"
         elif key in optional:
             reason = (
@@ -224,7 +234,7 @@ def methods():
                 selectable=reason is None,
                 reason=reason,
                 phases=["VL", "L", "V"],
-                states=["PH", "TPx"] if key in PURE else GENERIC_STATES,
+                states=method_states(key),
                 bip_fields=BIP_FIELDS.get(key, ()),
             )
         )
@@ -240,6 +250,11 @@ def info():
             or f"https://github.com/{s['repo']}/blob/{s['commit']}/{quote(s['path'])}"
         )
         refs.append(SourceInfo(id=key, title=s["title"], license=s["license"], url=url))
+    if epcsaft_store.capability().usable:
+        for key, s in epcsaft_store.sources().items():
+            refs.append(
+                SourceInfo(id=key, title=s["title"], license=s["license"], url=s["url"])
+            )
     fluids = [
         Fluid(
             id=k,

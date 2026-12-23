@@ -17,6 +17,18 @@ idaes-studio init --project demo --template hda_membrane
 idaes-studio serve --project demo
 ```
 
+### ePC-SAFT properties
+
+Studio can calculate stream properties and phase equilibrium with the ePC-SAFT
+Engine. No compatible Engine is published yet, so it must be
+[built from source](idaes_studio/README.md#install-the-engine). Then try the
+[1-propanol–benzene flash](idaes_studio/examples/epcsaft_flash/README.md).
+
+```sh
+idaes-studio init --project flash --template epcsaft_flash
+idaes-studio serve --project flash
+```
+
 ## Local development
 
 From the repository root with Python 3.12, Node 22 and pnpm installed, use

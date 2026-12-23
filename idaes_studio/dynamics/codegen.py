@@ -16,7 +16,7 @@ import ast
 from inspect import getsource
 
 from ..adapters.introspect import _number, equation_values
-from ..recovery.verify import bound_violations, free_variables, residuals
+from ..recovery.verify import _rounding, bound_violations, free_variables, residuals
 from ..workspace.codegen import _Expressions, _topology, generate_python
 from ..workspace.units_parse import render_units
 from . import core, verify
@@ -49,7 +49,14 @@ def generate_dynamic_python(doc, project_root):
     helpers = "\n".join(
         map(
             getsource,
-            (_number, equation_values, free_variables, bound_violations, residuals),
+            (
+                _number,
+                equation_values,
+                free_variables,
+                bound_violations,
+                _rounding,
+                residuals,
+            ),
         )
     )
     return (
@@ -57,7 +64,9 @@ def generate_dynamic_python(doc, project_root):
         + f"""
 
 import math
-from pyomo.environ import Constraint, Var
+from math import inf, isfinite
+from sys import float_info
+from pyomo.environ import Constraint, Var, value
 from idaes.core.scaling import get_scaling_factor
 from idaes.core.scaling.nominal_value_tools import NominalValueExtractionVisitor
 

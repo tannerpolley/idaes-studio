@@ -55,7 +55,7 @@ def test_lookup(mini, mini_data, monkeypatch):
 def test_method_catalog():
     methods = {m.id: m for m in store.methods()}
     assert len(methods) == 10
-    for key in ("coolprop", "reaktoro", "epc_saft"):
+    for key in ("coolprop", "reaktoro"):
         m = methods[key]
         assert not m.selectable
         assert m.reason == (
@@ -63,5 +63,8 @@ def test_method_catalog():
             if m.available
             else "Not installed"
         )
+    m = methods["epc_saft"]
+    assert m.selectable == (m.reason is None) and (m.available or m.reason)
+    assert m.states == ["FTPx", "FcTP"] and m.bip_fields == ["kij"]
     assert methods["srk"].bip_fields == ["kij"]
     assert methods["iapws95"].states == ["PH", "TPx"]

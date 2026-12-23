@@ -6,8 +6,9 @@ export type MethodId =
   | "nrtl"
   | "uniquac"
   | "iapws95"
-  | "helmholtz";
-export type BackendId = MethodId | "coolprop" | "reaktoro" | "epc_saft";
+  | "helmholtz"
+  | "epc_saft";
+export type BackendId = MethodId | "coolprop" | "reaktoro";
 export interface PackageSpec {
   version?: string;
   method: MethodId;
@@ -63,6 +64,7 @@ export interface CompoundSummary {
   liquid_data: boolean;
   activity_data: boolean;
   helmholtz: boolean;
+  epc_saft_data: boolean;
 }
 export interface PropertyValue {
   label: string;

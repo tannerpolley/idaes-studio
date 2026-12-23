@@ -202,6 +202,17 @@ REPORT = dict(
     degeneracy_sets=[dict(equations=["V.e", "V.e2"])],
     jacobian=dict(condition_number=10, scaled=True),
     scaling=dict(large_residuals=[dict(name="V.e", value=1.0)]),
+    property_checks=[
+        dict(
+            state="V.s[0]",
+            quantity="Vapor fraction",
+            value=0.1,
+            reference=None,
+            units="dimensionless",
+            status="undecided",
+            message="unresolved",
+        )
+    ],
 )
 EVENTS = [
     dict(type="model_state_updated", dof=1),
@@ -319,6 +330,10 @@ WORKSTATION = [
                     phases=[dict(name="Vap", kind="vapor", eos="peng_robinson")],
                     state_definition="FcTP",
                     used_by=["H101"],
+                    provenance=dict(
+                        engine="epcsaft 0.2.2",
+                        sources=[dict(id="p/1", title="Source", fingerprint="0a")],
+                    ),
                 )
             ],
             reaction_packages=[

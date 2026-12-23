@@ -246,3 +246,16 @@ def test_residual_order_before_pagination():
     for i, name in enumerate(["large", "small", "unknown"]):
         page = inspect_model(m, "equations", filters=filters, offset=i, limit=1)
         assert page.total == 3 and page.projection.equations[0].name == name
+
+
+@pytest.mark.unit
+def test_failed_external_function_has_no_value():
+    def fail(x):
+        raise RuntimeError("outside the domain")
+
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=3)
+    m.f = pyo.ExternalFunction(fail)
+    m.eq = pyo.Constraint(expr=m.f(m.x) == 4)
+    (eq,) = inspect_model(m, "equations").projection.equations
+    assert eq.residual is None and eq.name == "eq"

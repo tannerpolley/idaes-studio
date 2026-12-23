@@ -12,6 +12,7 @@
 #################################################################################
 """Versioned flowsheet documents. Block names are keys, specs run in list order."""
 
+from graphlib import CycleError, TopologicalSorter
 import hashlib
 import json
 import keyword
@@ -120,6 +121,18 @@ class FlowsheetDocument(Contract):
                 raise ValueError(f"Invalid component name {name!r}")
         validate_columns(self)
         return self
+
+
+def is_acyclic(edges) -> bool:
+    """Tell whether every unit can follow the units that feed it."""
+    upstream = {}
+    for source, destination in edges:
+        upstream.setdefault(destination, set()).add(source)
+    try:
+        TopologicalSorter(upstream).prepare()
+    except CycleError:
+        return False
+    return True
 
 
 def load_flowsheet(source: Path | str) -> FlowsheetDocument:

@@ -12,6 +12,7 @@
 #################################################################################
 """Re-solve each exported document in a clean interpreter."""
 
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -19,7 +20,13 @@ from pathlib import Path
 import pytest
 from pyomo.environ import Var
 
-from idaes_studio.workspace import export_python
+from idaes_studio import databank
+from idaes_studio.workspace import (
+    FlowsheetDocument,
+    export_python,
+    init_project,
+    save_flowsheet_atomic,
+)
 
 
 @pytest.mark.solver
@@ -53,3 +60,50 @@ assert not any(k.startswith(("idaes_studio","idaes.studio")) for k in sys.module
         check=True,
         timeout=90,
     )
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_export_initializes_in_flow_order(tmp_path):
+    """The script starts connected units like the kernel, whatever their order."""
+
+    def heater():
+        return dict(
+            type_id="idaes.models.unit_models:Heater",
+            config={"property_package": {"$ref": "thermo"}},
+        )
+
+    def fix(target, value):
+        return dict(target=target, value=value)
+
+    specs = [fix("second.heat_duty[0]", 1000)]
+    for name, T in (("first", 400), ("alone", 420)):
+        specs += [
+            fix(name + ".inlet.flow_mol[0]", 7),
+            fix(name + ".inlet.pressure[0]", 1e5),
+            fix(name + ".inlet.temperature[0]", T),
+            fix(name + ".inlet.mole_frac_comp[0,benzene]", 0.3),
+            fix(name + ".inlet.mole_frac_comp[0,toluene]", 0.7),
+            fix(name + ".outlet.temperature[0]", T + 50),
+        ]
+    spec = dict(method="ideal", components=["benzene", "toluene"], phases="V")
+    checked = databank.validate_package(spec)
+    init_project(tmp_path)
+    doc = FlowsheetDocument(
+        property_packages={
+            "thermo": dict(
+                type_id=checked.type_id,
+                config=checked.model_dump(mode="json")["config"],
+            )
+        },
+        units={name: heater() for name in ("second", "first", "alone")},
+        arcs=dict(s=dict(source="first.outlet", destination="second.inlet")),
+        specs=specs,
+    )
+    save_flowsheet_atomic(tmp_path, doc)
+    path = export_python(tmp_path).path
+    fs = runpy.run_path(path)["build_model"]().fs
+    assert fs.second.inlet.temperature[0].value == pytest.approx(450)
+    assert fs.second.inlet.flow_mol[0].value == pytest.approx(7)
+    assert not fs.second.inlet.temperature[0].fixed
+    assert fs.alone.heat_duty[0].value > 1000

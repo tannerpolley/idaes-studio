@@ -69,7 +69,7 @@ def save_flowsheet_atomic(project_dir, doc: FlowsheetDocument) -> None:
 
 def init_project(
     project_dir,
-    template: Literal["blank", "hda_membrane"] = "blank",
+    template: Literal["blank", "hda_membrane", "epcsaft_flash"] = "blank",
     name: str | None = None,
     *,
     force: bool = False,
@@ -78,10 +78,16 @@ def init_project(
     here = Path(__file__).parent
     if template == "blank":
         source = here / "templates"
-    elif template == "hda_membrane":
+    elif template in ("hda_membrane", "epcsaft_flash"):
         source = here.parent / "examples" / template
     else:
         raise ValueError(f"Unknown template {template!r}")
+    if template == "epcsaft_flash":
+        from idaes_studio.databank.epcsaft_store import capability
+
+        # A project whose package cannot be built does not open.
+        if reason := capability().reason:
+            raise ValueError(f"This template needs ePC-SAFT. {reason}")
     doc = load_flowsheet(source / "flowsheet.yaml")
     if name is not None:
         doc = FlowsheetDocument.model_validate({**doc.model_dump(), "name": name})
@@ -90,7 +96,7 @@ def init_project(
         raise FileExistsError(target)
     for directory in ("custom", "snapshots", ".idaes-studio"):
         project_path(project_dir, directory).mkdir(parents=True, exist_ok=True)
-    if template == "hda_membrane":
+    if template != "blank":
         for relative in list_project_files(source):
             if relative == "flowsheet.yaml":
                 continue

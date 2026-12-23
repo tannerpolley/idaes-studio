@@ -17,21 +17,37 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 MethodId = Literal[
-    "ideal", "peng_robinson", "srk", "nrtl", "uniquac", "iapws95", "helmholtz"
+    "ideal",
+    "peng_robinson",
+    "srk",
+    "nrtl",
+    "uniquac",
+    "iapws95",
+    "helmholtz",
+    "epc_saft",
 ]
-BackendId = MethodId | Literal["coolprop", "reaktoro", "epc_saft"]
+BackendId = MethodId | Literal["coolprop", "reaktoro"]
 Phase = Literal["VL", "L", "V"]
 Triple = tuple[float, float, float]
 CUBIC = ("peng_robinson", "srk")
+# One equation of state describes both phases of these methods.
+EOS = (*CUBIC, "epc_saft")
 PURE = ("iapws95", "helmholtz")
 GENERIC_STATES = ("FTPx", "FcTP", "FpcTP", "FPhx")
 ACTIVITY_FIELDS = ("a_ij", "a_ji", "b_ij", "b_ji")
 BIP_FIELDS = {
     "peng_robinson": ("kij",),
     "srk": ("kij",),
+    "epc_saft": ("kij",),
     "nrtl": ("alpha", *ACTIVITY_FIELDS),
     "uniquac": ACTIVITY_FIELDS,
 }
+
+
+def method_states(method):
+    if method in PURE:
+        return ("PH", "TPx")
+    return GENERIC_STATES[:2] if method == "epc_saft" else GENERIC_STATES
 
 
 class Contract(BaseModel):
@@ -93,7 +109,7 @@ class PackageSpec(OptionalFields):
             len(selected) != 1 or not selected.issubset(HELMHOLTZ_FLUIDS)
         ):
             raise ValueError("Choose one supported pure fluid.")
-        states = ("PH", "TPx") if self.method in PURE else GENERIC_STATES
+        states = method_states(self.method)
         if self.state is None:
             self.state = states[0]
         elif self.state not in states:
@@ -154,6 +170,7 @@ class CompoundSummary(Fluid):
     liquid_data: bool
     activity_data: bool
     helmholtz: bool
+    epc_saft_data: bool
 
 
 class PropertyValue(Contract):

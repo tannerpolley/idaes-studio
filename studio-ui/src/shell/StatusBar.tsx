@@ -7,7 +7,8 @@ import {
 } from "../state/studioStore";
 import { unitSystemLabels } from "../utils/unitSystem";
 import { stageLabel } from "../utils/solve";
-import { eosLabel, label, packageLabel } from "../utils/engineeringFormat";
+import { label, packageLabel } from "../utils/engineeringFormat";
+import { phaseEquationLabel } from "../panels/databank/labels";
 import "./shell.css";
 
 export function SystemSelect({ name = "Unit System" }: { name?: string }) {
@@ -44,7 +45,9 @@ export function StatusBar() {
       [
         packageLabel(p.name),
         ...new Set(
-          p.phases.flatMap((ph) => (ph.eos ? [eosLabel(ph.eos)] : [])),
+          p.phases.flatMap((ph) =>
+            ph.eos ? [phaseEquationLabel(p, ph.eos)] : [],
+          ),
         ),
       ].join(" · "),
     );

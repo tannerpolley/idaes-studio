@@ -16,12 +16,12 @@ from inspect import getsource
 
 from ..databank import eos_activity
 from ..databank.contracts import PackageSpec
-from ..databank.expand import Inline, Ref, Units, expand
+from ..databank.expand import Call, Inline, Ref, Units, expand
 from .units_parse import render_units
 
 
-def activity_source():
-    source = getsource(eos_activity)
+def standalone_source(module):
+    source = getsource(module)
     source = source[source.index('"""') :]
     assert "idaes.studio" not in source and "idaes_studio" not in source
     return source + "\n\n"
@@ -33,9 +33,15 @@ def render_databank(expr, spec_dict):
             return expr.reference(v.ref)
         if isinstance(v, Units):
             return render_units(v.expr)
+        if isinstance(v, Call):
+            if "epcsaft" not in expr.preamble:
+                from ..databank import epcsaft_package
+
+                expr.preamble["epcsaft"] = standalone_source(epcsaft_package)
+            return f"epcsaft_configuration(**{render(v.kwargs)})"
         if isinstance(v, Inline):
             if "activity" not in expr.preamble:
-                expr.preamble["activity"] = activity_source()
+                expr.preamble["activity"] = standalone_source(eos_activity)
             return v.name
         if isinstance(v, tuple):
             return "(" + ", ".join(map(render, v)) + (",)" if len(v) == 1 else ")")

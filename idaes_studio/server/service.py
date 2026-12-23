@@ -62,18 +62,18 @@ def _solve_facts(run):
     if run is None:
         return {}
     stopped = run.status in ("cancelled", "timeout")
-    # After an exception, or a stop outside the primary solve, the last IPOPT row
-    # can belong to an initialization subproblem.
+    # A run that ended with an exception has no termination condition. After that, or
+    # a stop outside the primary solve, the last IPOPT row can belong to an
+    # initialization subproblem. An error alone can explain how the solver ended.
     measured = (
         run.termination_condition is not None
-        and run.error is None
         and (not stopped or run.stages[-1:] == ["primary"])
     )
     # The record counts only the last IPOPT call, so it is the run's count only
     # when there was a single one.
     single = run.stages.count("primary") == 1 and "homotopy" not in run.stages
     return dict(
-        termination_condition=run.termination_condition if run.error is None else None,
+        termination_condition=run.termination_condition,
         iterations=run.iterations if measured and single else None,
         primal_infeasibility=run.max_residual if measured and not stopped else None,
         iterate_recovered=run.iterate_recovered
@@ -367,7 +367,8 @@ class StudioService:
 
     async def list_examples(self):
         examples = []
-        for recipe in catalog.available():
+        # The first ePC-SAFT capability test loads the Engine.
+        for recipe in await asyncio.to_thread(catalog.available):
             meta = cache.metadata(recipe) or {}
             examples.append(
                 ExampleSummary(
@@ -501,6 +502,18 @@ class StudioService:
                 await self.supervisor.request("run_diagnostics", req.model_dump())
             )
             view = await self.get_projection()
+            stored = view.diagnostics
+            if (
+                req.checks == ["property_reference"]
+                and stored is not None
+                and (view.rev, view.state_seq) == (output.rev, output.state_seq)
+            ):
+                # This check adds its rows. The other findings still hold.
+                own = ("property_reference", "property_reference_failed")
+                stored.warnings = [w for w in stored.warnings if w.code not in own]
+                stored.warnings += output.report.warnings
+                stored.property_checks = output.report.property_checks
+                output.report = stored
             view.diagnostics = output.report
             self._publish(view, self.document)
             self.hub.emit("diagnostics_updated", actor, report=output.report)

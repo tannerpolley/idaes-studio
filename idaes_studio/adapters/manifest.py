@@ -23,6 +23,7 @@ from idaes.core import (
 from .catalog import mapped_outlets
 from .introspect import _type_id
 from idaes_studio.contracts import StudioManifest
+from idaes_studio.databank.epcsaft_store import provenance
 
 
 def _references(value):
@@ -189,6 +190,7 @@ def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
                 reaction_package=_package(block, spec, config, "reaction_package"),
             )
         )
+    engines = provenance(document)
     properties = []
     for name, block, spec in property_blocks:
         state = (
@@ -204,6 +206,7 @@ def build_manifest(model, document, rev, struct_hash) -> StudioManifest:
                 phases=[_phase(block, p) for p in _items(block, "phase_list")],
                 state_definition=getattr(state, "__name__", None),
                 used_by=[u["name"] for u in units if u["property_package"] == name],
+                provenance=engines.get(name),
             )
         )
     reactions = []

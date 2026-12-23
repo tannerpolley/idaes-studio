@@ -1,0 +1,46 @@
+version: 1
+name: 1-Propanol–benzene flash with ePC-SAFT
+description: Mix two liquid feeds, heat them to 353 K and separate the phases. See README.md.
+mode: simulate
+property_packages:
+  thermo:
+    type_id: idaes.models.properties.modular_properties.base.generic_property:GenericParameterBlock
+    config:
+      # The interaction parameter comes from the Engine's bundled parameters.
+      $databank: {method: epc_saft, components: [c_1_propanol, benzene]}
+units:
+  FEED_1:
+    type_id: &feed idaes.models.unit_models.feed:Feed
+    config: &thermo {property_package: {$ref: thermo}}
+  FEED_2: {type_id: *feed, config: *thermo}
+  MIXER:
+    type_id: idaes.models.unit_models.mixer:Mixer
+    config: {property_package: {$ref: thermo}, inlet_list: [feed_1, feed_2]}
+  HEATER: {type_id: 'idaes.models.unit_models.heater:Heater', config: *thermo}
+  FLASH: {type_id: 'idaes.models.unit_models.flash:Flash', config: *thermo}
+arcs:
+  s01: {source: FEED_1.outlet, destination: MIXER.feed_1}
+  s02: {source: FEED_2.outlet, destination: MIXER.feed_2}
+  s03: {source: MIXER.outlet, destination: HEATER.inlet}
+  s04: {source: HEATER.outlet, destination: FLASH.inlet}
+specs:
+  - {target: 'FEED_1.temperature[0]', value: 310, units: K}
+  - {target: 'FEED_1.pressure[0]', value: 101325, units: Pa}
+  - {target: 'FEED_1.flow_mol[0]', value: 0.5, units: mol/s}
+  - {target: 'FEED_1.mole_frac_comp[0,c_1_propanol]', value: 0.7}
+  - {target: 'FEED_1.mole_frac_comp[0,benzene]', value: 0.3}
+  - {target: 'FEED_2.temperature[0]', value: 320, units: K}
+  - {target: 'FEED_2.pressure[0]', value: 101325, units: Pa}
+  - {target: 'FEED_2.flow_mol[0]', value: 0.5, units: mol/s}
+  - {target: 'FEED_2.mole_frac_comp[0,c_1_propanol]', value: 0.3}
+  - {target: 'FEED_2.mole_frac_comp[0,benzene]', value: 0.7}
+  - {target: 'HEATER.outlet.temperature[0]', value: 353, units: K}
+  - {target: 'FLASH.heat_duty[0]', value: 0, units: W}
+  - {target: 'FLASH.deltaP[0]', value: 0, units: Pa}
+canvas:
+  positions:
+    FEED_1: {x: 0, y: 0}
+    FEED_2: {x: 0, y: 220}
+    MIXER: {x: 220, y: 110}
+    HEATER: {x: 440, y: 110}
+    FLASH: {x: 660, y: 110}
