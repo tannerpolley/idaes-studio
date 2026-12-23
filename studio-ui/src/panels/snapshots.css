@@ -1,0 +1,26 @@
+.sp.snapshots :is(button, input, select) {
+  border-radius: 4px;
+}
+.sp.snapshots .entry strong {
+  font: inherit;
+  font-weight: 600;
+}
+.sp.snapshots .entry p {
+  margin: 2px 0;
+}
+.sp.snapshots .entry p + .line {
+  margin-top: 6px;
+}
+.sp.snapshots .entry .line {
+  justify-content: flex-start;
+}
+.sp.snapshots .snapshot-solve {
+  color: var(--text);
+}
+.sp.snapshots .line:has(select) {
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+.sp.snapshots .line:has(select) input {
+  margin-bottom: 0;
+}

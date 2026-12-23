@@ -1,25 +1,39 @@
 import { api } from "../../api/http";
 import * as commands from "../../state/commands";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as navigation from "../../state/navigation";
 import {
+  act,
   cleanup,
   render,
   screen,
   fireEvent,
   waitFor,
+  within,
 } from "@testing-library/react";
 import {
   initialState,
   setStudio,
   useStudioStore,
+  type LastSolve,
 } from "../../state/studioStore";
 import { StatusBar } from "../../shell/StatusBar";
 import panels from "../../panels/workspace";
 import { streamCSV } from "../../panels/workspace/StreamTable";
+import StreamsPanel from "../../panels/StreamsPanel";
 
 const Compounds = panels["Compounds & Thermodynamics"],
   Streams = panels["Stream Table"],
   Report = panels["Summary Report"];
+const lastSolve: LastSolve = {
+  kind: "solve",
+  status: "converged",
+  rev: 1,
+  iterations: 5,
+  maxResidual: 5.8e-13,
+  seconds: 5.3,
+  message: null,
+};
 beforeEach(() => {
   setStudio({
     unitSystem: "Metric",
@@ -282,7 +296,10 @@ it("caches available previews and leaves missing or failed plates empty until re
   expect(plate("Steam Cycle").childElementCount).toBe(0);
   expect(plate("Flash").childElementCount).toBe(0);
   expect(preview.mock.calls).toEqual([["flash"], ["water"]]);
-  fireEvent.click(screen.getByRole("button", { name: "PrOMMiS 0" }));
+  fireEvent.change(screen.getByLabelText("Search examples"), {
+    target: { value: "no such example" },
+  });
+  expect(screen.getByText("No matching examples.")).toBeTruthy();
   fireEvent.click(screen.getByText("Clear filters"));
   await waitFor(() =>
     expect(plate("Reverse Osmosis").querySelector("img")).toBeTruthy(),
@@ -348,4 +365,175 @@ it("keeps the gallery usable after a failed load", async () => {
   expect(screen.getAllByText("Open Example")[0].hasAttribute("disabled")).toBe(
     false,
   );
+});
+
+it("finds examples by ID, hides empty projects and shows solve figures only when known", async () => {
+  vi.spyOn(api, "examples").mockResolvedValue({
+    examples: [
+      {
+        id: "hda_membrane",
+        title: "Hydrodealkylation with membrane separation",
+        description: "Convert toluene to benzene",
+        category: "Chemical Processes",
+        ecosystem: "IDAES",
+        solved: true,
+        solve_time_s: 5.31,
+        max_residual: 5.8e-13,
+      },
+      {
+        id: "ro",
+        title: "Reverse Osmosis",
+        description: "Produce fresh water",
+        category: "Treatment",
+        ecosystem: "WaterTAP",
+        solve_time_s: null,
+        max_residual: null,
+      },
+    ],
+  });
+  render(<panels.Examples />);
+  const [solved, unsolved] = await screen.findAllByRole("article");
+  expect(solved.textContent).toContain("5.3 s");
+  expect(solved.textContent).toContain("residual 5.8e-13");
+  expect(unsolved.querySelector(".example-badge")).toBeNull();
+  expect(unsolved.textContent).not.toContain("—");
+  expect(
+    within(screen.getByRole("group", { name: "Project" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["All 2", "IDAES 1", "WaterTAP 1"]);
+  fireEvent.change(screen.getByLabelText("Search examples"), {
+    target: { value: "HDA" },
+  });
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(
+    screen.getByText("Hydrodealkylation with membrane separation"),
+  ).toBeTruthy();
+});
+it("blocks opening an example while another action is pending", async () => {
+  gallery();
+  const [button] = await screen.findAllByRole("button", {
+    name: "Open Example",
+  });
+  act(() => setStudio({ pendingAction: "Undoing…" }));
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  act(() => setStudio({ pendingAction: null }));
+  expect((button as HTMLButtonElement).disabled).toBe(false);
+});
+it("filters stream properties and shows the selected stream on the flowsheet", () => {
+  setStudio({ activeCenterTab: "Stream Table" });
+  const { container } = render(<Streams />);
+  const names = () =>
+    Array.from(
+      container.querySelectorAll(".matrix tbody th"),
+      (th) => th.textContent,
+    );
+  expect(names()).toEqual(["Temperature", "Pressure", "Toluene Mole Fraction"]);
+  const search = screen.getByLabelText("Filter properties");
+  fireEvent.change(search, { target: { value: "PRESS" } });
+  expect(names()).toEqual(["Pressure"]);
+  fireEvent.change(search, { target: { value: "zzz" } });
+  expect(screen.getByText("No matching properties.")).toBeTruthy();
+  // One button per stream: the end-to-end suite counts them.
+  expect(container.querySelectorAll(".matrix thead button")).toHaveLength(1);
+  const show = screen.getByRole("button", { name: "Show on flowsheet" });
+  expect((show as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Stream 1" }));
+  expect(useStudioStore.getState().activeCenterTab).toBe("Stream Table");
+  const focus = vi.spyOn(navigation, "focusStream");
+  fireEvent.click(show);
+  expect(focus).toHaveBeenCalledWith("a01");
+  expect(useStudioStore.getState()).toMatchObject({
+    activeCenterTab: "Flowsheet",
+    selectedArcId: "a01",
+    activeRightTab: "Inlet / Outlet Streams",
+  });
+});
+it.each([
+  ["Stream Table", Streams],
+  ["Summary Report", Report],
+  ["Streams", StreamsPanel],
+])("says when the values in %s are not the current solution", (_, View) => {
+  setStudio({ rev: 1, resultsRev: 1 });
+  render(<View />);
+  const stale = "Results out of date: edited since last solve";
+  expect(screen.queryByText(stale)).toBeNull();
+  act(() => setStudio({ rev: 2 }));
+  expect(screen.getByText(stale)).toBeTruthy();
+  // A previewed snapshot is its own solution.
+  act(() => setStudio((s) => ({ paretoPreviewSnapshot: s.projection })));
+  expect(screen.queryByText(stale)).toBeNull();
+  act(() =>
+    setStudio({
+      paretoPreviewSnapshot: null,
+      resultsRev: null,
+      lastSolve: { ...lastSolve, status: "infeasible" },
+    }),
+  );
+  expect(
+    screen.getByText("Did not converge: values shown are not a solution"),
+  ).toBeTruthy();
+});
+it("summarizes the last solve and links equipment and streams", () => {
+  setStudio({ rev: 1, resultsRev: 1, lastSolve });
+  const { container } = render(<Report />);
+  expect(container.textContent).toContain(
+    "Last solve Converged · 5 iterations · residual 5.8e-13 · 5.3 s",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reactor Preheater" }));
+  expect(useStudioStore.getState()).toMatchObject({
+    activeCenterTab: "Flowsheet",
+    selectedUnitId: "H101",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Stream 1" }));
+  expect(useStudioStore.getState().selectedArcId).toBe("a01");
+});
+it("puts each unit under its property and lists each connection once, inlets first", () => {
+  const stream = useStudioStore.getState().projection!.streams![0];
+  const units = { temperature: "K", pressure: "Pa" };
+  setStudio((s) => ({
+    selectedUnitId: "M101",
+    projection: {
+      ...s.projection!,
+      streams: [
+        {
+          name: "fs.a02",
+          source: "fs.M101.outlet",
+          destination: "fs.H101.inlet",
+          values: { temperature: 373.15, pressure: 202650 },
+          units,
+        },
+        { ...stream, units },
+        ...["M101.outlet", "M101.spare_inlet", "M101.inner.inlet"].map(
+          (port) => ({
+            name: "fs." + port,
+            source: "fs." + port,
+            destination: "fs." + port,
+            values: { temperature: 273.15 },
+            units,
+          }),
+        ),
+      ],
+      topology: { units: { M101: { ports: ["spare_inlet"] } } },
+    },
+  }));
+  const { container } = render(<StreamsPanel />);
+  const cells = (row: Element) =>
+    Array.from(row.children, (cell) =>
+      Array.from(cell.childNodes, (node) => node.textContent),
+    );
+  expect(cells(container.querySelector("thead tr")!)).toEqual([
+    ["Property"],
+    ["Stream 1", "Inlet"],
+    ["Spare Inlet", "Not connected"],
+    ["Stream 2", "Outlet"],
+  ]);
+  const rows = Array.from(container.querySelectorAll("tbody tr"), cells);
+  expect(rows).toContainEqual([["Temperature", "°C"], ["0"], ["0"], ["100"]]);
+  expect(rows).toContainEqual([
+    ["Pressure", "bar"],
+    ["1.0132"],
+    ["—"],
+    ["2.0265"],
+  ]);
 });
