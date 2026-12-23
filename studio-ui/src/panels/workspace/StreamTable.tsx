@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { focusStream } from "../../state/navigation";
 import {
+  activeRestoredSnapshot,
   isStale,
+  isUnverified,
   setStudio,
   useStudioStore,
   visibleProjection,
@@ -14,6 +16,7 @@ import {
 } from "../../utils/engineeringFormat";
 import { failureHeadline } from "../../utils/solve";
 import { displayUnit, formatQuantity, toDisplay } from "../../utils/unitSystem";
+import { ResultsNotice } from "./ResultsNotice";
 import "./workspace.css";
 
 /** Why the numbers on screen are not the current solution, if they are not. */
@@ -21,10 +24,16 @@ export function resultsNote(s: StudioState) {
   if (s.paretoPreviewSnapshot) return null;
   if (isStale(s)) return "Results out of date: edited since last solve";
   const last = s.lastSolve;
-  return (last?.status === "failed" || last?.status === "infeasible") &&
+  if (
+    (last?.status === "failed" || last?.status === "infeasible") &&
     s.resultsRev == null
-    ? failureHeadline(last)
-    : null;
+  )
+    return failureHeadline(last);
+  if (!isUnverified(s)) return null;
+  const snapshot = activeRestoredSnapshot(s);
+  return snapshot
+    ? `Restored snapshot “${label(snapshot.name)}”: calculated values are not verified by a solve`
+    : "Not solved: calculated values are not verified by a solve";
 }
 export function duties(s: StudioState) {
   const variables = new Map(
@@ -166,11 +175,7 @@ export default function StreamTable() {
           Export Table (CSV)
         </button>
       </header>
-      {note && (
-        <p className="results-note" role="status">
-          {note}
-        </p>
-      )}
+      <ResultsNotice />
       {!!streams.length && (
         <div className="sheet-tools">
           <input

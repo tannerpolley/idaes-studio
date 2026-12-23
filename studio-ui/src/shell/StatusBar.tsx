@@ -1,5 +1,6 @@
 import { setUnitSystem } from "../state/commands";
 import {
+  isUnverified,
   setStudio,
   useStudioStore,
   type UnitSystem,
@@ -36,6 +37,7 @@ export function StatusBar() {
     mcpClient,
     recentMcpEditUnitIds,
   } = useStudioStore();
+  const unverified = useStudioStore(isUnverified);
   const packages = [...(manifest?.property_packages ?? [])]
     .sort((a, b) => (b.used_by?.length ?? 0) - (a.used_by?.length ?? 0))
     .map((p) =>
@@ -52,7 +54,7 @@ export function StatusBar() {
       ? ""
       : dof < 0 || (!activeJob && solveStatus && solveStatus !== "converged")
         ? "oc"
-        : dof > 0 || activeJob
+        : dof > 0 || activeJob || unverified
           ? "uc"
           : "ok";
   return (
@@ -63,7 +65,9 @@ export function StatusBar() {
           ? "Running · " + stageLabel(activeJob.stage)
           : solveStatus
             ? label(solveStatus)
-            : "Idle"}
+            : unverified
+              ? "Not solved"
+              : "Idle"}
       </span>
       <i className={"status-indicator " + indicator} />
       <span className="status-package" title={packages.join("\n")}>

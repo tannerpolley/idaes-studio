@@ -13,7 +13,7 @@ import {
   type EdgeProps,
   useReactFlow,
 } from "@xyflow/react";
-import { setStudio, useStudioStore } from "../state/studioStore";
+import { setStudio, useStudioStore, valuesLabel } from "../state/studioStore";
 import type { Arc } from "./graph";
 import type { Point } from "./layoutEngine";
 import {
@@ -117,6 +117,7 @@ function StreamCallout({
   id: string;
 }) {
   const system = useStudioStore((s) => s.unitSystem);
+  const state = useStudioStore(valuesLabel);
   const ref = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState({ below: false, shift: 0 });
   useLayoutEffect(() => {
@@ -152,6 +153,7 @@ function StreamCallout({
           ))}
         </span>
       )}
+      {!!values.length && state && <em>{state}</em>}
     </span>
   );
 }

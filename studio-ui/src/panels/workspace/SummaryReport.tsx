@@ -2,20 +2,37 @@ import { useRef, useState } from "react";
 import { endpoint } from "../../canvas/graph";
 import { focusStream, focusUnit } from "../../state/navigation";
 import {
+  activeRestoredSnapshot,
+  isUnverified,
   useStudioStore,
   visibleProjection,
   showError,
 } from "../../state/studioStore";
 import {
   formatStreamName,
-  isInternal,
   label,
   qualified,
 } from "../../utils/engineeringFormat";
+import { activeProcessSpecs, valueSystem } from "../../utils/specs";
 import { solveReason, solveSummary } from "../../utils/solve";
 import { formatQuantity } from "../../utils/unitSystem";
+import { ResultsNotice } from "./ResultsNotice";
 import { duties, resultsNote } from "./StreamTable";
 import "./workspace.css";
+
+/** The report as text, without the buttons that only make sense on screen. */
+function reportText(report: HTMLElement) {
+  const copy = report.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("[data-no-copy]").forEach((el) => el.remove());
+  // Line breaks and table columns only appear in the text of a rendered node.
+  copy.style.cssText = "position: absolute; left: -99999px";
+  report.after(copy);
+  try {
+    return copy.innerText || copy.textContent || "";
+  } finally {
+    copy.remove();
+  }
+}
 
 export default function SummaryReport() {
   const s = useStudioStore(),
@@ -28,8 +45,7 @@ export default function SummaryReport() {
   const energy = duties(s),
     iteration =
       !s.paretoPreviewSnapshot && s.activeJob ? s.iterations.at(-1) : null;
-  const specs =
-    model?.variables?.filter((v) => v.fixed && !isInternal(v.name)) ?? [];
+  const specs = activeProcessSpecs(model, s.manifest);
   const streams = (model?.streams ?? []).filter(
     (st) => st.source !== st.destination,
   );
@@ -46,7 +62,7 @@ export default function SummaryReport() {
         <button
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(report.current!.innerText);
+              await navigator.clipboard.writeText(reportText(report.current!));
               setCopied(true);
             } catch {
               showError("Could not copy the report");
@@ -69,11 +85,7 @@ export default function SummaryReport() {
             <strong>Last solve</strong> {solveSummary(lastSolve)}
           </p>
         )}
-        {note && (
-          <p className="results-note" role="status">
-            {note}
-          </p>
-        )}
+        <ResultsNotice />
         <h3>Mass and Energy Overview</h3>
         {boundary.length ? (
           <table data-outdated={!!note}>
@@ -162,7 +174,19 @@ export default function SummaryReport() {
                         qualified(v.name)
                       )}
                     </th>
-                    <td>{formatQuantity(v.value, v.units, s.unitSystem)}</td>
+                    <td>
+                      {formatQuantity(
+                        v.value,
+                        v.units,
+                        valueSystem(
+                          v.name,
+                          v.units,
+                          s.unitSystem,
+                          s.manifest,
+                          model,
+                        ),
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -180,7 +204,11 @@ export default function SummaryReport() {
               ? "Running"
               : s.solveStatus
                 ? label(s.solveStatus)
-                : "Idle"}
+                : isUnverified(s)
+                  ? activeRestoredSnapshot(s)
+                    ? "Not solved (snapshot restored)"
+                    : "Not solved (unverified)"
+                  : "Idle"}
         </p>
         {lastSolve?.message && <p>{lastSolve.message}</p>}
         {lastSolve && solveReason(lastSolve) && <p>{solveReason(lastSolve)}</p>}

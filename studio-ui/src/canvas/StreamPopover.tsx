@@ -3,6 +3,7 @@ import { api } from "../api/http";
 import type { FlowsheetOp, PatchResult } from "../api/contracts";
 import {
   useStudioStore,
+  valuesLabel,
   visibleProjection,
   patch,
   showError,
@@ -45,6 +46,7 @@ function Conditions({
   selection: ReturnType<typeof useSelection>;
 }) {
   const { arc, energy, model, system, equipment, graph, locked } = selection;
+  const state = useStudioStore(valuesLabel);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PatchResult>();
   const [error, fail] = useState("");
@@ -160,7 +162,11 @@ function Conditions({
           <option>Calculated</option>
         </select>
       ) : (
-        !editable && <span>Calculated</span>
+        !editable && (
+          <span className={state ? "values-state" : undefined}>
+            {state ?? "Calculated"}
+          </span>
+        )
       )}
       {rows.map(({ key, title, variable, raw, value }) => {
         const shown =

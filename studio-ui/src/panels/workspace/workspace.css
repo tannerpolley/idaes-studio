@@ -65,6 +65,23 @@
   background: var(--raised);
   color: var(--text);
 }
+.results-note:has(.note-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.results-note button {
+  height: 24px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
 .engineering-sheet .results-note {
   margin: 0 0 10px;
 }
@@ -255,7 +272,7 @@
 @media print {
   .workspace:has(.summary-report) > :not(.center),
   .workspace:has(.summary-report) nav,
-  .summary-report header {
+  .summary-report :is(header, [data-no-copy]) {
     display: none;
   }
   .workspace:has(.summary-report),
