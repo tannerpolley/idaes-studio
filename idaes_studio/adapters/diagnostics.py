@@ -40,6 +40,7 @@ from idaes_studio.contracts.diagnostics import (
     DmPartitionSummary,
     JacobianConditionSummary,
     KnownBenignItem,
+    PropertyCheck,
     ScaledItem,
     ScalingSummary,
     SvdSummary,
@@ -343,6 +344,19 @@ def run_diagnostics(
                 report.jacobian = _jacobian(model, options.get("scaled", True))
             elif check in ("degeneracy", "degeneracy_hunter"):
                 report.degeneracy_sets.extend(_degeneracy(model))
+            elif check == "property_reference":
+                from idaes_studio.databank.epcsaft_store import check_states
+
+                report.property_checks = [
+                    PropertyCheck(**row) for row in check_states(model)
+                ]
+                if not report.property_checks:
+                    report.warnings.append(
+                        WarningItem(
+                            code="property_reference",
+                            message="No ePC-SAFT states to check.",
+                        )
+                    )
             elif check not in ("dm", "dm_partition"):
                 raise ValueError(f"Unknown check {check!r}")
         except Exception as error:

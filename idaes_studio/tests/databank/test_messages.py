@@ -24,7 +24,7 @@ BANNED = re.compile(
 
 
 @pytest.mark.unit
-def test_messages(monkeypatch):
+def test_messages(monkeypatch, fake_engine):
     info = store.info()
     strings = list(info.families)
     for m in info.methods:
@@ -69,6 +69,15 @@ def test_messages(monkeypatch):
             ["ethanol", "water"],
             dict(bips=[{"pair": ["water", "ethanol"], "alpha": 0}]),
         ),
+        ("NO_EPCSAFT_PARAMETERS", "epc_saft", ["benzene", "acetone"], {}),
+        ("SINGLE_COMPONENT_VL", "epc_saft", ["benzene"], {}),
+        ("MISSING_BIP", "epc_saft", ["benzene", "toluene"], {}),
+        (
+            "SUPERCRITICAL_COMPONENT",
+            "epc_saft",
+            ["benzene", "toluene"],
+            dict(bounds={"temperature": [300, 400, 700]}),
+        ),
         ("VERSION_MISMATCH", "ideal", ["water"], dict(version="old")),
     ]
     for code, method, components, options in examples:
@@ -78,6 +87,7 @@ def test_messages(monkeypatch):
             code
             in {
                 "SUPERCRITICAL_LIQUID",
+                "SUPERCRITICAL_COMPONENT",
                 "RANGE_OUTSIDE_VALIDITY",
                 "SRK_HESSIAN_WARNING",
                 "MISSING_BIP",

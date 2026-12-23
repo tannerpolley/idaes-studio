@@ -204,6 +204,8 @@ def validate_columns(doc):
         ):
             raise ValueError("Expected a declared property package")
         bank = doc.property_packages[ref["$ref"]].config.get("$databank")
+        if isinstance(bank, dict) and bank.get("method") == "epc_saft":
+            raise ValueError("Tray columns do not support ePC-SAFT packages yet.")
         if bank is not None and (
             not isinstance(bank, dict)
             or bank.get("phases", "VL") != "VL"

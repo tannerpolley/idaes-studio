@@ -46,4 +46,5 @@ markers = [
     "component: cooperating Studio components",
     "integration: end-to-end workflows",
     "solver: requires an installed solver",
+    "epcsaft: requires a usable ePC-SAFT Engine and epcsaft-pse",
 ]
