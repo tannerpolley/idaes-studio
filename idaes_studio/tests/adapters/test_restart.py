@@ -67,7 +67,7 @@ def attempts(outcomes, *, outlet=1e6):
     )
     try:
         status = _solve_or_reinitialize(m, rt, prepare, solve)
-    except RuntimeError as exc:
+    except (RuntimeError, TypeError) as exc:
         status = str(exc)
     # The second attempt never sees the values that the first one left.
     assert starts == [1] * len(starts) and forced == [False, True][: len(starts)]
@@ -129,10 +129,11 @@ def test_the_more_useful_error_is_reported():
     run = attempts([RuntimeError(stale), RuntimeError("no solution")], outlet=1e5)
     assert "no distinct vapor" in run.error and "Pa" not in run.error
     assert run.stages[-1] == "reinitialize_failed"
-    run = attempts(["infeasible", RuntimeError("no solution")])
-    assert (run.status, run.error) == ("infeasible", None)
-    # The outcome is that of the attempt that it describes.
-    assert (run.termination, run.row) == ("infeasible", "first")
+    for failure in (RuntimeError("no solution"), TypeError("no initializer")):
+        run = attempts(["infeasible", failure])
+        assert (run.status, run.error) == ("infeasible", None)
+        # The outcome is that of the attempt that it describes.
+        assert (run.termination, run.row) == ("infeasible", "first")
 
 
 @pytest.mark.component

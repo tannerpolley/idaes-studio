@@ -254,16 +254,17 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     specifications.
     """
 
-    def attempt(**kwargs):
+    def attempt(force=False):
         rt.property_error = rt.termination = rt.last_row = rt.iterations = None
         offset = rt.log_offset()
         try:
-            prepare(**kwargs)
+            prepare(force)
             return solve(), None
         except Exception as exc:
             rt.property_error = solve_error(rt.log_text(offset), m, str(exc))
             numerical = RuntimeError, ArithmeticError, NoSolutionError
-            if rt.property_error is None and not isinstance(exc, numerical):
+            # Equipment that cannot be initialized must not hide the first failure.
+            if not (force or rt.property_error or isinstance(exc, numerical)):
                 raise
             return "failed", exc
 
