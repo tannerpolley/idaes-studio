@@ -27,11 +27,18 @@ from pyomo.contrib.pynumero.asl import AmplInterface
 from pyomo.environ import Block, Constraint, Suffix, Var
 
 from idaes_studio.adapters.pipeline import (
+    SCALING_LIMITS,
     _component,
     _units,
     supports_mixed_jacobian_scaling,
 )
+from idaes_studio.databank.epcsaft_store import (
+    adjusted_factors,
+    evaluation_error,
+    uses_engine,
+)
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
+from idaes_studio.kernel.own_scaling import drop_own_scaling, own_scaling
 
 from .contracts import HazardItem, ScalingTelemetry, SkipItem
 from .verify import free_variables
@@ -78,29 +85,36 @@ def _has_scaling(block):
 
 
 def _ready(block):
-    return AmplInterface.available() and all(
-        v.value is not None for v in block.component_data_objects(Var, active=True)
+    return (
+        AmplInterface.available()
+        and all(
+            v.value is not None for v in block.component_data_objects(Var, active=True)
+        )
+        and evaluation_error(block, derivatives=True) is None
     )
 
 
-def _unscaled_tiny(targets):
+# Variables below the zero tolerance get no factor of their own.
+_LIMITS = dict(
+    zero_tolerance=1e-8,
+    min_variable_scaling_factor=1e-8,
+    max_variable_scaling_factor=1e8,
+    min_constraint_scaling_factor=1e-8,
+    max_constraint_scaling_factor=1e8,
+)
+
+
+def _unscaled_tiny(targets, limit):
     return ComponentSet(
         v
         for block in targets
         for v in free_variables(block)
-        if (v.value is None or abs(v.value) < 1e-8) and get_scaling_factor(v) is None
+        if (v.value is None or abs(v.value) < limit) and get_scaling_factor(v) is None
     )
 
 
-def _scale_target(block, info):
-    auto = AutoScaler(
-        zero_tolerance=1e-8,
-        min_variable_scaling_factor=1e-8,
-        max_variable_scaling_factor=1e8,
-        min_constraint_scaling_factor=1e-8,
-        max_constraint_scaling_factor=1e8,
-        overwrite=False,
-    )
+def _scale_target(block, info, limits=_LIMITS):
+    auto = AutoScaler(overwrite=False, **limits)
     auto.scale_variables_by_magnitude(block)
     constraints = list(block.component_data_objects(Constraint, active=True))
     if not constraints:
@@ -109,7 +123,7 @@ def _scale_target(block, info):
         info.hazards.append(
             HazardItem(
                 code="jacobian_unavailable",
-                message="A derivative library or a starting value is missing.",
+                message="A derivative library, a starting value or a property value is missing.",
             )
         )
         return
@@ -149,6 +163,9 @@ def apply_guarded_scaling(
     m, rt, *, units=(), hooks=None, use_hooks=True, size_limit=20000
 ):
     before = capture_checkpoint(m)
+    if not units:
+        # Factors from an earlier run fit its starting point, not this one.
+        drop_own_scaling(m)
     legacy = _has_scaling(m)
     info = ScalingTelemetry(mechanism="legacy_present" if legacy else "auto_only")
     large = sum(1 for _ in free_variables(m)) > size_limit
@@ -178,9 +195,29 @@ def apply_guarded_scaling(
             info.mechanism = "legacy_present"
     selected = [_component(m, name) for name in units] if units else _units(m)
     targets = selected if units else [m]
+    with own_scaling(m), adjusted_factors(m):
+        _fill_gaps(selected, targets, info, uses_engine(m))
+    if info.condition_before is not None:
+        after = info.condition_after = _condition(m, True, info)
+        if after is not None and (
+            not isfinite(after) or after > 10 * info.condition_before
+        ):
+            restore_checkpoint(m, before)
+            info.reverted = True
+            info.hazards.append(
+                HazardItem(
+                    code="condition_worsened",
+                    message="Restored the previous scaling because conditioning worsened.",
+                )
+            )
+    return info
+
+
+def _fill_gaps(selected, targets, info, engine):
+    limits, zero = (SCALING_LIMITS, 1e-12) if engine else (_LIMITS, 1e-8)
     # A unit scaler can supply a suitable factor for a zero start (e.g. heater
     # duty). Keep that factor and still report the starting-value hazard.
-    tiny = _unscaled_tiny(targets)
+    tiny = _unscaled_tiny(targets, zero)
     for unit in selected:
         uid = unit.name.removeprefix("fs.")
         count = _vapor_only(unit)
@@ -224,7 +261,7 @@ def apply_guarded_scaling(
                 info.units_scaled.append(uid)
                 if info.mechanism == "auto_only":
                     info.mechanism = "custom_scaler"
-    for v in _unscaled_tiny(targets):
+    for v in _unscaled_tiny(targets, zero):
         tiny.add(v)
         factor = 1.0
         if all(x and isfinite(x) for x in v.bounds):
@@ -239,7 +276,7 @@ def apply_guarded_scaling(
             )
         )
     for block in targets:
-        _scale_target(block, info)
+        _scale_target(block, info, limits)
         info.variables_scaled += sum(
             get_scaling_factor(v) is not None for v in block.component_data_objects(Var)
         )
@@ -247,17 +284,3 @@ def apply_guarded_scaling(
             get_scaling_factor(c) is not None
             for c in block.component_data_objects(Constraint, active=True)
         )
-    if info.condition_before is not None:
-        after = info.condition_after = _condition(m, True, info)
-        if after is not None and (
-            not isfinite(after) or after > 10 * info.condition_before
-        ):
-            restore_checkpoint(m, before)
-            info.reverted = True
-            info.hazards.append(
-                HazardItem(
-                    code="condition_worsened",
-                    message="Restored the previous scaling because conditioning worsened.",
-                )
-            )
-    return info

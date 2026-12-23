@@ -16,6 +16,7 @@ from functools import lru_cache
 from math import isclose
 
 from pyomo.contrib.pynumero.asl import AmplInterface
+from pyomo.contrib.solver.common.util import NoSolutionError
 from pyomo.environ import (
     Block,
     ConcreteModel,
@@ -26,10 +27,13 @@ from pyomo.environ import (
     units as pyo_units,
     value,
 )
-from pyomo.network import SequentialDecomposition
+from pyomo.network import Arc, SequentialDecomposition
 
 from idaes.core import UnitModelBlockData
-from idaes.core.initialization import BlockTriangularizationInitializer
+from idaes.core.initialization import (
+    BlockTriangularizationInitializer,
+    SingleControlVolumeUnitInitializer,
+)
 from idaes.core.scaling import (
     AutoScaler,
     CustomScalerBase,
@@ -41,11 +45,20 @@ from idaes.core.util.model_statistics import degrees_of_freedom
 from idaes_studio.adapters.conserved import run_initializer
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
 from idaes_studio.contracts.mcp_io import ParetoPoint
+from idaes_studio.databank.epcsaft_store import (
+    adjusted_factors,
+    depends_on_start,
+    evaluation_error,
+    solve_error,
+    uses_engine,
+)
 from idaes_studio.kernel.checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
     restore_checkpoint,
 )
+from idaes_studio.kernel.own_scaling import own_scaling
+from idaes_studio.workspace.schema import is_acyclic
 
 
 def _component(m, target):
@@ -67,12 +80,39 @@ def _units(m):
     ]
 
 
+def _connected_units(m):
+    """Return the units on an acyclic network, or nothing if it needs another order."""
+    edges = []
+    for arc in m.component_data_objects(Arc):
+        units = [port.parent_block() for port in arc.ports]
+        if not arc.directed or any(
+            not isinstance(unit, UnitModelBlockData) or _top_unit(unit) is not unit
+            for unit in units
+        ):
+            return []
+        edges.append([unit.name for unit in units])
+    return {name for edge in edges for name in edge} if is_acyclic(edges) else []
+
+
+def _top_unit(block):
+    top = block
+    while (block := block.parent_block()) is not None:
+        if isinstance(block, UnitModelBlockData):
+            top = block
+    return top
+
+
 def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hooks=None):
     """Initialize selected blocks or the flowsheet, returning the strategies used."""
     options = options or {}
     hook = getattr(hooks, "custom_init", None)
+    isolated = []
     if strategy == "auto":
         strategy = "hook" if hook else "unit_default"
+        # Downstream units need the upstream state as their starting point.
+        if not hook and not targets and (connected := _connected_units(m)):
+            strategy = "sequential"
+            isolated = [u for u in _units(m) if _top_unit(u).name not in connected]
     if strategy == "hook":
         if hook is None:
             raise ValueError("hooks.custom_init is required")
@@ -86,11 +126,22 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
     if strategy not in ("default", "unit_default", "legacy", "sequential"):
         raise ValueError(f"Unknown initialization strategy {strategy}")
 
+    engine = uses_engine(m)
+
     def initialize(unit):
         initializer = getattr(unit, "default_initializer", None)
         if initializer is not None and strategy != "legacy":
+            settings = options
+            if (
+                engine
+                and isinstance(initializer, type)
+                and issubclass(initializer, SingleControlVolumeUnitInitializer)
+            ):
+                # Start the outlet from the inlet. At the package's nominal pressure
+                # it can boil while the real outlet is a liquid, and IPOPT then fails.
+                settings = {"always_estimate_states": True, **options}
             try:
-                run_initializer(initializer(**options), unit)
+                run_initializer(initializer(**settings), unit)
                 return
             except NotImplementedError:
                 if not hasattr(unit, "initialize"):
@@ -101,9 +152,19 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
         decomposition = SequentialDecomposition()
         decomposition.options.tear_method = "Wegstein"
         decomposition.options.select_tear_method = "heuristic"
-        decomposition.run(
-            m, lambda unit: initialize(unit) if not blocks or unit in blocks else None
-        )
+        free = [v for v in m.component_data_objects(Var) if not v.fixed]
+        try:
+            decomposition.run(
+                m,
+                lambda unit: initialize(unit) if not blocks or unit in blocks else None,
+            )
+        except Exception:
+            # Pyomo leaves the inlets it passed values to fixed after a failure.
+            for v in free:
+                v.unfix()
+            raise
+        for unit in isolated:
+            initialize(unit)
     else:
         for unit in blocks or _units(m):
             initialize(unit)
@@ -149,21 +210,34 @@ def supports_mixed_jacobian_scaling():
     )
 
 
+# A trace of vapor can have a flow near 1e-10. Rounding a flow of 1 mol/s gives an error
+# of 2e-16, and a factor above 1e7 lifts that to the solver tolerance of 1e-8. Variables
+# keep the default limits while the equations are scaled: a tiny variable without its own
+# factor would hide the error in its equations. adjusted_factors reduces them later.
+SCALING_LIMITS = dict(max_constraint_scaling_factor=1e7)
+
+
 def _scale(m, hooks, runtime):
     runtime.stage("scaling")
     hook = getattr(hooks, "custom_scaling", None)
     if hook:
         hook(m)
+    with own_scaling(m), adjusted_factors(m):
+        _add_scaling(m, runtime)
+
+
+def _add_scaling(m, runtime):
     for unit in _units(m):
         scaler = getattr(unit, "default_scaler", None)
         if isinstance(scaler, type) and issubclass(scaler, CustomScalerBase):
             try:
                 scaler().scale_model(unit)
-            except (TypeError, KeyError, AttributeError):
+            except (TypeError, KeyError, AttributeError, ValueError):
                 # Upstream IDAES generic property scalers can raise TypeError when
                 # vapor-only components have phase_equilibrium_form=None.
                 runtime.stage(f"skip_scaler_{unit.local_name}")
-    auto = AutoScaler(overwrite=False)
+    limits = SCALING_LIMITS if uses_engine(m) else {}
+    auto = AutoScaler(overwrite=False, **limits)
     auto.scale_variables_by_magnitude(m)
     constraints = list(m.component_data_objects(Constraint, active=True))
     if (
@@ -172,6 +246,10 @@ def _scale(m, hooks, runtime):
         or any(v.value is None for v in m.component_data_objects(Var, active=True))
     ):
         return
+    if evaluation_error(m, derivatives=True):
+        # PyNumero ends the process when a property function fails.
+        runtime.stage("skip_jacobian_properties")
+        return
     if (
         any(not c.equality for c in constraints)
         and not supports_mixed_jacobian_scaling()
@@ -179,6 +257,73 @@ def _scale(m, hooks, runtime):
         runtime.stage("skip_jacobian_inequalities")
         return
     auto.scale_constraints_by_jacobian_norm(m)
+
+
+_FAILED = ("failed", "infeasible")
+
+
+def _solve_or_reinitialize(m, rt, prepare, solve):
+    """Solve from the last solution. If that fails, initialize and solve once more.
+
+    An edit can move a stream into another phase region, where the last solution
+    is a poor start. Both attempts begin with the committed values and the current
+    specifications.
+    """
+
+    def attempt(force=False):
+        rt.property_error = rt.solver_error = rt.branch_error = None
+        rt.termination = rt.last_row = rt.iterations = None
+        offset = rt.log_offset()
+        try:
+            prepare(force)
+            return solve(), None
+        except Exception as exc:
+            rt.property_error = solve_error(rt.log_text(offset), m, str(exc))
+            numerical = RuntimeError, ArithmeticError, NoSolutionError
+            # Equipment that cannot be initialized must not hide the first failure.
+            if not (force or rt.property_error or isinstance(exc, numerical)):
+                raise
+            return "failed", exc
+
+    status, error = attempt()
+    if status not in _FAILED:
+        return status
+    restore_checkpoint(m, rt.checkpoint)
+    rt.iterate_recovered = False
+    first = (
+        rt.termination,
+        rt.last_row,
+        rt.iterations,
+        rt.solver_error,
+        rt.branch_error,
+    )
+    cause = rt.property_error
+    if cause is not None:
+        if not depends_on_start(m, cause):
+            return status
+        cause = cause.without_state()
+    rt.stage(f"restart_{status}" + (f"_{rt.termination}" if rt.termination else ""))
+    rt.stage("reinitialize")
+    retried, retry_error = attempt(force=True)
+    if retried not in _FAILED:
+        return retried
+    restore_checkpoint(m, rt.checkpoint)
+    rt.iterate_recovered = False
+    if retry_error is None or rt.property_error is not None:
+        return retried
+    # An initializer that fails without a cause says less than the first failure.
+    rt.stage("reinitialize_failed")
+    if error is not None and cause is None:
+        raise retry_error
+    rt.property_error = cause
+    (
+        rt.termination,
+        rt.last_row,
+        rt.iterations,
+        rt.solver_error,
+        rt.branch_error,
+    ) = first
+    return status
 
 
 def _precheck(m, mode):
@@ -246,20 +391,40 @@ def run_solve_pipeline(
         if warm_start is not None:
             rt.stage("warm_start")
             apply_partial_warm_start(m, warm_start)
-        if initialize or (
+
+        unset = any(
+            v.value is None for v in m.component_data_objects(Var, active=True)
+        )
+        from_start = initialize or (
+            pipeline == "auto" and initialize is not False and unset
+        )
+
+        def prepare(force=False):
+            if from_start or force:
+                rt.stage("initialize")
+                with rt.legacy_ipopt():
+                    initialize_flowsheet(
+                        m,
+                        hooks=hooks,
+                        **(initialize if isinstance(initialize, dict) else {}),
+                    )
+            if pipeline == "auto":
+                _scale(m, hooks, rt)
+
+        def solve():
+            return rt.primary(
+                m, options=options, require_duals=mode == "optimize" or require_duals
+            )
+
+        if (
             pipeline == "auto"
+            and warm_start is sweep is homotopy is None
             and initialize is not False
-            and any(v.value is None for v in m.component_data_objects(Var, active=True))
+            and not from_start
+            and getattr(m, "_studio_solved", False)
         ):
-            rt.stage("initialize")
-            with rt.legacy_ipopt():
-                initialize_flowsheet(
-                    m,
-                    hooks=hooks,
-                    **(initialize if isinstance(initialize, dict) else {}),
-                )
-        if pipeline == "auto":
-            _scale(m, hooks, rt)
+            return _solve_or_reinitialize(m, rt, prepare, solve)
+        prepare()
         if sweep is not None:
             return _sweep(m, rt, options=options, **sweep)
         if homotopy is not None:
@@ -272,17 +437,25 @@ def run_solve_pipeline(
             for var, target in zip(variables, targets):
                 var.fix(target)
         if pipeline != "homotopy":
-            status = rt.primary(
-                m, options=options, require_duals=mode == "optimize" or require_duals
-            )
-            if status not in ("failed", "infeasible") or homotopy is None:
+            offset = rt.log_offset()
+            try:
+                status = solve()
+            except Exception as exc:
+                rt.property_error = solve_error(rt.log_text(offset), m, str(exc))
+                raise
+            finally:
+                error = rt.property_error
+                if pipeline == "direct" and error and depends_on_start(m, error):
+                    rt.property_error = error.without_state()
+            if status not in _FAILED or homotopy is None:
                 return status
             rt.stage(f"primary_{status}_{rt.termination}")
         elif homotopy is None:
             raise ValueError("Missing homotopy settings")
         rt.stage("homotopy")
         restore_checkpoint(m, start)
-        rt.branch_error, rt.iterate_recovered = None, False
+        rt.solver_error = rt.branch_error = None
+        rt.iterate_recovered = False
         with rt.legacy_ipopt():
             condition, progress, steps = continue_solution(
                 m, variables, targets, **settings
@@ -388,7 +561,7 @@ def _sweep(
             if error is None:
                 point.error = ErrorDetail(
                     code="CANCELLED" if result == "cancelled" else "SOLVE_FAILED",
-                    message=rt.branch_error or rt.termination or result,
+                    message=rt.property_error or rt.branch_error or rt.termination or result,
                     details=rt.last_row.model_dump() if rt.last_row else {},
                 )
             restore_checkpoint(m, before)
@@ -398,6 +571,8 @@ def _sweep(
                 rt.termination or result,
                 rt.last_row,
                 rt.iterations,
+                rt.property_error,
+                rt.solver_error,
                 rt.branch_error,
             )
         rt.pareto.append(point)
@@ -406,7 +581,14 @@ def _sweep(
     if failure:
         # Keep the run summary consistent with its failed point even when
         # later epsilons converge from the last feasible warm start.
-        rt.termination, rt.last_row, rt.iterations, rt.branch_error = failure
+        (
+            rt.termination,
+            rt.last_row,
+            rt.iterations,
+            rt.property_error,
+            rt.solver_error,
+            rt.branch_error,
+        ) = failure
     return status
 
 

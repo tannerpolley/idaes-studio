@@ -3,7 +3,7 @@ import {
   measurement,
   qualified,
 } from "../utils/engineeringFormat";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -13,15 +13,23 @@ import {
   type EdgeProps,
   useReactFlow,
 } from "@xyflow/react";
-import { setStudio, useStudioStore } from "../state/studioStore";
+import { setStudio, useStudioStore, valuesLabel } from "../state/studioStore";
 import type { Arc } from "./graph";
 import type { Point } from "./layoutEngine";
+import {
+  anchorRoute,
+  labelTransform,
+  placeLabel,
+  smoothStep,
+  type LabelPlace,
+} from "./routing";
 export type StreamFlowEdge = Edge<
   Arc & {
     /** Display names of the equipment at each end. */
     ends?: [string, string];
     inspect?: (x: number, y: number) => void;
     route?: Point[];
+    labelAt?: LabelPlace;
     move?: (points: Point[], save: boolean) => void;
   },
   "stream"
@@ -92,30 +100,9 @@ export function shiftSegment(points: Point[], i: number, delta: number) {
   ];
 }
 
-// Move only the terminal leg with the unit. Interior bends stay in canvas coordinates.
-export function anchorRoute(points: Point[], source: boolean, point: Point) {
-  const index = source ? 0 : points.length - 1;
-  const next = source ? 1 : index - 1;
-  const axis = points[index].x === points[next].x ? "x" : "y";
-  const result = points.slice();
-  result[index] = point;
-  result[next] = { ...points[next], [axis]: point[axis] };
-  return result;
-}
-
-function fallback(props: EdgeProps<StreamFlowEdge>) {
-  // With zero corner radius the quadratic controls coincide with the bends.
-  const [path] = getSmoothStepPath({ ...props, borderRadius: 0 });
-  const numbers = path.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number);
-  const points: Point[] = [];
-  for (let i = 0; i < numbers.length; i += 2) {
-    const x = numbers[i],
-      y = numbers[i + 1],
-      last = points.at(-1);
-    if (last?.x !== x || last.y !== y) points.push({ x, y });
-  }
-  return points;
-}
+/** The drawing already says it is a stream, so only the rest of the name shows. */
+export const streamLabel = (id: string) =>
+  formatStreamName(id).replace(/^Stream (?=\d+$)|(?<=.) Stream$/, "");
 
 const readings = [
   ["flow_mol", "flow_mass", "flow_vol", "F"],
@@ -130,6 +117,7 @@ function StreamCallout({
   id: string;
 }) {
   const system = useStudioStore((s) => s.unitSystem);
+  const state = useStudioStore(valuesLabel);
   const ref = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState({ below: false, shift: 0 });
   useLayoutEffect(() => {
@@ -165,6 +153,7 @@ function StreamCallout({
           ))}
         </span>
       )}
+      {!!values.length && state && <em>{state}</em>}
     </span>
   );
 }
@@ -177,7 +166,15 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
   const drag = useRef<{ points: Point[]; index: number; origin: Point } | null>(
     null,
   );
-  let points = data?.route ?? fallback(props);
+  // Held here until release, so nothing reroutes the stream under the pointer.
+  const [draft, setDraft] = useState<Point[] | null>(null);
+  const movable = !!data?.move;
+  useEffect(() => {
+    if (movable) return;
+    drag.current = null;
+    setDraft(null);
+  }, [movable]);
+  let points = draft ?? data?.route ?? smoothStep(props);
   if (points.length < 2) return null;
   if (points.length > 2) {
     points = anchorRoute(points, true, { x: props.sourceX, y: props.sourceY });
@@ -194,7 +191,7 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
       length: Math.hypot(a.x - b.x, a.y - b.y),
     };
   });
-  const best = segments.reduce((a, b) => (a.length >= b.length ? a : b));
+  const label = (!draft && data?.labelAt) || placeLabel(points);
   const { uc = [], oc = [] } = data?.overlay ?? {};
   const name = formatStreamName(props.id);
   const point = {
@@ -207,11 +204,11 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
     const axis = points[index].y === points[index + 1].y ? "y" : "x";
     const delta =
       screenToFlowPosition({ x: e.clientX, y: e.clientY })[axis] - origin[axis];
-    data?.move?.(
-      delta ? shiftSegment(points, index, delta) : points,
-      save && !!delta,
-    );
-    if (save) drag.current = null;
+    const shifted = delta ? shiftSegment(points, index, delta) : null;
+    setDraft(save ? null : shifted);
+    if (!save) return;
+    drag.current = null;
+    if (shifted) data?.move?.(shifted, true);
   }
   return (
     <>
@@ -233,8 +230,8 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
             onPointerMove={(e) => move(e, false)}
             onPointerUp={(e) => move(e, true)}
             onPointerCancel={() => {
-              if (drag.current) data.move?.(drag.current.points, false);
               drag.current = null;
+              setDraft(null);
             }}
           >
             {[points[0], points.at(-1)!].map((p, i) => {
@@ -304,10 +301,10 @@ export function StreamEdge(props: EdgeProps<StreamFlowEdge>) {
           }
           className={"stream nodrag nopan" + (selected ? " selected" : "")}
           style={{
-            transform: `translate(-50%,-50%) translate(${best.x + (best.horizontal ? 0 : 22 + (uc.length ? 11 : 0) + (oc.length ? 11 : 0))}px,calc(${best.y}px - ${best.horizontal ? 15 : 0}px * var(--label-scale, 1)))`,
+            transform: labelTransform(label),
           }}
         >
-          {name.replace(/^Stream (?=\d+$)/, "")}
+          {streamLabel(props.id)}
           {!!uc.length && (
             <small className="uc" title={uc.map(qualified).join("\n")}>
               Under

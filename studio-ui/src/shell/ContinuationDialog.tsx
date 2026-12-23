@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { continuationSolve } from "../state/commands";
 import { isLocked, useStudioStore } from "../state/studioStore";
 import {
-  isInternal,
   isKeySpec,
   qualified,
   unitName,
 } from "../utils/engineeringFormat";
+import { activeProcessSpecs, isPackageVariable } from "../utils/specs";
 import { runAction } from "./MenuBar";
 
 export function ContinuationDialog({ onClose }: { onClose: () => void }) {
@@ -18,9 +18,12 @@ export function ContinuationDialog({ onClose }: { onClose: () => void }) {
     return () => element.close?.();
   }, []);
   const state = useStudioStore();
+  const { projection, manifest } = state;
+  const visible = activeProcessSpecs(projection, manifest);
   const fixed =
-    state.projection?.variables?.filter((v) => v.fixed === true) ?? [];
-  const visible = fixed.filter((v) => !isInternal(v.name));
+    projection?.variables?.filter(
+      (v) => v.fixed && !isPackageVariable(v.name, manifest, projection),
+    ) ?? [];
   const variables = (visible.length ? visible : fixed).sort(
     (a, b) => Number(isKeySpec(b.name)) - Number(isKeySpec(a.name)),
   );

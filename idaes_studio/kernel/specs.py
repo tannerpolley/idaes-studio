@@ -24,6 +24,8 @@ from idaes.core.scaling import (
 )
 from idaes_studio.workspace import parse_units
 
+from .own_scaling import drop_own_scaling
+
 
 def find_target(model, path):
     obj = model.fs.find_component(path.removeprefix("fs."))
@@ -40,6 +42,20 @@ def _number(obj, value, units):
     )
 
 
+def assigned_bounds(var):
+    """Read bounds as assigned, for which Pyomo has no public accessor.
+
+    v.lower and v.upper also fold in the domain, and setlb and setub reject the
+    resulting max/min because its units cannot be found. Evaluated bounds would
+    freeze mutable Params.
+    """
+    return var._lb, var._ub
+
+
+def restore_bounds(var, bounds):
+    var._lb, var._ub = bounds
+
+
 @dataclass
 class _Overrides:
     # Only fields actually overridden by Studio have a saved default.
@@ -48,6 +64,8 @@ class _Overrides:
     objective: bool = False
     dual: bool = False
     hook_expr: object = None
+    # Limit violations that kept custom_scaling from running when the model was built.
+    unscaled: list = field(default_factory=list)
 
 
 def _variable(model, name):
@@ -72,8 +90,7 @@ def _restore(model, state):
             else:
                 set_scaling_factor(obj, old, overwrite=True)
         elif kind == "bounds":
-            obj.setlb(old[0])
-            obj.setub(old[1])
+            restore_bounds(obj, old)
         elif old[0]:
             obj.fix(old[1])
         else:
@@ -92,17 +109,18 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
                 if not obj.fixed:
                     free[path] = obj.value
     _restore(model, old)
-    state = _Overrides(hook_expr=old.hook_expr)
+    state = _Overrides(hook_expr=old.hook_expr, unscaled=old.unscaled)
     model._studio_overrides = state
     for spec in doc.specs:
         if spec.op == "scale_spec":
             obj = find_target(model, spec.target)
+            drop_own_scaling(model, obj)
             state.defaults.setdefault((obj.name, "scale"), get_scaling_factor(obj))
             set_scaling_factor(obj, spec.factor, overwrite=True)
             continue
         obj = _variable(model, spec.target)
         if spec.op == "set_bounds":
-            state.defaults.setdefault((obj.name, "bounds"), (obj.lower, obj.upper))
+            state.defaults.setdefault((obj.name, "bounds"), assigned_bounds(obj))
             obj.setlb(_number(obj, spec.lb, spec.units))
             obj.setub(_number(obj, spec.ub, spec.units))
         else:
@@ -115,8 +133,13 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
             obj.unfix()
 
     hooks = getattr(model, "_studio_hooks", None)
-    if initial and hooks:
-        model._studio_tracker.run(model, hooks.custom_scaling)
+    # A hook may evaluate the whole model, which Pyomo refuses while a variable is
+    # fixed outside its limits. Open the project without scaling then. The session
+    # rebuilds an unscaled model on the next edit, and no solver accepts it.
+    if initial and hooks and hooks.custom_scaling:
+        state.unscaled = limit_warnings(model, doc)
+        if not state.unscaled:
+            model._studio_tracker.run(model, hooks.custom_scaling)
     if doc.mode == "optimize":
         _optimize(model, doc.optimization, hooks, state)
     for path, value in free.items():
@@ -152,6 +175,55 @@ def _optimize(model, opt, hooks, state):
         "objective", pyo.Objective(expr=expr, sense=getattr(pyo, sense))
     )
     state.objective = True
+
+
+# IDAES derives pressure, duty and molar enthalpy from base units.
+_UNIT_NAMES = {
+    "None": "",
+    "dimensionless": "",
+    "kg/m/s**2": " Pa",
+    "kg*m**2/s**3": " W",
+    "kg*m**2/mol/s**2": " J/mol",
+}
+
+
+def limit_warnings(model, doc):
+    """Describe each specified variable that is fixed outside its bounds or domain."""
+    targets = {}
+    for spec in doc.specs:
+        if spec.op in ("set_spec", "set_bounds"):
+            obj = _variable(model, spec.target)
+            targets[obj.name] = obj
+    warnings = []
+    for name, obj in targets.items():
+        if not obj.fixed or obj.value is None:
+            continue
+        lower, upper = obj.bounds
+        if lower is not None and obj.value < lower:
+            side, kind, limit = "below", "lower", lower
+        elif upper is not None and obj.value > upper:
+            side, kind, limit = "above", "upper", upper
+        else:
+            continue
+        if isclose(obj.value, limit, rel_tol=1e-12):
+            continue
+        units = str(obj.get_units())
+        units = _UNIT_NAMES.get(units, f" {units}")
+        warnings.append(
+            f"{name} is fixed at {obj.value:.12g}{units}, "
+            f"{side} its {kind} limit of {limit:.12g}{units}."
+        )
+    return warnings
+
+
+def scaling_refusal(model):
+    """Say why a model that custom_scaling has not reached must not be solved."""
+    overrides = getattr(model, "_studio_overrides", None)
+    if overrides and overrides.unscaled:
+        return (
+            " ".join(overrides.unscaled)
+            + " The model cannot be scaled or solved until this is corrected."
+        )
 
 
 def detect_spec_drift(model, doc):

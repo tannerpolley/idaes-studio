@@ -50,17 +50,25 @@ from idaes_studio.workspace import (
     load_flowsheet,
     save_flowsheet_atomic,
 )
+from idaes_studio.databank.epcsaft_store import property_engines, register_library
 from idaes_studio.workspace.project import project_path
 
-from .builder import build_model
+from .builder import build_model, build_structure
 from .checkpoint import (
     apply_partial_warm_start,
     capture_checkpoint,
     restore_checkpoint,
     variables_in,
 )
+from .compounds import CompoundChange, CompoundInUse
 from .solver_runtime import SolverRuntime
-from .specs import apply_specs, detect_spec_drift
+from .specs import (
+    apply_specs,
+    assigned_bounds,
+    detect_spec_drift,
+    limit_warnings,
+    restore_bounds,
+)
 
 _SECTIONS = {
     "property_package": "property_packages",
@@ -156,9 +164,8 @@ def _transaction(model, checkpoint, *, rollback_only=False):
     components = {
         id(c): (c.parent_block(), c.local_name, c) for c in model.component_objects()
     }
-    # model_serializer stores evaluated bounds. Preserve expressions backed by
-    # mutable Params as well, or a failed patch freezes their current values.
-    bounds = [(v, v.lower, v.upper) for v in model.component_data_objects(pyo.Var)]
+    # model_serializer stores evaluated bounds only.
+    bounds = [(v, assigned_bounds(v)) for v in model.component_data_objects(pyo.Var)]
     overrides = model._studio_overrides
     origins = model._studio_tracker.origins.copy()
     failed = False
@@ -178,9 +185,8 @@ def _transaction(model, checkpoint, *, rollback_only=False):
             model._studio_overrides = overrides
             model._studio_tracker.origins = origins
             restore_checkpoint(model, checkpoint)
-            for var, lower, upper in bounds:
-                var.setlb(lower)
-                var.setub(upper)
+            for var, assigned in bounds:
+                restore_bounds(var, assigned)
 
 
 @contextmanager
@@ -224,6 +230,7 @@ class KernelSession:
         self.document = load_flowsheet(project_path(self.project_dir, "flowsheet.yaml"))
         self._signature = code_fingerprint(self.project_dir)
         self.struct_hash = compute_struct_hash(self.document, self._signature)
+        register_library()
         self.model = build_model(self.document, self.project_dir)
         self._cache = self._capture(
             self.model, self.document, self.rev, self.state_seq, self.struct_hash
@@ -273,19 +280,31 @@ class KernelSession:
                 f"Expected revision {request.expected_rev}, current {self.rev}",
             )
         doc, structural = _edit(self.document, request.ops)
+        compounds = CompoundChange(self.document, doc)
         change = structural or any(op.op not in _SETTINGS for op in request.ops)
         rev, seq = self.rev + int(not layout), self.state_seq + int(change)
         struct_hash = compute_struct_hash(doc, self._signature)
         before = model_dof(self.model)
-        summary = {"ops": [op.op for op in request.ops], "rebuilt": structural}
         model = self.model
+        # custom_scaling belongs on a new model, so rebuild one that lacks it.
+        unscaled = model._studio_overrides.unscaled
+        structural = structural or bool(change and unscaled)
+        summary = {"ops": [op.op for op in request.ops], "rebuilt": structural}
         checkpoint = capture_checkpoint(model) if change else None
         if structural:
+            hooks = self.model._studio_hooks
             try:
-                model = build_model(
-                    doc, self.project_dir, hooks=self.model._studio_hooks
-                )
-                summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
+                if compounds.changes:
+                    compounds.apply(
+                        lambda d: build_structure(d, self.project_dir, hooks=hooks)
+                    )
+                model = build_model(doc, self.project_dir, hooks=hooks)
+                # Values of an unscaled model must not replace the hook's start.
+                if not unscaled:
+                    summary["warm_start"] = apply_partial_warm_start(model, checkpoint)
+                    model._studio_solved = self.model._studio_solved
+            except CompoundInUse:
+                raise
             except Exception as exc:
                 raise _Fault("BUILD_ERROR", str(exc)) from exc
         undo = (
@@ -302,11 +321,20 @@ class KernelSession:
                 }
                 apply_specs(model, doc, changed_values=values)
             after = model_dof(model)
+            # Moving equipment must not repeat a warning about a specification.
+            # A released decision no longer warns but can still hold scaling back.
             warnings = []
+            if change:
+                warnings += model._studio_overrides.unscaled or limit_warnings(
+                    model, doc
+                )
             if after < 0 or (doc.mode == "simulate" and after):
                 warnings.append(
                     f"Model has {after} degrees of freedom in {doc.mode} mode"
                 )
+            if compounds.changes:
+                summary["removed_specs"] = compounds.removed
+                summary["unspecified"] = compounds.unspecified if after > 0 else []
             result = PatchResult(
                 ok=True,
                 rev=self.rev if request.dry_run else rev,
@@ -355,8 +383,10 @@ class KernelSession:
         namespace = {"m": model, "model": model, "fs": model.fs, "pyo": pyo}
         stdout, stderr = StringIO(), StringIO()
         try:
-            with redirect_stdout(stdout), redirect_stderr(stderr), _deadline(
-                request.timeout_s
+            with (
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+                _deadline(request.timeout_s),
             ):
                 exec(compile(request.code, "<kernel>", "exec"), namespace)
         finally:
@@ -470,6 +500,7 @@ class KernelSession:
                 specs=self.document.model_dump()["specs"],
             )
             if req.action == "restore":
+                model._studio_solved = True
                 self._publish_state(model)
             return output
         if method == "catalog_search":
@@ -490,6 +521,7 @@ class KernelSession:
             report = apply_partial_warm_start(
                 model, {"__metadata__": {"other": {"variables": params["variables"]}}}
             )
+            model._studio_solved = True
             self._publish_state(model)
             return report
         raise ValueError(f"Unknown kernel method {method!r}")
@@ -538,6 +570,7 @@ class KernelSession:
             job_id=self._job_id,
             actor=self._actor,
             timeout_s=req.timeout_s,
+            property_engines=property_engines(self.document),
             **self._metadata(),
         )
         # Keep an unpublished job snapshot. S5 restores values on cancellation,
@@ -602,6 +635,11 @@ class KernelSession:
                     copy_branches(model, branches, self.model)
                     apply_partial_warm_start(self.model, capture_checkpoint(model))
                     model = self.model
+                if run.status == "converged":
+                    if isinstance(req, io.SolveFlowsheetInput):
+                        model._studio_solved = True
+                    elif not req.targets:
+                        model._studio_solved = False
                 self._publish_state(model)
         return output
 

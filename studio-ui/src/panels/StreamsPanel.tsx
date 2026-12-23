@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { StreamInfo } from "../api/contracts";
 import { useStudioStore, visibleProjection } from "../state/studioStore";
 import { endpoint, graphOf } from "../canvas/graph";
+import { ResultsNotice } from "./workspace/ResultsNotice";
 import { resultsNote } from "./workspace/StreamTable";
 import "./workspace/workspace.css";
 export default function StreamsPanel({
@@ -80,11 +81,7 @@ export default function StreamsPanel({
           {all ? "Show selection" : "Show all streams"}
         </button>
       )}
-      {note && (
-        <p className="results-note" role="status">
-          {note}
-        </p>
-      )}
+      <ResultsNotice />
       {rows.length ? (
         <div className="scroll">
           <table

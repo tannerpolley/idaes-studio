@@ -1,12 +1,14 @@
 import { setUnitSystem } from "../state/commands";
 import {
+  isUnverified,
   setStudio,
   useStudioStore,
   type UnitSystem,
 } from "../state/studioStore";
 import { unitSystemLabels } from "../utils/unitSystem";
 import { stageLabel } from "../utils/solve";
-import { eosLabel, label, packageLabel } from "../utils/engineeringFormat";
+import { label, packageLabel } from "../utils/engineeringFormat";
+import { phaseEquationLabel } from "../panels/databank/labels";
 import "./shell.css";
 
 export function SystemSelect({ name = "Unit System" }: { name?: string }) {
@@ -36,13 +38,16 @@ export function StatusBar() {
     mcpClient,
     recentMcpEditUnitIds,
   } = useStudioStore();
+  const unverified = useStudioStore(isUnverified);
   const packages = [...(manifest?.property_packages ?? [])]
     .sort((a, b) => (b.used_by?.length ?? 0) - (a.used_by?.length ?? 0))
     .map((p) =>
       [
         packageLabel(p.name),
         ...new Set(
-          p.phases.flatMap((ph) => (ph.eos ? [eosLabel(ph.eos)] : [])),
+          p.phases.flatMap((ph) =>
+            ph.eos ? [phaseEquationLabel(p, ph.eos)] : [],
+          ),
         ),
       ].join(" · "),
     );
@@ -52,7 +57,7 @@ export function StatusBar() {
       ? ""
       : dof < 0 || (!activeJob && solveStatus && solveStatus !== "converged")
         ? "oc"
-        : dof > 0 || activeJob
+        : dof > 0 || activeJob || unverified
           ? "uc"
           : "ok";
   return (
@@ -63,7 +68,9 @@ export function StatusBar() {
           ? "Running · " + stageLabel(activeJob.stage)
           : solveStatus
             ? label(solveStatus)
-            : "Idle"}
+            : unverified
+              ? "Not solved"
+              : "Idle"}
       </span>
       <i className={"status-indicator " + indicator} />
       <span className="status-package" title={packages.join("\n")}>

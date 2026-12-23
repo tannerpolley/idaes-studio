@@ -1,5 +1,6 @@
 import {
   Check,
+  CircleDashed,
   History,
   LoaderCircle,
   Pencil,
@@ -7,15 +8,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import * as commands from "../state/commands";
+import { openSnapshots, snapshotsOpen } from "../state/navigation";
 import {
+  activeRestoredSnapshot,
   isEmptyFlowsheet,
+  isFullySpecified,
   isLocked,
   isStale,
+  isUnverified,
   setStudio,
   useStudioStore,
   type StudioState,
 } from "../state/studioStore";
-import { solveSummary, stageLabel } from "../utils/solve";
+import { label } from "../utils/engineeringFormat";
+import { failureHeadline, solveSummary, stageLabel } from "../utils/solve";
 import { runAction } from "./MenuBar";
 
 type Strip = {
@@ -25,6 +31,8 @@ type Strip = {
   hint?: string;
   action?: () => unknown;
   disabled?: boolean;
+  /** Offers saved snapshots next to the main action. */
+  snapshots?: boolean;
 };
 
 function running(s: StudioState) {
@@ -59,7 +67,7 @@ function current(s: StudioState): Strip | null {
     return {
       tone: "danger",
       Icon: TriangleAlert,
-      text: "Did not converge: values shown are not a solution",
+      text: failureHeadline(last),
       hint: "Open Diagnostics",
       action: () => commands.openResults("Diagnostics"),
     };
@@ -95,6 +103,39 @@ function current(s: StudioState): Strip | null {
       hint: "Open Summary Report",
       action: () => commands.openResults("Summary Report"),
     };
+  // Only a cancelled or timed-out run is left.
+  if (last && s.rev <= last.rev)
+    return {
+      tone: "stale",
+      Icon: History,
+      text: `${last.status === "timeout" ? "Timed out" : "Stopped"}: earlier values were restored`,
+      hint: "Open solver progress",
+      action: () =>
+        setStudio({ bottomDrawerOpen: true, activeBottomTab: "Solver" }),
+    };
+  if (isUnverified(s)) {
+    const snapshot = activeRestoredSnapshot(s);
+    const ready = isFullySpecified(s);
+    const next = ready ? "Run to calculate results" : "Open Diagnostics";
+    return {
+      tone: "stale",
+      Icon: CircleDashed,
+      text: snapshot
+        ? "Snapshot restored · not verified"
+        : "Not solved · " +
+          (ready
+            ? "unverified values"
+            : s.projection!.dof > 0
+              ? "needs specs"
+              : "overconstrained"),
+      hint: snapshot ? `Restored “${label(snapshot.name)}”. ${next}` : next,
+      action: ready
+        ? () => runAction(commands.solve)
+        : () => commands.openResults("Diagnostics"),
+      disabled: ready && isLocked(s),
+      snapshots: true,
+    };
+  }
   return null;
 }
 
@@ -108,23 +149,38 @@ export function StatusStrip() {
     </>
   );
   return (
-    // Iterations change several times a second, so only announce settled states.
-    <div className="status-strip" aria-live={s.activeJob ? "off" : "polite"}>
-      {strip &&
-        (strip.action ? (
-          <button
-            className={strip.tone}
-            title={`${strip.text}. ${strip.hint}`}
-            disabled={strip.disabled}
-            onClick={strip.action}
-          >
-            {body}
-          </button>
-        ) : (
-          <span className={strip.tone} title={strip.text}>
-            {body}
-          </span>
-        ))}
+    <div className="status-strip">
+      {/* Iterations change several times a second: announce settled states. */}
+      <div
+        className="status-message"
+        aria-live={s.activeJob ? "off" : "polite"}
+      >
+        {strip &&
+          (strip.action ? (
+            <button
+              className={strip.tone}
+              title={`${strip.text}. ${strip.hint}`}
+              disabled={strip.disabled}
+              onClick={strip.action}
+            >
+              {body}
+            </button>
+          ) : (
+            <span className={strip.tone} title={strip.text}>
+              {body}
+            </span>
+          ))}
+      </div>
+      {strip?.snapshots && (
+        <button
+          className="snapshots-link"
+          title="Open saved snapshots"
+          aria-expanded={snapshotsOpen(s)}
+          onClick={openSnapshots}
+        >
+          Snapshots
+        </button>
+      )}
     </div>
   );
 }

@@ -14,11 +14,15 @@
 
 import json
 import re
+import shutil
+import subprocess
+import sys
 from hashlib import sha256
 from types import SimpleNamespace
 
 import pyomo.environ as pyo
 import pytest
+from pyomo.contrib.pynumero.asl import AmplInterface
 
 from idaes_studio.adapters.pipeline import run_solve_pipeline
 from idaes_studio.kernel.checkpoint import restore_checkpoint
@@ -115,6 +119,56 @@ def test_precheck_exception_and_diagnostics_error(tmp_path, monkeypatch):
     data = json.loads((root / "report.json").read_text())
     assert data["status"] == "failed" and data["stages"][0]["status"] == "failed"
     assert "diagnostics unavailable" in (root / "diagnostics-failed.json").read_text()
+
+
+# w**2 == -1 has no solution, so any correct rule refuses this model. IPOPT still
+# drives F to exactly 0, where F**1.5 has no usable derivative. AMPL's library
+# can end the process there, so the job runs in a child.
+REFUSAL_AT_ZERO = """
+import json, sys
+import pyomo.environ as pyo
+from idaes_studio.adapters.pipeline import run_solve_pipeline
+from idaes_studio.kernel.checkpoint import restore_checkpoint
+from idaes_studio.kernel.solver_runtime import SolverRuntime
+
+m = pyo.ConcreteModel()
+m.F = pyo.Var(initialize=1e-3, bounds=(0, None))
+m.D = pyo.Var(initialize=1)
+m.w = pyo.Var(initialize=1)
+m.dry = pyo.Constraint(expr=m.F == 0)
+m.drag = pyo.Constraint(expr=m.D == 100 * m.F**1.5)
+m.impossible = pyo.Constraint(expr=m.w**2 == -1)
+rt = SolverRuntime(sys.argv[1])
+run_solve_pipeline(m, rt, pipeline="guided")
+after = [m.F.value, m.D.value, m.w.value]
+root = rt.job_dir / "recovery"
+restore_checkpoint(m, root / "failed-iterate.json.gz")
+print(json.dumps([str(root), after, m.F.value]))
+"""
+
+
+@pytest.mark.component
+@pytest.mark.skipif(not AmplInterface.available(), reason="PyNumero ASL required")
+def test_refusal_at_an_undefined_derivative_reports_and_restores(tmp_path):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    run = subprocess.run(
+        [sys.executable, "-c", REFUSAL_AT_ZERO, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert run.returncode == 0, run.stderr
+    root, after, refused_flow = json.loads(run.stdout.splitlines()[-1])
+    assert refused_flow == 0 and after == [1e-3, 1, 1]
+    data = json.loads((tmp_path / root / "report.json").read_text())
+    assert data["status"] in ("failed", "infeasible")
+    diagnostics = json.loads((tmp_path / root / "diagnostics-failed.json").read_text())
+    warnings = {w["code"]: w for w in diagnostics["warnings"]}
+    assert warnings["undefined_derivatives"]["components"] == ["drag"]
+    assert "impossible" in [
+        r["name"] for r in diagnostics["scaling"]["large_residuals"]
+    ]
 
 
 @pytest.mark.integration

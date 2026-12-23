@@ -204,6 +204,8 @@ def validate_columns(doc):
         ):
             raise ValueError("Expected a declared property package")
         bank = doc.property_packages[ref["$ref"]].config.get("$databank")
+        if isinstance(bank, dict) and bank.get("method") == "epc_saft":
+            raise ValueError("Tray columns do not support ePC-SAFT packages yet.")
         if bank is not None and (
             not isinstance(bank, dict)
             or bank.get("phases", "VL") != "VL"
@@ -240,7 +242,7 @@ def validate_columns(doc):
             raise ValueError("Product specs must replace distinct ratios")
         for s in specs:
             if bank and s.component not in bank.get("components", []):
-                raise ValueError("Unknown product component")
+                raise ValueError(f"Unknown product component in {name}")
             part = "condenser" if s.replaces == "reflux_ratio" else "reboiler"
             if f"{name}.{part}.{s.replaces}" in fixed:
                 raise ValueError(f"Cannot replace fixed {s.replaces}")

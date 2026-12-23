@@ -64,7 +64,7 @@ def solve_stage(
                     ),
                     default=0,
                 )
-    scaled_res, raw, relative, worst = residuals(m)
+    scaled_res, raw, relative, worst = residuals(m, tol)
     row = rt.last_row
     return (
         SolveTelemetry(

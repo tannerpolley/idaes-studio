@@ -21,6 +21,7 @@ import time
 
 import pytest
 
+from idaes_studio.databank import epcsaft_store
 from idaes_studio.examples import catalog, cache, ecosystem
 from idaes_studio.workspace import init_project
 
@@ -40,6 +41,23 @@ def test_optional_gate(monkeypatch):
     monkeypatch.setattr(catalog, "find_spec", lambda name: object())
     assert recipe in catalog.available()
     assert all(r.id != "pending" for r in catalog.available())
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("reason", [None, "Not installed."])
+def test_epcsaft_gate(monkeypatch, tmp_path, reason):
+    """An installed Engine that Studio cannot use must not offer its example."""
+    engine = epcsaft_store.Capability(True, reason is None, reason)
+    monkeypatch.setattr(epcsaft_store, "capability", lambda: engine)
+    assert ("epcsaft_flash" in {r.id for r in catalog.available()}) is (reason is None)
+    if reason:
+        with pytest.raises(ValueError, match=reason):
+            init_project(tmp_path / "p", template="epcsaft_flash")
+        assert not (tmp_path / "p").exists()
+    else:
+        doc = init_project(tmp_path / "p", template="epcsaft_flash")
+        assert set(doc.canvas["positions"]) == set(doc.units)
+        assert (tmp_path / "p" / "README.md").is_file()
 
 
 @pytest.mark.unit
@@ -111,6 +129,14 @@ def test_solved_example(tmp_path, monkeypatch, recipe_id):
             events[-1].status == "converged"
             and events[-1].job_id == "example:" + recipe.id
         )
+
+        def stopped():
+            post(client, "solve", pipeline="direct", timeout_s=0.001)
+            event = client.get("/api/status").json()["last_finished"]
+            assert event["status"] == "timeout"
+            return event["results_rev"]
+
+        assert stopped() == events[-1].results_rev == loaded["rev"]
         if recipe.id == "btx_demo":
             assert loaded["needs_layout"]
             canvas = {"positions": {"M01": {"x": 1, "y": 2}}}
@@ -136,6 +162,7 @@ def test_solved_example(tmp_path, monkeypatch, recipe_id):
                 json.dump(values, stream)
             changed = post(client, "examples/load", id=recipe.id)
             assert not changed["solved"] and not changed["needs_layout"]
+            assert stopped() is None
             missing = "fs.M01.mixed_state[0.0].temperature"
             del values[missing]
             with gzip.open(

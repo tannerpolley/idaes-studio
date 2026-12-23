@@ -12,6 +12,7 @@
 #################################################################################
 """Staged initialization, scaling guard, real continuation and epsilon sweeps."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 import shutil
 
@@ -28,6 +29,7 @@ from idaes_studio.adapters.pipeline import (
     run_solve_pipeline,
 )
 from idaes_studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.recovery.verify import boundary_closure
 
 
 @pytest.fixture
@@ -163,6 +165,22 @@ def test_equalities_always_scaled():
 
 
 @pytest.mark.component
+@pytest.mark.parametrize("engine, largest", [(False, 1e10), (True, 1e7)])
+def test_factors_are_limited_only_for_the_engine(engine, largest, monkeypatch):
+    monkeypatch.setattr(pipeline, "uses_engine", lambda m: engine)
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=1e-11)
+    m.eq = pyo.Constraint(expr=1e-11 * m.x == 1e-22)
+    _record_scale(m)
+    # These are the limits of IDAES, except for the equations of ePC-SAFT models.
+    assert get_scaling_factor(m.x) == pytest.approx(1e10)
+    m.y = pyo.Var(initialize=1)
+    m.small = pyo.Constraint(expr=1e-11 * m.y == 1e-11)
+    _record_scale(m)
+    assert get_scaling_factor(m.small) == pytest.approx(largest)
+
+
+@pytest.mark.component
 @pytest.mark.parametrize("missing", ["value", "library"])
 def test_scaling_readiness(monkeypatch, missing):
     m = _mixed_model()
@@ -293,3 +311,128 @@ def test_sequential_and_block_triangular():
     m.c = pyo.Constraint(expr=m.x**2 == 9)
     initialize_flowsheet(m, "block_triangular")
     assert m.x.value == pytest.approx(3)
+
+
+def _network(recycle=False):
+    """Ideal benzene and toluene through two heaters, with one unit on its own."""
+    from idaes.core import FlowsheetBlock
+    from idaes.models.properties.modular_properties.base.generic_property import (
+        GenericParameterBlock,
+    )
+    from idaes.models.unit_models import Heater
+    from idaes_studio.databank.expand import materialize_config
+    from pyomo.network import Arc
+
+    m = pyo.ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.thermo = GenericParameterBlock(
+        **materialize_config(
+            dict(method="ideal", components=["benzene", "toluene"], phases="V")
+        )
+    )
+    # The downstream unit comes first.
+    for name in ("second", "first", "alone"):
+        m.fs.add_component(name, Heater(property_package=m.fs.thermo))
+    m.fs.arc = Arc(source=m.fs.first.outlet, destination=m.fs.second.inlet)
+    if recycle:
+        m.fs.back = Arc(source=m.fs.second.outlet, destination=m.fs.first.inlet)
+    pyo.TransformationFactory("network.expand_arcs").apply_to(m)
+    for unit, T in ((m.fs.first, 400), (m.fs.alone, 420)):
+        unit.inlet.flow_mol.fix(7)
+        unit.inlet.pressure.fix(1e5)
+        unit.inlet.temperature.fix(T)
+        unit.inlet.mole_frac_comp[0, "benzene"].fix(0.3)
+        unit.inlet.mole_frac_comp[0, "toluene"].fix(0.7)
+        unit.outlet.temperature.fix(T + 50)
+    m.fs.second.heat_duty.fix(1000)
+    return m
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_auto_initializes_in_flow_order(runtime):
+    m = _network()
+    strategy = initialize_flowsheet(m)
+    inlet = m.fs.second.inlet
+    assert inlet.temperature[0].value == pytest.approx(450)
+    assert inlet.flow_mol[0].value == pytest.approx(7)
+    assert inlet.mole_frac_comp[0, "benzene"].value == pytest.approx(0.3)
+    # A unit without connections is initialized too.
+    assert m.fs.alone.heat_duty[0].value > 1000
+    assert strategy == ["sequential"] and not inlet.temperature[0].fixed
+    # Recycles, targets and hooks keep the previous behavior.
+    assert initialize_flowsheet(_network(recycle=True)) == ["unit_default"]
+    assert initialize_flowsheet(_network(), targets=["alone"]) == ["unit_default"]
+    calls = []
+    hooks = SimpleNamespace(custom_init=calls.append)
+    assert initialize_flowsheet(m, hooks=hooks) == ["hook"] and calls == [m]
+
+
+@pytest.mark.component
+def test_failed_flow_order_releases_inlets():
+    m = _network()
+    m.fs.first.default_initializer = m.fs.second.default_initializer = None
+    m.fs.first.initialize = lambda: None
+
+    def fail():
+        raise RuntimeError("no solution")
+
+    m.fs.second.initialize = fail
+    fixed = {v.name for v in m.component_data_objects(pyo.Var) if v.fixed}
+    with pytest.raises(RuntimeError, match="no solution"):
+        initialize_flowsheet(m)
+    assert fixed == {v.name for v in m.component_data_objects(pyo.Var) if v.fixed}
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_auto_solves_connected_flash(connected_flash, runtime):
+    """The property scalers raise ValueError without default factors for the flows."""
+    m = connected_flash
+    fs = m.fs
+    run = run_solve_pipeline(m, runtime)
+    assert run.status == "converged", run
+    assert "skip_scaler_FLASH" in run.stages
+    out = fs.FLASH.control_volume.properties_out[0]
+    assert 0.1 < pyo.value(out.phase_frac["Vap"]) < 0.9
+    feeds = [fs.FEED_1.properties[0], fs.FEED_2.properties[0]]
+    mass, energy = boundary_closure(feeds, [out], [fs.HEATER.heat_duty[0]])
+    assert mass < 1e-9 and energy < 1e-8
+    # A skipped unit scaler does not change how inequalities are handled.
+    for suffix in m.component_objects(pyo.Suffix):
+        suffix.clear()
+    fs.limit = pyo.Constraint(expr=1e-3 * fs.HEATER.heat_duty[0] <= 1e3)
+    stages = _record_scale(m)
+    balance = fs.HEATER.control_volume.enthalpy_balances[0]
+    assert "skip_scaler_FLASH" in stages and fs.limit.active
+    if _native_mixed_scaling():
+        assert "skip_jacobian_inequalities" not in stages
+        # One row entry, 1e-3 times the duty that scales the variable.
+        assert get_scaling_factor(fs.limit) == pytest.approx(
+            1e3 / fs.HEATER.heat_duty[0].value
+        )
+        assert get_scaling_factor(balance) is not None
+    else:
+        assert stages[-1] == "skip_jacobian_inequalities"
+        assert get_scaling_factor(fs.limit) is get_scaling_factor(balance) is None
+
+
+@pytest.mark.component
+@pytest.mark.solver
+def test_peng_robinson_factors_are_not_adjusted(connected_flash, runtime, monkeypatch):
+    """The rows have the names that adjusted_factors changes for ePC-SAFT."""
+    m = connected_flash
+    assert run_solve_pipeline(m, runtime).status == "converged"
+
+    def factors():
+        for suffix in m.component_objects(pyo.Suffix):
+            suffix.clear()
+        _record_scale(m)
+        parts = m.component_data_objects((pyo.Var, pyo.Constraint))
+        return {c.name: get_scaling_factor(c) for c in parts}
+
+    scaled = factors()
+    balance = "fs.HEATER.control_volume.enthalpy_balances[0.0]"
+    assert scaled[balance] and any("_teq_constraint" in name for name in scaled)
+    monkeypatch.setattr(pipeline, "adjusted_factors", lambda m: nullcontext())
+    assert scaled == factors()

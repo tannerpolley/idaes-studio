@@ -45,7 +45,6 @@ export type Studio =
   | ExportPythonOutput
   | ExecKernelPythonInput
   | ExecKernelPythonOutput;
-export type ExampleSummary = {title: string} & ExampleSummary1;
 export type JsonValue = string | number | boolean | null | JsonValue[] | {[key: string]: JsonValue};
 export type FlowsheetOp =
   | AddPropertyPackageOp
@@ -90,7 +89,7 @@ export type JsonValue1 = string | number | boolean | null | JsonValue[] | {[key:
 export type ChatEvent = ChatDelta | ChatToolCall | ChatToolResult | ChatError | ChatDone;
 export type JsonValue2 = string | number | boolean | null | JsonValue[] | {[key: string]: JsonValue};
 
-export interface ExampleSummary1 {
+export interface ExampleSummary {
   category: string;
   description: string;
   ecosystem: "IDAES" | "IDAES Examples" | "WaterTAP" | "PrOMMiS";
@@ -101,6 +100,7 @@ export interface ExampleSummary1 {
   solved?: boolean;
   streams?: number | null;
   thermodynamics?: string[];
+  title: string;
   units?: number | null;
 }
 export interface ExamplesListOutput {
@@ -127,9 +127,19 @@ export interface PropertyPackageInfo {
   components: string[];
   name: string;
   phases: PhaseInfo[];
+  provenance?: PropertyProvenance | null;
   state_definition?: string | null;
   type_id: string;
   used_by?: string[];
+}
+export interface PropertyProvenance {
+  engine: string;
+  sources: PropertySource[];
+}
+export interface PropertySource {
+  fingerprint: string;
+  id: string;
+  title: string;
 }
 export interface ReactionInfo {
   kind: "rate" | "equilibrium" | "stoichiometric";
@@ -515,11 +525,16 @@ export interface SolveFinished {
   actor: string;
   error?: ErrorDetail | null;
   iterate_recovered?: boolean;
+  iterations?: number | null;
   job_id: string;
+  kind?: ("solve" | "initialize") | null;
+  primal_infeasibility?: number | null;
+  results_rev?: number | null;
   rev: number;
   seq: number;
   state_seq: number;
   status: "converged" | "failed" | "infeasible" | "cancelled" | "timeout";
+  termination_condition?: string | null;
   timestamp: string;
   type: "solve_finished";
 }
@@ -541,6 +556,8 @@ export interface DiagnosticsReport {
   dof: number;
   jacobian?: JacobianConditionSummary | null;
   known_benign?: KnownBenignItem[];
+  property_checks?: PropertyCheck[];
+  scaling?: ScalingSummary | null;
   svd?: SvdSummary | null;
   unit_overlays?: {
     [k: string]: UnitDiagnosticOverlay;
@@ -580,6 +597,27 @@ export interface KnownBenignItem {
   components?: string[];
   message: string;
   reason: string;
+}
+/**
+ * A solved property against an independent native calculation.
+ */
+export interface PropertyCheck {
+  message?: string | null;
+  quantity: string;
+  reference: number | null;
+  state: string;
+  status: "agrees" | "differs" | "undecided";
+  units: string;
+  value: number | null;
+}
+export interface ScalingSummary {
+  badly_scaled_constraints?: ScaledItem[];
+  badly_scaled_variables?: ScaledItem[];
+  large_residuals?: ScaledItem[];
+}
+export interface ScaledItem {
+  name: string;
+  value: number;
 }
 export interface SvdSummary {
   near_singular?: DmBlock[];
@@ -917,6 +955,9 @@ export interface SolveRunRecord {
   mode: "simulate" | "optimize";
   objective?: number | null;
   pareto?: ParetoPoint[];
+  property_engines?: {
+    [k: string]: string;
+  };
   rev: number;
   snapshot?: string | null;
   stages?: string[];

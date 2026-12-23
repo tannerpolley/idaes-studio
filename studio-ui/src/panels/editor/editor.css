@@ -12,7 +12,7 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-.property-sheet.is-stale .property-row strong {
+.property-sheet[data-outdated="true"] :is(.property-row strong, .duty-list button) {
   color: var(--muted);
 }
 .property-sheet select {

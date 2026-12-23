@@ -14,10 +14,11 @@
 
 from itertools import combinations
 
-from . import store
+from . import epcsaft_store, store
 from .contracts import (
     BIP_FIELDS,
     CUBIC,
+    EOS,
     PURE,
     Applicability,
     BipCell,
@@ -29,7 +30,13 @@ from .contracts import (
 from .expand import correlations, default_bounds, type_id
 
 
+def _names(keys):
+    return ", ".join((store.compound_data(k) or {}).get("name", k) for k in keys)
+
+
 def _applicability(method, data, phases):
+    if method.id == "epc_saft" and not method.selectable:
+        return "METHOD_UNAVAILABLE", method.reason
     if not method.available:
         return "METHOD_UNAVAILABLE", "The required property library is not installed."
     if method.id == "iapws95":
@@ -40,6 +47,18 @@ def _applicability(method, data, phases):
             return "METHOD_NOT_APPLICABLE", "Choose one supported pure fluid."
     elif not all(data.values()):
         return "METHOD_NOT_APPLICABLE", "Choose compounds with tabulated properties."
+    elif method.id == "epc_saft":
+        missing = [k for k, d in data.items() if not epcsaft_store.has_parameters(d)]
+        if missing:
+            return (
+                "NO_EPCSAFT_PARAMETERS",
+                f"No bundled ePC-SAFT parameters for {_names(missing)}.",
+            )
+        if phases == "VL" and len(data) == 1:
+            return (
+                "SINGLE_COMPONENT_VL",
+                "Choose liquid or vapor for a single compound, or add a second compound.",
+            )
     elif method.id in CUBIC:
         if any(not {"tc", "pc", "omega"} <= d.keys() for d in data.values()):
             return (
@@ -80,7 +99,11 @@ def _interactions(spec, selected, issue):
             issue(
                 "warning",
                 "MISSING_BIP",
-                "No interaction data for this pair. Using default values.",
+                (
+                    f"No sourced kᵢⱼ for {_names(pair).replace(', ', '–')}. Using 0 until you enter a value."
+                    if spec.method == "epc_saft"
+                    else "No interaction data for this pair. Using default values."
+                ),
                 pair,
             )
         cells = {}
@@ -129,9 +152,12 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
             "error", "UNKNOWN_COMPONENT", "One or more compounds are unknown.", unknown
         )
     methods = []
+    usable = True
     for method in store.methods():
-        if method.id in ("coolprop", "reaktoro", "epc_saft"):
+        if method.id in ("coolprop", "reaktoro"):
             continue
+        if method.id == spec.method:
+            usable = method.selectable
         code, reason = _applicability(method, data, spec.phases)
         if method.id == spec.method == "srk" and not code:
             issue(
@@ -149,13 +175,16 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
             and code != "NO_LIQUID_DATA"
             and not unknown
         ):
-            issue("error", code, reason, spec.components)
+            affected = spec.components
+            if code == "NO_EPCSAFT_PARAMETERS":
+                affected = [k for k in data if not epcsaft_store.has_parameters(data[k])]
+            issue("error", code, reason, affected)
 
     gas = []
     bounds = None
     rows = []
     if spec.method not in PURE and all(data.values()):
-        cubic = spec.method in CUBIC
+        cubic = spec.method in EOS
         if not cubic and spec.phases != "V":
             gas = [k for k, d in data.items() if not store.liquid_data(d)]
             if gas:
@@ -173,11 +202,14 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
                     gas,
                 )
         selected = set(data) - set(gas) if cubic or spec.phases != "V" else set()
-        rows = _interactions(spec, selected, issue)
+        # Without a usable Engine, sourced interactions are unknown, not missing.
+        if usable or spec.method != "epc_saft":
+            rows = _interactions(spec, selected, issue)
         bounds = default_bounds(spec)
         if spec.bounds:
             bounds = bounds.model_copy(update=spec.bounds.model_dump())
-        low, _, high = bounds.temperature
+        low, nominal, high = bounds.temperature
+        floor = max(d["cp_ig"]["t_range"][0] for d in data.values())
         if (
             any(
                 not lo <= nom <= hi or lo >= hi
@@ -201,7 +233,31 @@ def validate_package(spec: PackageSpec) -> ValidationResult:
                     "The upper temperature exceeds the critical temperature.",
                     [key],
                 )
-            if any(low < a or high > b for _, (a, b) in correlations(spec, d)):
+            if spec.method == "epc_saft":
+                lo, hi = d["cp_ig"]["t_range"]
+                if low < lo or high > hi:
+                    issue(
+                        "error",
+                        "RANGE_OUTSIDE_VALIDITY",
+                        f"Heat capacity data for {d['name']} cover {lo:g}–{hi:g} K. Narrow the temperature range.",
+                        [key],
+                    )
+                tc = d["tc"]["value"]
+                if spec.phases == "VL" and high >= tc:
+                    above = nominal >= tc or tc - 1 <= floor
+                    issue(
+                        "error" if above else "warning",
+                        "SUPERCRITICAL_COMPONENT",
+                        (
+                            f"{d['name']} is above its critical temperature ({tc:g} K) wherever the heat capacity data apply. Choose vapor only or other compounds."
+                            if tc - 1 <= floor
+                            else f"{d['name']} is above its critical temperature ({tc:g} K). Lower the nominal temperature or choose vapor only."
+                            if above
+                            else f"Two-phase calculations usually fail above {tc:g} K, the critical temperature of {d['name']}."
+                        ),
+                        [key],
+                    )
+            elif any(low < a or high > b for _, (a, b) in correlations(spec, d)):
                 issue(
                     "warning",
                     "RANGE_OUTSIDE_VALIDITY",

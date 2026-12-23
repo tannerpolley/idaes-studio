@@ -57,6 +57,30 @@ def _input(model, request, fields):
     return model.model_validate(request if request is not None else fields)
 
 
+def _solve_facts(run):
+    """SolveFinished fields that describe the flowsheet solve itself."""
+    if run is None:
+        return {}
+    stopped = run.status in ("cancelled", "timeout")
+    # A run that ended with an exception has no termination condition. After that, or
+    # a stop outside the primary solve, the last IPOPT row can belong to an
+    # initialization subproblem. An error alone can explain how the solver ended.
+    measured = (
+        run.termination_condition is not None
+        and (not stopped or run.stages[-1:] == ["primary"])
+    )
+    # The record counts only the last IPOPT call, so it is the run's count only
+    # when there was a single one.
+    single = run.stages.count("primary") == 1 and "homotopy" not in run.stages
+    return dict(
+        termination_condition=run.termination_condition,
+        iterations=run.iterations if measured and single else None,
+        primal_infeasibility=run.max_residual if measured and not stopped else None,
+        iterate_recovered=run.iterate_recovered
+        and run.status in ("failed", "infeasible"),
+    )
+
+
 class StudioService:
     """Tools accept S0 inputs or keyword fields and return detached S0 outputs."""
 
@@ -68,11 +92,15 @@ class StudioService:
         self.watcher = WorkspaceWatcher(self) if enable_watcher else None
         self._writer = asyncio.Lock()
         self._job = self.active_job = self.latest_run = None
+        self._last_finished = None
+        # Revision at which the values now held last converged, if they did.
+        self._results_rev = None
         self._undo_stack = deque(maxlen=UNDO_DEPTH)
         self._redo_stack = deque(maxlen=UNDO_DEPTH)
         self._manifest = self._manifest_key = None
         self.mcp_clients = set()
         self._example_id = self.loaded_fingerprint = None
+        self._transfers = self._transfers_key = None
 
     async def start(self):
         loop = asyncio.get_running_loop()
@@ -106,7 +134,14 @@ class StudioService:
     def _publish(self, view, document):
         self.document = document
         view.topology["optimization"] = document.optimization.model_dump(mode="json")
-        view.topology["canvas"] = document.canvas
+        # Follow the loaded model, not later edits to hooks.py on disk.
+        key = self.supervisor.generation, self.loaded_fingerprint
+        if self._transfers_key != key:
+            self._transfers = catalog.shipped_transfers(self.project_dir)
+            self._transfers_key = key
+        view.topology["canvas"] = catalog.display_canvas(
+            document, view.topology, self._transfers
+        )
         view.topology["solver"] = document.solver
         self._cache = view.model_dump_json()
         self.hub.rev, self.hub.state_seq = view.rev, view.state_seq
@@ -124,6 +159,9 @@ class StudioService:
             await self.supervisor.request("get_projection")
         )
         doc = load_flowsheet(self.project_dir) if edited else self.document
+        if not edited:
+            # New values at the same revision: the last outcome no longer applies.
+            self._last_finished = self._results_rev = None
         changed = view.struct_hash != self._status["struct_hash"]
         self._publish(view, doc)
         if changed:
@@ -168,6 +206,11 @@ class StudioService:
             stale_while_running=self.active_job is not None,
             active_job=self.active_job.model_dump() if self.active_job else None,
             mcp_clients=sorted(self.mcp_clients),
+            last_finished=(
+                self._last_finished.model_dump(mode="json")
+                if self._last_finished
+                else None
+            ),
         )
 
     async def get_projection(self):
@@ -223,7 +266,7 @@ class StudioService:
                     rev=self.rev,
                 )
             if not req.dry_run and not layout:
-                previous = self.document, await self.supervisor.request("export_values")
+                previous = await self._history_entry()
             output = PatchResult.model_validate(
                 await self.supervisor.request("apply_patch", req.model_dump())
             )
@@ -249,6 +292,10 @@ class StudioService:
                 )
             return output
 
+    async def _history_entry(self):
+        values = await self.supervisor.request("export_values")
+        return self.document, values, self._results_rev
+
     async def undo(self, *, actor="human"):
         return await self._restore("undo", self._undo_stack, self._redo_stack, actor)
 
@@ -259,8 +306,8 @@ class StudioService:
         async with self._write():
             if not source:
                 raise StudioError("VALIDATION_ERROR", f"Nothing to {action}")
-            doc, values = source[-1]
-            current = self.document, await self.supervisor.request("export_values")
+            doc, values, results_rev = source[-1]
+            current = await self._history_entry()
             before = self._status["dof"]
             save_flowsheet_atomic(self.project_dir, doc)
             try:
@@ -268,6 +315,7 @@ class StudioService:
             except StudioError:
                 save_flowsheet_atomic(self.project_dir, self.document)
                 raise
+            self._results_rev = results_rev
             source.pop()
             destination.append(current)
             return PatchResult(
@@ -299,6 +347,9 @@ class StudioService:
             self._log(actor, "Workspace reload failed", error=exc.error.model_dump())
             raise
         self._example_id = None
+        if not report.loaded:
+            # None of the earlier values survived.
+            self._last_finished = self._results_rev = None
         self.loaded_fingerprint = code_fingerprint(self.project_dir)
         if not keep_history:
             self._undo_stack.clear()
@@ -316,7 +367,8 @@ class StudioService:
 
     async def list_examples(self):
         examples = []
-        for recipe in catalog.available():
+        # The first ePC-SAFT capability test loads the Engine.
+        for recipe in await asyncio.to_thread(catalog.available):
             meta = cache.metadata(recipe) or {}
             examples.append(
                 ExampleSummary(
@@ -385,7 +437,7 @@ class StudioService:
             except Exception as exc:
                 raise StudioError("BUILD_ERROR", str(exc)) from exc
             self._example_id = recipe.id
-            self.latest_run = None
+            self.latest_run = self._last_finished = self._results_rev = None
             view = self.supervisor.projection
             solved = (
                 values is not None
@@ -395,12 +447,14 @@ class StudioService:
                 <= meta["max_residual"] * (1 + 1e-9) + 1e-12
             )
             if solved:
-                self.hub.emit(
+                self._results_rev = self.rev
+                self._last_finished = self.hub.emit(
                     "solve_finished",
                     actor,
                     job_id=f"example:{recipe.id}",
                     status="converged",
                     error=None,
+                    results_rev=self._results_rev,
                 )
                 self._log(
                     actor,
@@ -448,6 +502,18 @@ class StudioService:
                 await self.supervisor.request("run_diagnostics", req.model_dump())
             )
             view = await self.get_projection()
+            stored = view.diagnostics
+            if (
+                req.checks == ["property_reference"]
+                and stored is not None
+                and (view.rev, view.state_seq) == (output.rev, output.state_seq)
+            ):
+                # This check adds its rows. The other findings still hold.
+                own = ("property_reference", "property_reference_failed")
+                stored.warnings = [w for w in stored.warnings if w.code not in own]
+                stored.warnings += output.report.warnings
+                stored.property_checks = output.report.property_checks
+                output.report = stored
             view.diagnostics = output.report
             self._publish(view, self.document)
             self.hub.emit("diagnostics_updated", actor, report=output.report)
@@ -506,6 +572,8 @@ class StudioService:
             )
 
     async def _complete_job(self, future, output, actor, job_id):
+        facts = {}
+        kind = "solve" if output is io.SolveFlowsheetOutput else "initialize"
         try:
             reply = await asyncio.wrap_future(future)
             await self.hub.finish_iterations()
@@ -514,6 +582,12 @@ class StudioService:
                 self.latest_run = response.run
             if response.status not in ("cancelled", "timeout"):
                 await self._refresh(actor)
+            facts = _solve_facts(getattr(response, "run", None))
+            if response.status == "converged" and not facts.get(
+                "termination_condition"
+            ):
+                # A guided run can stop after preparation, without solving.
+                kind = "initialize"
         except Exception as exc:
             error = (
                 exc.error
@@ -523,12 +597,20 @@ class StudioService:
             response = output(job_id=job_id, status="failed", error=error)
         finally:
             self.active_job = None
-        self.hub.emit(
+        # The kernel runs a job on a copy, so a stopped run leaves the values alone.
+        if response.status == "converged":
+            self._results_rev = self.rev
+        elif response.status not in ("cancelled", "timeout"):
+            self._results_rev = None
+        self._last_finished = self.hub.emit(
             "solve_finished",
             actor,
             job_id=job_id,
             status=response.status,
             error=response.error,
+            kind=kind,
+            results_rev=self._results_rev,
+            **facts,
         )
         self._log(actor, f"Job {response.status}", job_id=job_id)
         return response

@@ -108,7 +108,8 @@ def model_dof(model):
 def _number(expr):
     try:
         number = float(pyo.value(expr, exception=False))
-    except (ArithmeticError, TypeError, ValueError):
+    except (ArithmeticError, RuntimeError, TypeError, ValueError):
+        # External functions raise RuntimeError outside their domain.
         return None
     return number if math.isfinite(number) else None
 

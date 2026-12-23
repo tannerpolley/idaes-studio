@@ -1,3 +1,4 @@
+import type { PropertyPackageInfo } from "../../api/contracts";
 import { api } from "../../api/http";
 import * as commands from "../../state/commands";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -30,7 +31,9 @@ const lastSolve: LastSolve = {
   status: "converged",
   rev: 1,
   iterations: 5,
-  maxResidual: 5.8e-13,
+  termination: null,
+  primalInfeasibility: 5.8e-13,
+  iterateRecovered: false,
   seconds: 5.3,
   message: null,
 };
@@ -127,6 +130,39 @@ it("formats thermodynamics and reaction chemistry", () => {
     /GenericParameterBlock|T_FEED|Vap:/,
   );
 });
+it.each([
+  ["peng_robinson", undefined, "Peng–Robinson"],
+  ["other", undefined, "Other"],
+  ["other", { engine: "epcsaft 0.2.2", sources: [] }, "ePC-SAFT"],
+])(
+  "names the model %s of the package in the status bar",
+  (eos, provenance, name) => {
+    const manifest = useStudioStore.getState().manifest!;
+    const phases = ["liquid", "vapor"].map((kind) => ({
+      kind,
+      name: kind,
+      eos,
+    }));
+    setStudio({
+      manifest: {
+        ...manifest,
+        property_packages: [
+          {
+            name: "thermo",
+            type_id: "generic",
+            components: [],
+            phases,
+            provenance,
+          } as PropertyPackageInfo,
+        ],
+      },
+    });
+    const { container } = render(<StatusBar />);
+    expect(container.querySelector(".status-package")?.textContent).toBe(
+      `Property Package: Thermo · ${name}`,
+    );
+  },
+);
 it("selects streams and exports the displayed field quantities", () => {
   render(
     <>
@@ -478,7 +514,7 @@ it("summarizes the last solve and links equipment and streams", () => {
   setStudio({ rev: 1, resultsRev: 1, lastSolve });
   const { container } = render(<Report />);
   expect(container.textContent).toContain(
-    "Last solve Converged · 5 iterations · residual 5.8e-13 · 5.3 s",
+    "Last solve Converged · 5 iterations · primal infeasibility 5.8e-13 · 5.3 s",
   );
   fireEvent.click(screen.getByRole("button", { name: "Reactor Preheater" }));
   expect(useStudioStore.getState()).toMatchObject({

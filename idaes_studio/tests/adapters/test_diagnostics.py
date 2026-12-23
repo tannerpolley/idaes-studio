@@ -12,6 +12,10 @@
 #################################################################################
 """Structural and numerical reports, including optional solver-backed checks."""
 
+import json
+import subprocess
+import sys
+
 import pytest
 import pyomo.environ as pyo
 from pyomo.network import Arc, Port
@@ -125,3 +129,96 @@ def test_vapor_only_dew_is_separate_from_real_bound_warning():
     assert report.jacobian.condition_number == pytest.approx(2)
     assert report.known_benign[0].components == ["_mole_frac_tdew[Vap,Liq,H2]"]
     assert report.warnings[0].components == ["_mole_frac_tdew[Vap,Liq,BT]"]
+
+
+# AMPL's library can end the process here, so the model lives in a child.
+UNDEFINED_DERIVATIVES = """
+import json
+import pyomo.environ as pyo
+from pyomo.gdp import Disjunction
+from idaes_studio.adapters.diagnostics import run_diagnostics
+
+def report(m):
+    checks = ["structural", "numerical", "scaling", "svd", "jacobian", "degeneracy"]
+    data = run_diagnostics(m, checks=checks).model_dump(mode="json")
+    return data, [o.name for o in m.component_objects(pyo.Objective)]
+
+one = pyo.ConcreteModel()
+one.F = pyo.Var(initialize=0)
+one.D = pyo.Var(initialize=4)
+one.T = pyo.Var(initialize=9, bounds=(0, 5))
+one.dry = pyo.Constraint(expr=one.F == 0)
+one.drag = pyo.Constraint(expr=one.D == 100 * one.F**1.5)
+one.temperature = pyo.Constraint(expr=one.T == 9)
+
+many = pyo.ConcreteModel()
+many.x = pyo.Var(range(40), initialize=lambda m, i: i % 3)
+many.y = pyo.Var(range(40), initialize=1)
+many.eq = pyo.Constraint(range(40), rule=lambda m, i: m.y[i] == m.x[i] ** 1.5)
+
+# The equations are fine here. Only the cost in the objective is undefined.
+cost = pyo.ConcreteModel()
+cost.F = pyo.Var(initialize=0)
+cost.D = pyo.Var(initialize=1)
+cost.feed = pyo.Constraint(expr=cost.F == 0)
+cost.drag = pyo.Constraint(expr=cost.D == 4 * cost.F**2 + 1)
+cost.capital = pyo.Expression(expr=1000 * cost.F**0.6)
+cost.total = pyo.Objective(expr=cost.capital + cost.D)
+
+# The NL writer refuses this model, so the binary must never reach PyNumero.
+gdp = pyo.ConcreteModel()
+gdp.x = pyo.Var(initialize=1, bounds=(0, 9))
+gdp.b = pyo.Var(domain=pyo.Binary, initialize=1)
+gdp.link = pyo.Constraint(expr=gdp.x == gdp.b)
+gdp.choice = Disjunction(expr=[gdp.x >= 1, gdp.x <= 0])
+print(json.dumps([report(m) for m in (one, many, cost, gdp)]))
+"""
+
+
+@pytest.mark.component
+@pytest.mark.skipif(not AmplInterface.available(), reason="PyNumero ASL required")
+def test_undefined_derivatives_leave_a_report_and_a_live_process():
+    run = subprocess.run(
+        [sys.executable, "-c", UNDEFINED_DERIVATIVES],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert run.returncode == 0, run.stderr
+    reports = json.loads(run.stdout.splitlines()[-1])
+    (one, one_objectives), (many, many_objectives) = reports[:2]
+    (cost, cost_objectives), (gdp, _) = reports[2:]
+    assert one_objectives == many_objectives == []
+    warnings = {w["code"]: w for w in one["warnings"]}
+    assert warnings["undefined_derivatives"]["components"] == ["drag"]
+    assert warnings["bounds"]["components"] == ["T"]
+    assert "1 Constraint with large residuals" in warnings["numerical"]["message"]
+    assert one["scaling"]["large_residuals"] == [{"name": "drag", "value": 4}]
+    assert one["dm"]["square"]
+    assert {c for c in warnings if c.endswith("_failed")} == {
+        f"{c}_failed" for c in ("numerical", "scaling", "svd", "jacobian", "degeneracy")
+    }
+    # 14 of the 40 equations are undefined. The list stops at 10 and says so.
+    (cut,) = [w for w in many["warnings"] if w["code"] == "undefined_derivatives"]
+    assert cut["components"] == [f"eq[{i}]" for i in range(0, 30, 3)]
+    assert "first 10" in cut["message"]
+    (named,) = [w for w in cost["warnings"] if w["code"] == "undefined_derivatives"]
+    assert named["components"] == cost_objectives == ["total"]
+    codes = {w["code"] for w in gdp["warnings"]}
+    assert "numerical_failed" in codes and "undefined_derivatives" not in codes
+
+
+@pytest.mark.component
+@pytest.mark.skipif(not AmplInterface.available(), reason="PyNumero ASL required")
+def test_fractional_power_at_a_positive_value_runs_every_check():
+    m = pyo.ConcreteModel()
+    m.F = pyo.Var(initialize=0.25)
+    m.D = pyo.Var(initialize=12.5)
+    m.flow = pyo.Constraint(expr=m.F == 0.25)
+    m.drag = pyo.Constraint(expr=m.D == 100 * m.F**1.5)
+    report = run_diagnostics(m, checks=["numerical", "scaling", "svd", "jacobian"])
+    assert report.warnings == []
+    # J = [[1, 0], [-75, 1]], so |J|^2 = |inv(J)|^2 = 5627 and det(J) = 1.
+    assert report.jacobian.condition_number == pytest.approx(5627)
+    assert report.svd.singular_values == pytest.approx([5627**-0.5], rel=1e-6)
+    assert report.scaling.badly_scaled_constraints == []
