@@ -41,6 +41,7 @@ export interface Status {
   active_job?: C.JobProgress | null;
   project?: string;
   mcp_clients?: string[];
+  last_finished?: C.SolveFinished | null;
 }
 export interface ChatRequest {
   message: string;

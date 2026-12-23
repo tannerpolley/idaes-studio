@@ -57,6 +57,30 @@ def _input(model, request, fields):
     return model.model_validate(request if request is not None else fields)
 
 
+def _solve_facts(run):
+    """SolveFinished fields that describe the flowsheet solve itself."""
+    if run is None:
+        return {}
+    stopped = run.status in ("cancelled", "timeout")
+    # After an exception, or a stop outside the primary solve, the last IPOPT row
+    # can belong to an initialization subproblem.
+    measured = (
+        run.termination_condition is not None
+        and run.error is None
+        and (not stopped or run.stages[-1:] == ["primary"])
+    )
+    # The record counts only the last IPOPT call, so it is the run's count only
+    # when there was a single one.
+    single = run.stages.count("primary") == 1 and "homotopy" not in run.stages
+    return dict(
+        termination_condition=run.termination_condition if run.error is None else None,
+        iterations=run.iterations if measured and single else None,
+        primal_infeasibility=run.max_residual if measured and not stopped else None,
+        iterate_recovered=run.iterate_recovered
+        and run.status in ("failed", "infeasible"),
+    )
+
+
 class StudioService:
     """Tools accept S0 inputs or keyword fields and return detached S0 outputs."""
 
@@ -68,6 +92,7 @@ class StudioService:
         self.watcher = WorkspaceWatcher(self) if enable_watcher else None
         self._writer = asyncio.Lock()
         self._job = self.active_job = self.latest_run = None
+        self._last_finished = None
         self._undo_stack = deque(maxlen=UNDO_DEPTH)
         self._redo_stack = deque(maxlen=UNDO_DEPTH)
         self._manifest = self._manifest_key = None
@@ -124,6 +149,9 @@ class StudioService:
             await self.supervisor.request("get_projection")
         )
         doc = load_flowsheet(self.project_dir) if edited else self.document
+        if not edited:
+            # New values at the same revision: the last outcome no longer applies.
+            self._last_finished = None
         changed = view.struct_hash != self._status["struct_hash"]
         self._publish(view, doc)
         if changed:
@@ -168,6 +196,11 @@ class StudioService:
             stale_while_running=self.active_job is not None,
             active_job=self.active_job.model_dump() if self.active_job else None,
             mcp_clients=sorted(self.mcp_clients),
+            last_finished=(
+                self._last_finished.model_dump(mode="json")
+                if self._last_finished
+                else None
+            ),
         )
 
     async def get_projection(self):
@@ -385,7 +418,7 @@ class StudioService:
             except Exception as exc:
                 raise StudioError("BUILD_ERROR", str(exc)) from exc
             self._example_id = recipe.id
-            self.latest_run = None
+            self.latest_run = self._last_finished = None
             view = self.supervisor.projection
             solved = (
                 values is not None
@@ -395,7 +428,7 @@ class StudioService:
                 <= meta["max_residual"] * (1 + 1e-9) + 1e-12
             )
             if solved:
-                self.hub.emit(
+                self._last_finished = self.hub.emit(
                     "solve_finished",
                     actor,
                     job_id=f"example:{recipe.id}",
@@ -506,6 +539,8 @@ class StudioService:
             )
 
     async def _complete_job(self, future, output, actor, job_id):
+        facts = {}
+        kind = "solve" if output is io.SolveFlowsheetOutput else "initialize"
         try:
             reply = await asyncio.wrap_future(future)
             await self.hub.finish_iterations()
@@ -514,6 +549,12 @@ class StudioService:
                 self.latest_run = response.run
             if response.status not in ("cancelled", "timeout"):
                 await self._refresh(actor)
+            facts = _solve_facts(getattr(response, "run", None))
+            if response.status == "converged" and not facts.get(
+                "termination_condition"
+            ):
+                # A guided run can stop after preparation, without solving.
+                kind = "initialize"
         except Exception as exc:
             error = (
                 exc.error
@@ -523,12 +564,14 @@ class StudioService:
             response = output(job_id=job_id, status="failed", error=error)
         finally:
             self.active_job = None
-        self.hub.emit(
+        self._last_finished = self.hub.emit(
             "solve_finished",
             actor,
             job_id=job_id,
             status=response.status,
             error=response.error,
+            kind=kind,
+            **facts,
         )
         self._log(actor, f"Job {response.status}", job_id=job_id)
         return response

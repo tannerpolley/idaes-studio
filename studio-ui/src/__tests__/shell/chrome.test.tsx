@@ -36,7 +36,9 @@ const converged: LastSolve = {
   status: "converged",
   rev: 1,
   iterations: 5,
-  maxResidual: 5.8e-13,
+  termination: null,
+  primalInfeasibility: 5.8e-13,
+  iterateRecovered: false,
   seconds: 5.3,
   message: null,
 };
@@ -236,7 +238,7 @@ describe("status strip", () => {
     act(() => setStudio({ specDrafts: { a: draft } }));
     expect(text()).toBe("1 uncommitted edit");
     act(() => setStudio({ specDrafts: {} }));
-    expect(text()).toBe("Converged · 5 iterations · residual 5.8e-13 · 5.3 s");
+    expect(text()).toBe("Converged · 5 iterations · primal infeasibility 5.8e-13 · 5.3 s");
     act(() => setStudio({ lastSolve: null }));
     expect(text()).toBe("");
   });
