@@ -13,6 +13,7 @@
 """Discover process blocks without importing models or executing project code."""
 
 import ast
+from collections.abc import Mapping
 from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
@@ -133,10 +134,16 @@ def _discover(custom_files):
     return tuple(entries)
 
 
-def _direction(name, config):
+def mapped_outlets(unit):
+    """Return the outlet names assigned to phases in a constructed unit's config."""
+    mapping = getattr(getattr(unit, "config", None), "phase_outlet_map", None)
+    return list(mapping.values()) if isinstance(mapping, Mapping) else []
+
+
+def _direction(name, config, mapped=()):
     if name in (config.get("inlet_list") or []):
         return "in"
-    if name in (config.get("outlet_list") or []):
+    if name in (config.get("outlet_list") or []) or name in mapped:
         return "out"
     if "inlet" in name or name in ("feed", "in"):
         return "in"
@@ -172,13 +179,23 @@ def _dry_build(entry, config):
         ]
         entry.required_properties = fs.properties.list_required_properties()
         hints = entry.config.get("studio_meta", {}).get("port_directions", {})
-        directions = {p: hints.get(p, _direction(p, config)) for p in entry.ports}
+        mapped = mapped_outlets(fs.unit)
+        directions = {
+            p: hints.get(p, _direction(p, config, mapped)) for p in entry.ports
+        }
         entry.config["port_directions"] = directions
         art = _icons()["units"].get(entry.type_id, _icons()["fallback"])
         entry.config["port_anchors"] = {
             p: art["anchors"].get(p, {"in": "left", "out": "right"}.get(direction))
             for p, direction in directions.items()
         }
+        for p in mapped:
+            # Artwork anchors go by name, so an outlet called "feed" lands on the left.
+            if (
+                directions.get(p) == "out"
+                and entry.config["port_anchors"].get(p) == "left"
+            ):
+                entry.config["port_anchors"][p] = "right"
         entry.config["options"] = list(fs.unit.config)
     except Exception as error:
         # Some units require a specific property package or configuration.
