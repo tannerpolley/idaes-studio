@@ -247,9 +247,27 @@ def release_unused_transport_data(m):
 
 
 def initialize_digestion(m):
+    from functools import partial
+    from unittest.mock import patch
+    from pyomo.environ import Var
     from watertap.flowsheets.full_water_resource_recovery_facility import BSM2
 
-    BSM2.initialize_system(m)
+    # Start from WaterTAP's guesses, also when Initialize follows a solve. From the
+    # washed-out state described below, the solve would end as infeasible.
+    guesses = BSM2.build()
+    for var in m.component_data_objects(Var):
+        if not var.fixed and (guess := guesses.find_component(var.name)) is not None:
+            var.set_value(guess.value, skip_validation=True)
+
+    # Digester reaction rates are far below IPOPT's default push of 1e-2 off their
+    # zero bounds, which makes the digester solve fail. WaterTAP ignores the failure,
+    # and its next pass ends without the microbes that make methane.
+    initializer = partial(
+        BSM2.BlockTriangularizationInitializer,
+        block_solver_options={"bound_push": 1e-8},
+    )
+    with patch.object(BSM2, "BlockTriangularizationInitializer", initializer):
+        BSM2.initialize_system(m)
     scale_reactions(m)
 
 

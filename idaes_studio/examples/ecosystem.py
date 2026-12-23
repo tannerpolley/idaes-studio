@@ -196,8 +196,13 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "WaterTAP",
         "watertap",
         build="watertap.flowsheets.activated_sludge.ASM2D_flowsheet:build_flowsheet",
-        initialize=_RUNNERS + "scale_reactions",
+        # A project opened with its cached solution is solved without initialization.
+        setup=(_RUNNERS + "scale_reactions",),
+        initialize=_RUNNERS + "already_initialized",
         verified=True,
+        # The build returns a solved model with reaction rates near zero. IPOPT's
+        # default push of 1e-2 off the lower bounds moves them far from the solution.
+        solver_options={"bound_push": 1e-10},
     ),
     Recipe(
         "modified_asm2d_flowsheet",
@@ -218,7 +223,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "WaterTAP",
         "watertap",
         build="watertap.flowsheets.activated_sludge.ASM1_flowsheet:build_flowsheet",
-        initialize=_RUNNERS + "scale_reactions",
+        setup=(_RUNNERS + "scale_reactions",),
+        initialize=_RUNNERS + "already_initialized",
         verified=True,
     ),
     Recipe(
@@ -229,7 +235,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "WaterTAP",
         "watertap",
         build="watertap.flowsheets.activated_sludge.ASM2D_flowsheet_noPHA:build_flowsheet",
-        initialize=_RUNNERS + "scale_reactions",
+        setup=(_RUNNERS + "scale_reactions",),
+        initialize=_RUNNERS + "already_initialized",
         verified=True,
     ),
     Recipe(
@@ -301,6 +308,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         ),
         initialize=_RUNNERS + "initialize_digestion",
         verified=True,
+        # The digester start holds reaction rates far below IPOPT's default push of 1e-2.
+        solver_options={"bound_push": 1e-8},
     ),
     Recipe(
         "gac",

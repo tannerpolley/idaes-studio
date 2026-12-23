@@ -38,6 +38,7 @@ class Recipe:
     note: str = ""
     # Units of objective targets that the template's hooks.py leaves undeclared.
     objective_units: dict = field(default_factory=dict)
+    solver_options: dict = field(default_factory=dict)
 
 
 _RUNNERS = "idaes_studio.examples.runners:"
@@ -214,7 +215,12 @@ def stage(recipe, target_dir):
         doc = init_project(target, template=recipe.workspace)
     else:
         target.mkdir(parents=True, exist_ok=True)
-        doc = FlowsheetDocument(name=recipe.id, description=recipe.description)
+        options = deepcopy(recipe.solver_options)
+        doc = FlowsheetDocument(
+            name=recipe.id,
+            description=recipe.description,
+            solver={"options": options} if options else {},
+        )
         code = (
             "from idaes_studio.examples.catalog import run_recipe\n\n"
             f"def build_model():\n    return run_recipe({recipe.id!r}, 'build')\n"
