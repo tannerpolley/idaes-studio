@@ -155,9 +155,11 @@ def _transaction(model, checkpoint, *, rollback_only=False):
     components = {
         id(c): (c.parent_block(), c.local_name, c) for c in model.component_objects()
     }
-    # model_serializer stores evaluated bounds. Preserve expressions backed by
-    # mutable Params as well, or a failed patch freezes their current values.
-    bounds = [(v, v.lower, v.upper) for v in model.component_data_objects(pyo.Var)]
+    # model_serializer stores evaluated bounds, which would freeze mutable Params.
+    # Keep the assigned expressions, for which Pyomo has no public accessor.
+    # v.lower and v.upper also fold in the domain, and setlb and setub reject the
+    # resulting max/min because its units cannot be found.
+    bounds = [(v, v._lb, v._ub) for v in model.component_data_objects(pyo.Var)]
     overrides = model._studio_overrides
     origins = model._studio_tracker.origins.copy()
     failed = False
@@ -178,8 +180,7 @@ def _transaction(model, checkpoint, *, rollback_only=False):
             model._studio_tracker.origins = origins
             restore_checkpoint(model, checkpoint)
             for var, lower, upper in bounds:
-                var.setlb(lower)
-                var.setub(upper)
+                var._lb, var._ub = lower, upper
 
 
 @contextmanager
