@@ -12,7 +12,7 @@ import {
   label,
   qualified,
 } from "../../utils/engineeringFormat";
-import { solveSummary } from "../../utils/solve";
+import { solveReason, solveSummary } from "../../utils/solve";
 import { formatQuantity } from "../../utils/unitSystem";
 import { duties, resultsNote } from "./StreamTable";
 import "./workspace.css";
@@ -27,9 +27,7 @@ export default function SummaryReport() {
     lastSolve = s.paretoPreviewSnapshot ? null : s.lastSolve;
   const energy = duties(s),
     iteration =
-      !s.paretoPreviewSnapshot && (s.solveStatus || s.activeJob)
-        ? s.iterations.at(-1)
-        : null;
+      !s.paretoPreviewSnapshot && s.activeJob ? s.iterations.at(-1) : null;
   const specs =
     model?.variables?.filter((v) => v.fixed && !isInternal(v.name)) ?? [];
   const streams = (model?.streams ?? []).filter(
@@ -185,6 +183,7 @@ export default function SummaryReport() {
                 : "Idle"}
         </p>
         {lastSolve?.message && <p>{lastSolve.message}</p>}
+        {lastSolve && solveReason(lastSolve) && <p>{solveReason(lastSolve)}</p>}
         {iteration && (
           <p>
             Iteration {iteration.iter} · Primal infeasibility{" "}

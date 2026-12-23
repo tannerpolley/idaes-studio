@@ -140,11 +140,13 @@ describe("stageLabel and solveSummary", () => {
       status: "converged",
       rev: 3,
       iterations: 5,
-      maxResidual: 5.8e-13,
+      termination: null,
+      primalInfeasibility: 5.8e-13,
+      iterateRecovered: false,
       seconds: 5.3,
       message: null,
     });
-    expect(converged).toBe("Converged · 5 iterations · residual 5.8e-13 · 5.3 s");
+    expect(converged).toBe("Converged · 5 iterations · primal infeasibility 5.8e-13 · 5.3 s");
     expect(converged).not.toMatch(BANNED);
 
     const initialized = solveSummary({
@@ -152,7 +154,9 @@ describe("stageLabel and solveSummary", () => {
       status: "converged",
       rev: 3,
       iterations: null,
-      maxResidual: null,
+      termination: null,
+      primalInfeasibility: null,
+      iterateRecovered: false,
       seconds: 12.4,
       message: null,
     });

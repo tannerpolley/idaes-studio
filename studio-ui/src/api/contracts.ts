@@ -525,11 +525,15 @@ export interface SolveFinished {
   actor: string;
   error?: ErrorDetail | null;
   iterate_recovered?: boolean;
+  iterations?: number | null;
   job_id: string;
+  kind?: ("solve" | "initialize") | null;
+  primal_infeasibility?: number | null;
   rev: number;
   seq: number;
   state_seq: number;
   status: "converged" | "failed" | "infeasible" | "cancelled" | "timeout";
+  termination_condition?: string | null;
   timestamp: string;
   type: "solve_finished";
 }

@@ -66,6 +66,11 @@ class SolveFinished(_JobEvent):
     type: Literal["solve_finished"]
     status: SolveStatus
     error: ErrorDetail | None = None
+    kind: Literal["solve", "initialize"] | None = None
+    # These describe the flowsheet solve, never an initialization subproblem.
+    termination_condition: str | None = None
+    iterations: Revision | None = None
+    primal_infeasibility: float | None = None
     iterate_recovered: bool = False
 
 

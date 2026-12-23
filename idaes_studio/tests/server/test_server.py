@@ -32,8 +32,10 @@ from pydantic import TypeAdapter
 from starlette.testclient import WebSocketDenialResponse
 
 from idaes_studio.contracts import ModelProjection, WsEvent
+from idaes_studio.contracts.mcp_io import SolveRunRecord
 from idaes_studio.server import create_app, get_token
 from idaes_studio.server.security import read_token
+from idaes_studio.server.service import _solve_facts
 from idaes_studio.server.ws import EventHub
 from idaes_studio.workspace import (
     FlowsheetDocument,
@@ -277,6 +279,139 @@ def test_solve_ws_and_reload(project):
 
 
 @pytest.mark.integration
+def test_finish_event_reports_the_true_outcome(project):
+    if not shutil.which("ipopt"):
+        pytest.skip("Requires IPOPT")
+    # x is fixed, so y must solve x == y**2, which has no real root for x < 0.
+    with client_for(project) as client, client.websocket_connect(
+        "ws://127.0.0.1:8910/ws"
+    ) as ws:
+
+        def solve(**fields):
+            run = post(client, "solve", **fields)["run"]
+            event = until(ws, "solve_finished")[-1]
+            assert (event.job_id, event.status) == (run["job_id"], run["status"])
+            assert event.kind == "solve"
+            assert (
+                client.get("/api/status").json()["last_finished"]
+                == event.model_dump(mode="json")
+            )
+            return run, event
+
+        def described(run, event):
+            assert run["termination_condition"] and run["iterations"] is not None
+            assert event.termination_condition == run["termination_condition"]
+            assert event.iterations == run["iterations"]
+            assert event.primal_infeasibility == run["max_residual"]
+
+        def values():
+            return [v["value"] for v in client.get("/api/model").json()["variables"]]
+
+        def edit(*ops):
+            rev = client.get("/api/status").json()["rev"]
+            post(client, "patch", expected_rev=rev, ops=list(ops))
+
+        assert client.get("/api/status").json()["last_finished"] is None
+        run, event = solve(pipeline="direct")
+        assert event.status == "converged" and not event.iterate_recovered
+        described(run, event)
+
+        edit(dict(op="set_spec", target="x", value=-4))
+        status = client.get("/api/status").json()
+        assert status["last_finished"]["job_id"] == event.job_id
+        assert status["last_finished"]["rev"] < status["rev"]
+
+        before = values()
+        run, event = solve(pipeline="direct")
+        assert event.status in ("failed", "infeasible")
+        assert not event.iterate_recovered and values() == before
+        described(run, event)
+
+        run, event = solve(
+            pipeline="guided", options={"studio_recovery": {"stages": ["solve"]}}
+        )
+        assert event.status in ("failed", "infeasible")
+        assert event.iterate_recovered and values() == before
+        described(run, event)
+
+        # Not square: stops in the precheck, before any flowsheet solve.
+        edit(dict(op="unfix_spec", target="x"))
+        _, event = solve(pipeline="direct")
+        assert event.status == "failed" and event.error
+        assert event.termination_condition is None
+        assert event.iterations is None and event.primal_infeasibility is None
+
+        edit(dict(op="set_spec", target="x", value=9))
+        run, event = solve(pipeline="direct")
+        assert event.status == "converged" and event.error is None
+        described(run, event)
+
+        # A second IPOPT call polishes the result, so no single count is the run's.
+        guided = dict(pipeline="guided")
+        run, event = solve(
+            **guided, options={"studio_recovery": {"stages": ["solve"]}}
+        )
+        assert event.status == "converged" and event.kind == "solve"
+        assert run["stages"].count("primary") == 2 and event.iterations is None
+        assert event.primal_infeasibility == run["max_residual"]
+
+        # Preparation alone is not a solution of the edited model.
+        edit(dict(op="set_spec", target="x", value=16))
+        post(
+            client,
+            "solve",
+            **guided,
+            options={"studio_recovery": {"stages": ["unit_initialize"]}},
+        )
+        event = until(ws, "solve_finished")[-1]
+        assert event.status == "converged" and event.kind == "initialize"
+
+        # A real timeout, before the solver can finish.
+        run = post(client, "solve", pipeline="direct", timeout_s=0.001)["run"]
+        event = until(ws, "solve_finished")[-1]
+        assert event.status == run["status"] == "timeout"
+        assert event.primal_infeasibility is None and not event.iterate_recovered
+
+        # New values at the same revision: the outcome is no longer current.
+        name = post(client, "snapshots", action="save")["snapshots"][0]["name"]
+        post(client, "snapshots", action="restore", name=name)
+        status = client.get("/api/status").json()
+        assert status["rev"] == event.rev and status["last_finished"] is None
+
+        post(client, "initialize", strategy="hook")
+        event = until(ws, "solve_finished")[-1]
+        assert event.kind == "initialize" and event.iterations is None
+
+
+@pytest.mark.unit
+def test_finish_event_omits_facts_that_do_not_describe_the_solve():
+    run = SolveRunRecord(
+        job_id="j",
+        rev=1,
+        state_seq=1,
+        struct_hash="x",
+        actor="human",
+        mode="simulate",
+        status="cancelled",
+        started_at="2026-01-01T00:00:00Z",
+        finished_at="2026-01-01T00:00:01Z",
+        stages=["precheck", "initialize"],
+        termination_condition="cancelled",
+        iterations=7,
+        max_residual=0.5,
+        iterate_recovered=True,
+    )
+    # The rows came from an initialization subproblem.
+    facts = _solve_facts(run)
+    assert facts["iterations"] is None and facts["primal_infeasibility"] is None
+    assert not facts["iterate_recovered"]
+    # A later converged run may still carry the flag of a failed earlier attempt.
+    solved = dict(status="converged", stages=["precheck", "primary"])
+    facts = _solve_facts(run.model_copy(update=solved))
+    assert facts["iterations"] == 7 and not facts["iterate_recovered"]
+
+
+@pytest.mark.integration
 def test_live_cancel_and_cached_reads(project, monkeypatch):
     if not shutil.which("ipopt"):
         pytest.skip("Requires IPOPT")
@@ -312,7 +447,10 @@ def objective(m):
                 assert client.get("/api/" + path).json()["stale_while_running"]
         cancel = post(client, "cancel", job_id=job["job_id"])
         assert cancel["cancelled"] and not cancel["iterate_recovered"]
-        assert until(ws, "solve_finished")[-1].status == "cancelled"
+        event = until(ws, "solve_finished")[-1]
+        assert event.status == event.termination_condition == "cancelled"
+        assert event.iterations is not None and event.primal_infeasibility is None
+        assert not event.iterate_recovered
         assert client.get("/api/model").json() == before
         assert (
             post(client, "inspect", target="variables", limit=1)["projection"][
