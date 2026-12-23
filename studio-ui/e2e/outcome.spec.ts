@@ -118,6 +118,29 @@ test("a solve outcome survives a page reload and goes stale after an edit", asyn
     await openSolver();
     await expect(summary).toContainText("Results out of date");
     await shot("stale");
+
+    // Runs the toolbar does not offer, as another client would start them.
+    const solveWith = async (data: object) => {
+      const headers = { Authorization: "Bearer " + srv.token };
+      const reply = await page.request.post(srv.url + "/api/solve", {
+        headers,
+        data,
+      });
+      expect(reply.ok()).toBe(true);
+    };
+    await setX(-4);
+    await solveWith({
+      pipeline: "guided",
+      options: { studio_recovery: { stages: ["solve"] } },
+    });
+    await expect(strip).toHaveText(
+      "Did not converge: values shown are from before the run",
+    );
+    await expect(summary).toContainText("saved for diagnosis, not loaded.");
+    await shot("guided-failed");
+    await solveWith({ pipeline: "direct", timeout_s: 0.001 });
+    await expect(strip).toHaveText("Timed out: earlier values were restored");
+    await shot("timeout");
   } finally {
     await srv.stop();
     await rm(project, { recursive: true, force: true });

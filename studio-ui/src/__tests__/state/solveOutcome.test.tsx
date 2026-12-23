@@ -190,6 +190,17 @@ it("drops the outcome once a restored snapshot replaces its values", async () =>
   });
 });
 
+it("keeps saying a stopped run restored earlier values until the next edit", () => {
+  send(start("a", 1), finish({ status: "timeout", termination_condition: "timeout" }));
+  setStudio({ notice: null });
+  render(<StatusStrip />);
+  expect(document.body.textContent).toBe(
+    "Timed out: earlier values were restored",
+  );
+  act(() => setStudio({ rev: 4 }));
+  expect(document.body.textContent).toBe("");
+});
+
 it.each<[string, Partial<SolveFinished>, string, string]>([
   [
     "converged",
@@ -211,13 +222,13 @@ it.each<[string, Partial<SolveFinished>, string, string]>([
       iterate_recovered: true,
     },
     "Did not converge: values shown are from before the run",
-    "IPOPT found no feasible point nearby. The final iterate was saved for diagnosis.",
+    "IPOPT found no feasible point nearby. The final iterate was saved for diagnosis, not loaded.",
   ],
   [
     "failed the solution checks",
     { status: "failed" },
     "Failed solution checks: values shown are from before the run",
-    "IPOPT met its convergence criteria, but the result failed the solution checks.",
+    "IPOPT converged, but Studio rejected the result.",
   ],
   [
     "stopped during continuation",

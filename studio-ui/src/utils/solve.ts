@@ -56,7 +56,7 @@ const CONTINUATIONS: Record<string, string> = {
   infeasible: "Continuation could not solve its starting point",
   minStepLength: "Continuation reached its smallest step before the target",
   maxEvaluations: "Continuation reached its step limit before the target",
-  other: "Continuation converged only with regularization, so it was not accepted",
+  other: "A continuation solve converged only with regularization, so it was not accepted",
 };
 
 /** IPOPT finished normally but Studio's own checks rejected the point. */
@@ -85,15 +85,15 @@ export function solveReason(s: LastSolve): string {
   if (Object.hasOwn(CONTINUATIONS, s.termination))
     return (
       CONTINUATIONS[s.termination] +
-      (restored(s) ? ". The final iterate was saved for diagnosis." : ".")
+      (restored(s) ? ". The final iterate was saved for diagnosis, not loaded." : ".")
     );
   const why = failedChecks(s)
-    ? "IPOPT met its convergence criteria, but the result failed the solution checks"
+    ? "IPOPT converged, but Studio rejected the result"
     : Object.hasOwn(TERMINATIONS, s.termination)
       ? TERMINATIONS[s.termination]
       : `Solver stopped: ${label(s.termination).toLowerCase()}`;
   return `${why}. The final iterate was ${
-    restored(s) ? "saved for diagnosis" : "not loaded"
+    restored(s) ? "saved for diagnosis, not loaded" : "not loaded"
   }.`;
 }
 

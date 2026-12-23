@@ -72,12 +72,12 @@ export default function SolverChart() {
             series: [
               { label: "Iteration" },
               {
-                label: "Constraint error",
+                label: "Primal infeasibility",
                 stroke: color("accent"),
                 width: 1.6,
               },
               {
-                label: "Optimality error",
+                label: "Dual infeasibility",
                 stroke: color("kkt"),
                 width: 1.6,
                 dash: [5, 3],
@@ -147,8 +147,8 @@ export default function SolverChart() {
   return (
     <div className="sp convergence">
       <div className="line">
-        <span className="primal">━ Constraint error</span>
-        <span className="dual">┅ Optimality error</span>
+        <span className="primal">━ Primal infeasibility</span>
+        <span className="dual">┅ Dual infeasibility</span>
         <span className="uc">│ restoration</span>
         {activeJob && (
           <span className="conv-stage">{stageLabel(activeJob.stage)}</span>
@@ -197,9 +197,11 @@ export default function SolverChart() {
               </strong>
             )}
             <p>{outcomeDetail}</p>
-            <button type="button" onClick={() => openResults("Diagnostics")}>
-              Open Diagnostics
-            </button>
+            {lastSolve?.status !== "converged" && (
+              <button type="button" onClick={() => openResults("Diagnostics")}>
+                Open Diagnostics
+              </button>
+            )}
           </div>
         ) : (
           <p>Run the simulation to view convergence.</p>
@@ -207,7 +209,7 @@ export default function SolverChart() {
       ) : raw || fallback ? (
         <pre>
           {[
-            "Iteration | Objective | Constraint error | Optimality error | Log barrier | Step norm | Log regularization | Dual step | Primal step | Line searches",
+            "Iteration | Objective | Primal infeasibility | Dual infeasibility | Log barrier | Step norm | Log regularization | Dual step | Primal step | Line searches",
             ...rows.map((r) =>
               [
                 r.iter + (r.restoration ? "r" : ""),
