@@ -166,6 +166,45 @@ def test_phosphorus_removal_keeps_its_solved_start(tmp_path):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("washed_out", [False, True])
+def test_digestion_makes_methane(tmp_path, washed_out):
+    """The digester equations also hold without the microbes that make methane.
+
+    A converged solve is therefore not enough. Initialize must also recover a model
+    that WaterTAP 1.8.0 has brought to that washed-out state. The direct pipeline leaves
+    out Studio's scaling step, as in the phosphorus removal test.
+    """
+    pytest.importorskip("watertap")
+    recipe = next(r for r in catalog.recipes() if r.id == "bsm2")
+    catalog.stage(recipe, tmp_path)
+    session = KernelSession(tmp_path)
+    solve = ("solve_flowsheet", {"pipeline": "direct"})
+    try:
+        if washed_out:
+            catalog._resolve(recipe.build.replace(":build", ":initialize_system"))(
+                session.model
+            )
+            _call(session, solve[0], timeout_s=120, **solve[1])
+        for method, params in (("initialize_flowsheet", {}), solve):
+            result = _call(session, method, timeout_s=120, **params)
+            assert result["status"] == "converged", result
+        fs = session.model.fs
+        assert fs.RADM.vapor_outlet.conc_mass_comp[0, "S_ch4"].value > 1
+        assert fs.RADM.liquid_outlet.conc_mass_comp[0, "X_ac"].value > 0.1
+        # Treated water in WaterTAP's test_full_WRRF_with_ASM1_ADM1.py before commit
+        # 2a6ec81d, at its tolerance. The 1.8.0 test holds the state without methane.
+        treated = fs.Treated.conc_mass_comp
+        for component, expected in (
+            ("S_I", 0.061909),
+            ("X_BH", 0.010903),
+            ("S_NH", 0.00091693),
+        ):
+            assert treated[0, component].value == pytest.approx(expected, rel=1e-3)
+    finally:
+        session.close()
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("recipe_id", ["hda_membrane", "btx_demo"])
 def test_solved_example(tmp_path, monkeypatch, recipe_id):
     pytest.importorskip("fastapi")

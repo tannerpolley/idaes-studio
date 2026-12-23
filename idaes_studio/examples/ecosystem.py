@@ -308,6 +308,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         ),
         initialize=_RUNNERS + "initialize_digestion",
         verified=True,
+        # The digester start holds reaction rates far below IPOPT's default push of 1e-2.
+        solver_options={"bound_push": 1e-8},
     ),
     Recipe(
         "gac",
