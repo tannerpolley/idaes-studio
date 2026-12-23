@@ -30,7 +30,9 @@ const lastSolve: LastSolve = {
   status: "converged",
   rev: 1,
   iterations: 5,
-  maxResidual: 5.8e-13,
+  termination: null,
+  primalInfeasibility: 5.8e-13,
+  iterateRecovered: false,
   seconds: 5.3,
   message: null,
 };
@@ -478,7 +480,7 @@ it("summarizes the last solve and links equipment and streams", () => {
   setStudio({ rev: 1, resultsRev: 1, lastSolve });
   const { container } = render(<Report />);
   expect(container.textContent).toContain(
-    "Last solve Converged · 5 iterations · residual 5.8e-13 · 5.3 s",
+    "Last solve Converged · 5 iterations · primal infeasibility 5.8e-13 · 5.3 s",
   );
   fireEvent.click(screen.getByRole("button", { name: "Reactor Preheater" }));
   expect(useStudioStore.getState()).toMatchObject({

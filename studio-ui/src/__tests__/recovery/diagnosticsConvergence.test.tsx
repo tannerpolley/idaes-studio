@@ -323,7 +323,9 @@ it("shows failure outcome and Diagnostics action in SolverChart when a solve fai
       status: "failed",
       rev: 7,
       iterations: null,
-      maxResidual: null,
+      termination: null,
+      primalInfeasibility: null,
+      iterateRecovered: false,
       seconds: 0.3,
       message: "1 specification is missing",
     },
@@ -356,7 +358,9 @@ it("shows compact summary strip, stale notice, and readable stage labels in Solv
       status: "converged",
       rev: 7,
       iterations: 5,
-      maxResidual: 1e-10,
+      termination: null,
+      primalInfeasibility: 1e-10,
+      iterateRecovered: false,
       seconds: 2.4,
       message: null,
     },
@@ -364,7 +368,7 @@ it("shows compact summary strip, stale notice, and readable stage labels in Solv
 
   const { rerender } = render(<SolverChart />);
   expect(
-    screen.getByText("Converged · 5 iterations · residual 1.0e-10 · 2.4 s"),
+    screen.getByText("Converged · 5 iterations · primal infeasibility 1.0e-10 · 2.4 s"),
   ).toBeTruthy();
   expect(
     screen.getByText("Results out of date — edited since last solve"),

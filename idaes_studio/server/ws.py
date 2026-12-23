@@ -36,7 +36,7 @@ class EventHub:
         self._timer = None
         self._next_batch = 0
 
-    def emit(self, kind, actor="server", **data):
+    def emit(self, kind, /, actor="server", **data):
         event = _EVENT.validate_python(
             dict(
                 type=kind,

@@ -78,8 +78,12 @@ export type LastSolve = {
   kind: "solve" | "initialize";
   status: SolveFinished["status"];
   rev: number;
+  termination: string | null;
   iterations: number | null;
-  maxResidual: number | null;
+  /** IPOPT's last printed value, not an independent residual check. */
+  primalInfeasibility: number | null;
+  /** The final iterate was saved, then the values from before the run restored. */
+  iterateRecovered: boolean;
   seconds: number | null;
   message: string | null;
 };
@@ -125,6 +129,10 @@ export interface StudioState {
   iterations: IpoptIterationRow[];
   solveStatus: SolveFinished["status"] | null;
   solveStartedAt: string | null;
+  /** The job that `iterations` and `solveStartedAt` belong to. */
+  runJobId: string | null;
+  /** Sequence of the latest start or finish; an older finish is superseded. */
+  outcomeSeq: number;
   lastSolve: LastSolve | null;
   resultsRev: number | null;
   specDrafts: Record<string, SpecDraft>;
@@ -186,6 +194,8 @@ export const initialState: StudioState = {
   iterations: [],
   solveStatus: null,
   solveStartedAt: null,
+  runJobId: null,
+  outcomeSeq: 0,
   lastSolve: null,
   resultsRev: null,
   specDrafts: {},
@@ -233,6 +243,65 @@ export function isEmptyFlowsheet(
   if (Array.isArray(units)) return units.length === 0;
   if (typeof units === "object") return Object.keys(units).length === 0;
   return false;
+}
+
+/** Record an outcome once, from the live event or the copy kept in the status. */
+function applyFinish(s: StudioState, e: SolveFinished): StudioState {
+  if (e.seq <= s.outcomeSeq) return s;
+  const next = {
+    ...s,
+    outcomeSeq: e.seq,
+    solveStatus: e.status,
+    solveStartedAt: null,
+    activeJobKind: null,
+  };
+  if (e.job_id.startsWith("example:")) {
+    // Recorded results of a loaded example, not a run.
+    next.lastSolve = null;
+    next.iterations = [];
+    next.resultsRev = e.rev;
+    next.error = next.errorAction = null;
+    return next;
+  }
+  const sameJob = s.runJobId === e.job_id;
+  if (!sameJob) next.iterations = [];
+  const seconds =
+    sameJob && s.solveStartedAt
+      ? (Date.parse(e.timestamp) - Date.parse(s.solveStartedAt)) / 1000
+      : NaN;
+  const parsedError = e.error ? parseError(e.error) : null;
+  next.lastSolve = {
+    kind: e.kind ?? s.activeJobKind ?? "solve",
+    status: e.status,
+    rev: e.rev,
+    termination: e.termination_condition ?? null,
+    iterations: e.iterations ?? null,
+    primalInfeasibility: e.primal_infeasibility ?? null,
+    iterateRecovered: e.iterate_recovered ?? false,
+    seconds: seconds >= 0 ? seconds : null,
+    message: parsedError?.text ?? null,
+  };
+
+  if (e.status === "converged") {
+    next.resultsRev = e.rev;
+    next.error = null;
+    next.errorAction = null;
+  } else if (e.status === "failed" || e.status === "infeasible") {
+    next.resultsRev = null;
+    next.error = parsedError?.text ?? null;
+    next.errorAction = "diagnostics";
+  } else {
+    // cancelled or timeout: kernel restores previous values
+    next.error = parsedError?.text ?? null;
+    next.errorAction = null;
+    next.notice = {
+      text:
+        e.status === "timeout"
+          ? "Solver timed out; previous values were restored"
+          : "Run stopped; previous values were restored",
+    };
+  }
+  return next;
 }
 
 export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
@@ -292,65 +361,31 @@ export function applyWsEvent(s: StudioState, e: WsEvent): StudioState {
       next.staleWhileRunning = true;
       next.iterations = [];
       next.solveStatus = null;
+      next.runJobId = e.job_id;
+      next.outcomeSeq = e.seq;
       next.solveStartedAt = e.timestamp || s.solveStartedAt || new Date().toISOString();
       break;
     case "solve_stage_changed":
       next.activeJob = { job_id: e.job_id, stage: e.stage };
       break;
     case "solve_iteration":
-      if (!s.activeJob || s.activeJob.job_id === e.job_id)
-        next.iterations = [...s.iterations, ...e.iterations].slice(-2000);
+      if (!s.activeJob || s.activeJob.job_id === e.job_id) {
+        const sameJob = s.runJobId === e.job_id;
+        if (!sameJob) {
+          next.runJobId = e.job_id;
+          next.solveStartedAt = null;
+        }
+        next.iterations = [
+          ...(sameJob ? s.iterations : []),
+          ...e.iterations,
+        ].slice(-2000);
+      }
       break;
     case "solve_finished": {
       next.activeJob = null;
       next.staleWhileRunning = false;
-      next.solveStatus = e.status;
       next.needsResync = true;
-
-      const lastRow = s.iterations.at(-1);
-      const startMs = s.solveStartedAt ? Date.parse(s.solveStartedAt) : NaN;
-      const endMs = e.timestamp ? Date.parse(e.timestamp) : NaN;
-      const seconds =
-        Number.isFinite(startMs) &&
-        Number.isFinite(endMs) &&
-        endMs >= startMs
-          ? (endMs - startMs) / 1000
-          : null;
-      const parsedError = e.error ? parseError(e.error) : null;
-
-      next.lastSolve = {
-        kind: s.activeJobKind ?? "solve",
-        status: e.status,
-        rev: e.rev,
-        iterations: lastRow ? lastRow.iter : null,
-        maxResidual: lastRow ? lastRow.inf_pr : null,
-        seconds,
-        message: parsedError?.text ?? null,
-      };
-      next.solveStartedAt = null;
-      next.activeJobKind = null;
-
-      if (e.status === "converged") {
-        next.resultsRev = e.rev;
-        next.error = null;
-        next.errorAction = null;
-      } else if (e.status === "failed" || e.status === "infeasible") {
-        next.resultsRev = null;
-        next.error = parsedError?.text ?? null;
-        next.errorAction = "diagnostics";
-      } else {
-        // cancelled or timeout: kernel restores previous values
-        next.resultsRev = s.resultsRev;
-        next.error = parsedError?.text ?? null;
-        next.errorAction = null;
-        next.notice = {
-          text:
-            e.status === "timeout"
-              ? "Solver timed out; previous values were restored"
-              : "Run stopped; previous values were restored",
-        };
-      }
-      break;
+      return applyFinish(next, e);
     }
   }
   return next;
@@ -533,20 +568,33 @@ export function scheduleStatus() {
 }
 export async function refreshStatus() {
   const status = await api.status();
-  setStudio((s) =>
-    status.rev < s.rev || status.state_seq < s.stateSeq
-      ? s
-      : {
-          undoDepth: status.undo_depth,
-          redoDepth: status.redo_depth,
-          projectName:
-            status.project === undefined ? s.projectName : status.project,
-          activeJob:
-            status.active_job === undefined ? s.activeJob : status.active_job,
-          mcpClient:
-            status.mcp_clients === undefined
-              ? s.mcpClient
-              : (status.mcp_clients[0] ?? null),
-        },
-  );
+  setStudio((s) => {
+    if (status.rev < s.rev || status.state_seq < s.stateSeq) return s;
+    const next = {
+      ...s,
+      undoDepth: status.undo_depth,
+      redoDepth: status.redo_depth,
+      projectName:
+        status.project === undefined ? s.projectName : status.project,
+      activeJob:
+        status.active_job === undefined ? s.activeJob : status.active_job,
+      mcpClient:
+        status.mcp_clients === undefined
+          ? s.mcpClient
+          : (status.mcp_clients[0] ?? null),
+    };
+    const finish = status.last_finished;
+    if (!finish || next.activeJob || finish.seq <= s.outcomeSeq) return next;
+    const applied = applyFinish(next, finish);
+    // The model was edited since, so only the out-of-date outcome is news.
+    return finish.rev < status.rev
+      ? {
+          ...applied,
+          solveStatus: null,
+          error: s.error,
+          errorAction: s.errorAction,
+          notice: s.notice,
+        }
+      : applied;
+  });
 }

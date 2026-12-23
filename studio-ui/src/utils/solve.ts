@@ -42,6 +42,51 @@ export function stageLabel(stage: string): string {
   return label(stage);
 }
 
+const TERMINATIONS: Record<string, string> = {
+  iterationLimit: "IPOPT reached its iteration limit",
+  maxIterations: "IPOPT reached its iteration limit",
+  maxTimeLimit: "IPOPT reached its time limit",
+  locallyInfeasible: "IPOPT found no feasible point nearby",
+  provenInfeasible: "IPOPT reported that the model is infeasible",
+  infeasible: "IPOPT reported that the model is infeasible",
+  minStepLength: "IPOPT could not make further progress",
+  unbounded: "IPOPT reported that the model is unbounded",
+  error: "IPOPT stopped with an error",
+  unknown: "IPOPT did not report why it stopped",
+};
+
+/** IPOPT finished normally but Studio's own checks rejected the point. */
+const failedChecks = (s: LastSolve) =>
+  s.status === "failed" && s.termination === "convergenceCriteriaSatisfied";
+
+/**
+ * Only guided runs save an iterate or check the solution, and they restore the
+ * earlier values whenever they fail.
+ */
+const restored = (s: LastSolve) => s.iterateRecovered || failedChecks(s);
+
+/** One line on why the values on screen are not a solution, after a failure. */
+export function failureHeadline(s: LastSolve): string {
+  return `${failedChecks(s) ? "Failed solution checks" : "Did not converge"}: values shown are ${
+    restored(s) ? "from before the run" : "not a solution"
+  }`;
+}
+
+/** Why a run ended without a solution and what became of its final iterate. */
+export function solveReason(s: LastSolve): string {
+  if (s.status === "cancelled" || s.status === "timeout")
+    return "Earlier values were restored.";
+  if (s.status === "converged" || !s.termination) return "";
+  const why = failedChecks(s)
+    ? "IPOPT met its convergence criteria, but the result failed the solution checks"
+    : Object.hasOwn(TERMINATIONS, s.termination)
+      ? TERMINATIONS[s.termination]
+      : `Solver stopped: ${label(s.termination).toLowerCase()}`;
+  return `${why}. The final iterate was ${
+    restored(s) ? "saved for diagnosis" : "not loaded"
+  }.`;
+}
+
 export function solveSummary(lastSolve: LastSolve | null | undefined): string {
   if (!lastSolve) return "";
 
@@ -56,7 +101,9 @@ export function solveSummary(lastSolve: LastSolve | null | undefined): string {
           ? "Stopped"
           : lastSolve.status === "timeout"
             ? "Timed out"
-            : "Did not converge";
+            : failedChecks(lastSolve)
+              ? "Failed solution checks"
+              : "Did not converge";
 
   const parts = [statusText];
 
@@ -65,9 +112,12 @@ export function solveSummary(lastSolve: LastSolve | null | undefined): string {
     parts.push(`${n} ${n === 1 ? "iteration" : "iterations"}`);
   }
 
-  if (lastSolve.maxResidual != null && Number.isFinite(lastSolve.maxResidual)) {
-    const r = lastSolve.maxResidual;
-    parts.push(`residual ${r === 0 ? "0" : r.toExponential(1)}`);
+  if (
+    lastSolve.primalInfeasibility != null &&
+    Number.isFinite(lastSolve.primalInfeasibility)
+  ) {
+    const r = lastSolve.primalInfeasibility;
+    parts.push(`primal infeasibility ${r === 0 ? "0" : r.toExponential(1)}`);
   }
 
   if (lastSolve.seconds != null && Number.isFinite(lastSolve.seconds)) {

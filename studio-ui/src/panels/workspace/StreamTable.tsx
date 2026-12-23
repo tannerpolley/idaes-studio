@@ -12,6 +12,7 @@ import {
   formatStreamName,
   formatUnitName,
 } from "../../utils/engineeringFormat";
+import { failureHeadline } from "../../utils/solve";
 import { displayUnit, formatQuantity, toDisplay } from "../../utils/unitSystem";
 import "./workspace.css";
 
@@ -19,10 +20,10 @@ import "./workspace.css";
 export function resultsNote(s: StudioState) {
   if (s.paretoPreviewSnapshot) return null;
   if (isStale(s)) return "Results out of date: edited since last solve";
-  const failed =
-    s.lastSolve?.status === "failed" || s.lastSolve?.status === "infeasible";
-  return failed && s.resultsRev == null
-    ? "Did not converge: values shown are not a solution"
+  const last = s.lastSolve;
+  return (last?.status === "failed" || last?.status === "infeasible") &&
+    s.resultsRev == null
+    ? failureHeadline(last)
     : null;
 }
 export function duties(s: StudioState) {

@@ -3,7 +3,7 @@ import type uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { openResults } from "../state/commands";
 import { isStale, useStudioStore } from "../state/studioStore";
-import { solveSummary, stageLabel } from "../utils/solve";
+import { solveReason, solveSummary, stageLabel } from "../utils/solve";
 import "./diagnostics.css";
 
 export default function SolverChart() {
@@ -13,7 +13,13 @@ export default function SolverChart() {
   const lastSolve = useStudioStore((s) => s.lastSolve);
   const activeJob = useStudioStore((s) => s.activeJob);
   const error = useStudioStore((s) => s.error);
-  const stale = useStudioStore(isStale);
+  const stale = useStudioStore(
+    (s) =>
+      isStale(s) ||
+      ((s.lastSolve?.status === "failed" ||
+        s.lastSolve?.status === "infeasible") &&
+        s.rev > s.lastSolve.rev),
+  );
 
   const [raw, toggle] = useState(false);
   const [fallback, fail] = useState(false);
@@ -132,9 +138,11 @@ export default function SolverChart() {
   const outcomeDetail =
     lastSolve?.message ||
     error ||
-    (lastSolve?.status === "converged"
-      ? "No solver iterations were recorded."
-      : "The solver stopped before recording iterations.");
+    (lastSolve?.iterations != null
+      ? "The iteration history of this run is not available."
+      : lastSolve?.status === "converged"
+        ? "No solver iterations were recorded."
+        : "The solver stopped before recording iterations.");
 
   return (
     <div className="sp convergence">
@@ -160,6 +168,9 @@ export default function SolverChart() {
             <span className="conv-stale">
               Results out of date — edited since last solve
             </span>
+          )}
+          {!stale && solveReason(lastSolve) && (
+            <span>{solveReason(lastSolve)}</span>
           )}
           {hasRows && isFailed && lastSolve.message && (
             <span>{lastSolve.message}</span>
