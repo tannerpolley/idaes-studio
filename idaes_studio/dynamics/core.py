@@ -21,7 +21,6 @@ from pyomo.network import Arc, Port
 from pyomo.dae import DerivativeVar
 from pyomo.util.check_units import assert_units_consistent, check_units_equivalent
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
-from pyomo.contrib.solver.common.util import NoSolutionError
 import idaes.logger as idaeslog
 from idaes.core.scaling import set_scaling_factor
 from idaes.core.util.dyn_utils import (
@@ -87,9 +86,9 @@ def broadcast(fs, source, specs, units, expanded=False):
                 obj.unfix()
 
 
-def resolve(fs, ref, writer):
-    unit = fs.component(ref["unit"])
-    obj = unit
+def locate(fs, ref):
+    """The variable of a target, by structure alone."""
+    obj = fs.component(ref["unit"])
     for part in ref["variable"].split("."):
         if isinstance(obj, Port):
             obj = obj.vars.get(part)
@@ -112,6 +111,36 @@ def resolve(fs, ref, writer):
         if (fs.time.first(), component) not in obj:
             raise ValueError(f"Invalid component for {ref}")
         obj = pyo.Reference(obj[:, component])
+    return obj
+
+
+def only_phase(unit, phase):
+    """Whether a unit's control volume holds this phase and no other."""
+    cv = None if unit is None else unit.component("control_volume")
+    states = None if cv is None else cv.component("properties_out")
+    return states is not None and all(
+        list(state.phase_list) == [phase] for state in states.values()
+    )
+
+
+def missing_entries(fs, plan):
+    """Entries of a plan that the structure of a flowsheet cannot satisfy."""
+    refs = [c[k] for c in plan["controllers"] for k in ("cv", "mv")]
+    found = []
+    for ref in [*refs, *(e["target"] for e in plan["disturbances"])]:
+        try:
+            locate(fs, ref)
+        except ValueError:
+            component = f"[0,{ref['component']}]" if ref.get("component") else ""
+            found.append(f"{ref['unit']}.{ref['variable']}{component}")
+    for vessel in plan["holdups"]:
+        if not only_phase(fs.component(vessel["unit"]), vessel["phase"]):
+            found.append(f"{vessel['unit']} ({vessel['phase']} holdup)")
+    return list(dict.fromkeys(found))
+
+
+def resolve(fs, ref, writer):
+    obj, unit = locate(fs, ref), fs.component(ref["unit"])
     if writer:
         port = unit.outlet if isinstance(unit, Feed) else unit.component("inlet")
         eligible = [unit.component("heat_duty")]
@@ -166,7 +195,7 @@ def geometry(fs, plan, units, initial):
         if (
             not supported_balance(unit, t0)
             or not all(cv.component(k) is not None for k in required)
-            or list(cv.properties_out[t0].phase_list) != [phase]
+            or not only_phase(unit, phase)
         ):
             raise ValueError(
                 f"Unsupported inventory or phase at {unit.name}, expected single-phase 0D balances"
@@ -524,11 +553,8 @@ def simulate(m, steady, plan, prepared, solver, progress, deadline):
                 raise_exception_on_nonoptimal_result=False,
             )
             if solved.solution_status != SolutionStatus.optimal:
-                if solved.solution_loader is not None:
-                    try:
-                        solved.solution_loader.load_vars()
-                    except NoSolutionError:
-                        pass
+                if solved.solution_status != SolutionStatus.noSolution:
+                    solved.solution_loader.load_vars()
                 _, raw, relative, worst = residuals(model)
                 reason = f"{solved.termination_condition} at solve {self.count}, {worst}, raw {raw}, relative {relative}"
                 timeout = (

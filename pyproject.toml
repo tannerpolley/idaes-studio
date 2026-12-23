@@ -35,7 +35,8 @@ idaes_studio = [
     "icon_map.yaml", "static/*", "static/assets/*",
     "examples/hda_membrane/*.md", "examples/hda_membrane/*.yaml",
     "examples/hda_membrane/*.json", "examples/hda_membrane/*.py",
-    "examples/hda_membrane/custom/*.py", "workspace/templates/*.yaml",
+    "examples/hda_membrane/custom/*.py",
+    "examples/epcsaft_flash/*.md", "examples/epcsaft_flash/*.yaml", "workspace/templates/*.yaml",
 ]
 
 [tool.pytest.ini_options]
@@ -46,4 +47,5 @@ markers = [
     "component: cooperating Studio components",
     "integration: end-to-end workflows",
     "solver: requires an installed solver",
+    "epcsaft: requires a usable ePC-SAFT Engine and epcsaft-pse",
 ]

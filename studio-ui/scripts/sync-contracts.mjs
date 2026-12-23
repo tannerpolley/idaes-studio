@@ -6,15 +6,22 @@ const temp = mkdtempSync(tmpdir() + "/studio-schema-");
 try {
   const path = process.argv[2] ?? temp + "/schema.json";
   if (!process.argv[2])
-    execFileSync(
-      process.env.PYTHON ?? "python",
-      ["-m", "idaes_studio.contracts", "--out", path],
-    );
+    execFileSync(process.env.PYTHON ?? "python", [
+      "-m",
+      "idaes_studio.contracts",
+      "--out",
+      path,
+    ]);
   const schema = JSON.parse(readFileSync(path, "utf8"));
-  const stripTitles = (value) => {
+  // A title is a schema keyword, except among properties, where it names a field.
+  const stripTitles = (value, isSchema = true) => {
     if (value && typeof value === "object") {
-      delete value.title;
-      Object.values(value).forEach(stripTitles);
+      if (isSchema) delete value.title;
+      for (const [key, child] of Object.entries(value))
+        stripTitles(
+          child,
+          !(isSchema && (key === "properties" || key === "$defs")),
+        );
     }
   };
   stripTitles(schema);

@@ -49,7 +49,13 @@ def _versions(recipe):
     import idaes
 
     versions = {"idaes": idaes.__version__, "pyomo": version("pyomo")}
-    if recipe.package != "idaes":
+    if recipe.package == "epcsaft":
+        # Different Engine builds share a version number.
+        from idaes_studio.databank.epcsaft_store import engine_identity
+
+        versions["epcsaft"] = engine_identity()
+        versions["epcsaft-pse"] = version("epcsaft-pse")
+    elif recipe.package != "idaes":
         try:
             versions[recipe.package] = version(recipe.package)
         except PackageNotFoundError:
@@ -164,6 +170,8 @@ def _package_label(package):
     pkg_name = package.get("name", "").lower()
     comps = {c.lower() for c in package.get("components", ())}
     eos = {phase.get("eos") for phase in package.get("phases", ())}
+    if package.get("provenance"):
+        return "ePC-SAFT"
     if "peng_robinson" in eos:
         return "Peng–Robinson"
     if "soave_redlich_kwong" in eos:

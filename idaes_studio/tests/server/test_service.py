@@ -219,3 +219,88 @@ def test_scoped_run_diagnostics_preserves_model_wide_warnings(studio_project_dir
             await service.close()
 
     asyncio.run(exercise())
+
+
+@pytest.mark.component
+def test_property_reference_scoped_isolation_and_full_refresh_retains_limit_warning(
+    studio_project_dir,
+):
+    init_project(studio_project_dir)
+    (studio_project_dir / "hooks.py").write_text(
+        "import pyomo.environ as pyo\n"
+        "def post_build(m):\n"
+        "    m.fs.bad = pyo.Block()\n"
+        "    m.fs.bad.p = pyo.Var(initialize=50, bounds=(29, 100), units=pyo.units.kPa)\n"
+        "    m.fs.ok = pyo.Block()\n"
+        "    m.fs.ok.x = pyo.Var(initialize=10, bounds=(0, 50), units=pyo.units.kPa)\n"
+        "def custom_constraints(m):\n"
+        "    m.fs.ok.eq = pyo.Constraint(expr=m.fs.ok.x == 10)\n"
+    )
+    save_flowsheet_atomic(
+        studio_project_dir,
+        FlowsheetDocument(specs=[dict(target="bad.p", value=150)]),
+    )
+    w_bad = "fs.bad.p is fixed at 150 kPa, above its upper limit of 100 kPa."
+
+    async def exercise():
+        service = StudioService(studio_project_dir, enable_watcher=False)
+        await service.start()
+        try:
+            proj = await service.get_projection()
+            assert _oob_messages(proj) == [w_bad]
+            before_report = proj.diagnostics.model_dump(mode="json")
+            seq_before = service.hub.seq
+
+            # Scoped property check returns scoped report without replacing or publishing.
+            scoped = await service.run_diagnostics(
+                scope="fs.ok", checks=["property_reference"]
+            )
+            assert [w.code for w in scoped.report.warnings] == ["property_reference"]
+            assert service.hub.seq == seq_before
+            assert (await service.get_projection()).diagnostics.model_dump(
+                mode="json"
+            ) == before_report
+            assert (await service.get_diagnostics()).report.model_dump(
+                mode="json"
+            ) == before_report
+
+            # Full property-only refresh keeps model-wide findings and limit warning
+            # and replaces its own property findings without duplicating either.
+            first = await service.run_diagnostics(
+                scope="model", checks=["property_reference"]
+            )
+            assert service.hub.seq > seq_before
+            assert [w.code for w in first.report.warnings] == [
+                FIXED_OUT_OF_BOUNDS_CODE,
+                "property_reference",
+            ]
+            assert _oob_messages(await service.get_projection()) == [w_bad]
+            assert first.report.dm == proj.diagnostics.dm
+            assert (await service.get_projection()).diagnostics == first.report
+
+            seq_mid = service.hub.seq
+            second = await service.run_diagnostics(
+                scope="model", checks=["property_reference"]
+            )
+            assert service.hub.seq > seq_mid
+            assert second.report == first.report
+            assert [w.code for w in second.report.warnings] == [
+                FIXED_OUT_OF_BOUNDS_CODE,
+                "property_reference",
+            ]
+            assert _oob_messages(await service.get_projection()) == [w_bad]
+
+            # Another scoped property check leaves the augmented global report intact.
+            seq_after = service.hub.seq
+            scoped_again = await service.run_diagnostics(
+                scope="fs.ok", checks=["property_reference"]
+            )
+            assert [w.code for w in scoped_again.report.warnings] == [
+                "property_reference"
+            ]
+            assert service.hub.seq == seq_after
+            assert (await service.get_projection()).diagnostics == second.report
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())

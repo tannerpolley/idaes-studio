@@ -25,6 +25,8 @@ from idaes.core.scaling import (
 from idaes_studio.limits import fixed_limit_violation, format_limit_warning
 from idaes_studio.workspace import parse_units
 
+from .own_scaling import drop_own_scaling
+
 
 def find_target(model, path):
     obj = model.fs.find_component(path.removeprefix("fs."))
@@ -63,6 +65,8 @@ class _Overrides:
     objective: bool = False
     dual: bool = False
     hook_expr: object = None
+    # Limit violations that kept custom_scaling from running when the model was built.
+    unscaled: list = field(default_factory=list)
 
 
 def _variable(model, name):
@@ -106,11 +110,12 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
                 if not obj.fixed:
                     free[path] = obj.value
     _restore(model, old)
-    state = _Overrides(hook_expr=old.hook_expr)
+    state = _Overrides(hook_expr=old.hook_expr, unscaled=old.unscaled)
     model._studio_overrides = state
     for spec in doc.specs:
         if spec.op == "scale_spec":
             obj = find_target(model, spec.target)
+            drop_own_scaling(model, obj)
             state.defaults.setdefault((obj.name, "scale"), get_scaling_factor(obj))
             set_scaling_factor(obj, spec.factor, overwrite=True)
             continue
@@ -129,8 +134,13 @@ def apply_specs(model, doc, *, initial=False, changed_values=None):
             obj.unfix()
 
     hooks = getattr(model, "_studio_hooks", None)
-    if initial and hooks:
-        model._studio_tracker.run(model, hooks.custom_scaling)
+    # A hook may evaluate the whole model, which Pyomo refuses while a variable is
+    # fixed outside its limits. Open the project without scaling then. The session
+    # rebuilds an unscaled model on the next edit, and no solver accepts it.
+    if initial and hooks and hooks.custom_scaling:
+        state.unscaled = limit_warnings(model, doc)
+        if not state.unscaled:
+            model._studio_tracker.run(model, hooks.custom_scaling)
     if doc.mode == "optimize":
         _optimize(model, doc.optimization, hooks, state)
     for path, value in free.items():
@@ -185,6 +195,16 @@ def limit_warnings(model, doc):
             continue
         warnings.append(format_limit_warning(name, violation, obj.get_units()))
     return warnings
+
+
+def scaling_refusal(model):
+    """Say why a model that custom_scaling has not reached must not be solved."""
+    overrides = getattr(model, "_studio_overrides", None)
+    if overrides and overrides.unscaled:
+        return (
+            " ".join(overrides.unscaled)
+            + " The model cannot be scaled or solved until this is corrected."
+        )
 
 
 def detect_spec_drift(model, doc):
