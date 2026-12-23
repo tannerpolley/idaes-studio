@@ -39,15 +39,15 @@ function withDisplayNames(text: string): string {
     formatUnitName(name, units?.find((u) => u.name === name)?.type_id);
   return text
     .replace(
+      /(?:Cannot perform ideal separation\. Must have one outlet|ideal_split_map does not match with) .*$/,
+      "The outlets do not match the phases or compounds of this package. Change the selection, or remove this equipment first.",
+    )
+    .replace(
       /^fs\.(\w+)(?:\.\w+(?:\[[^\]]*\])?)*:?\s+(?=[A-Z])/,
       (_, name: string) => equipment(name) + ": ",
     )
     .replace(/\bfs\.(\w+)((?:\.\w+(?:\[[^\]]*\])?)*)/g, (path, name, rest) =>
       rest || /^[as]\d+$/i.test(name) ? qualified(path) : equipment(name),
-    )
-    .replace(
-      /Cannot perform ideal separation\. Must have one outlet .*split_basis\.?/,
-      "The outlets do not match the phases or compounds of this package. Change the selection, or remove this equipment first.",
     );
 }
 

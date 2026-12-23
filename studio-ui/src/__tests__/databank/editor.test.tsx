@@ -444,12 +444,13 @@ it("names the entries that prevent a compound change", async () => {
   );
   expect(button("Apply").disabled).toBe(true);
 });
-it("shows an equipment error with the display name", async () => {
+it.each([
+  "Cannot perform ideal separation. Must have one outlet for each possible combination of the chosen split_basis.",
+  "ideal_split_map does not match with split_basis chosen. ideal_split_map must have a key for each component.",
+])("shows an equipment error with the display name: %s", async (reason) => {
   fetchMock.mockImplementation(async (path, init) =>
     path === "/api/patch"
-      ? failure(
-          "fs.FLASH.split Cannot perform ideal separation. Must have one outlet for each possible combination of the chosen split_basis.",
-        )
+      ? failure(`fs.FLASH.split ${reason}`)
       : respond(path, init),
   );
   render(<PackageEditor existing={existing} onClose={vi.fn()} />);
