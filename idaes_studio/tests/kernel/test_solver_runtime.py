@@ -240,3 +240,26 @@ def test_scoped_cancel_and_rollback(tmp_path):
     run = rt.solve(m, operation=operation, job_id="target")
     assert run.status == "cancelled" and run.stages == []
     assert m.x.value == 1 and not m.x.fixed
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("keep", [False, True])
+def test_stop_without_a_solution_reports_why(keep, ipopt, tmp_path):
+    """Ipopt writes no solution when a derivative does not exist at the start."""
+    m = pyo.ConcreteModel()
+    m.x, m.y = pyo.Var(initialize=0), pyo.Var(initialize=1)
+    m.root = pyo.Constraint(expr=pyo.sqrt(m.x) + m.y**2 == 2)
+    m.product = pyo.Constraint(expr=m.x * m.y == 1)
+    runtime = SolverRuntime(tmp_path, executable=ipopt)
+    run = runtime.solve(m, operation=lambda rt: rt.primary(m, load_failed_iterate=keep))
+    assert (run.status, run.termination_condition) == ("failed", "error")
+    assert run.error.message == (
+        "Ipopt returned no solution. "
+        "Error evaluating constraint 1: can't evaluate sqrt'(0)."
+    )
+    assert (m.x.value, m.y.value, run.iterate_recovered) == (0, 1, False)
+    # The runtime stays usable, and a later solve does not repeat the message.
+    m.x.set_value(4)
+    run = runtime.solve(m, options=dict(max_iter=0))
+    assert (run.status, run.error) == ("failed", None)
+    assert runtime.solve(m).status == "converged"

@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import re
 import shutil
 import threading
 import time
@@ -23,7 +24,6 @@ from uuid import uuid4
 
 from pyomo.common.fileutils import Executable
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
-from pyomo.contrib.solver.common.util import NoSolutionError
 from pyomo.environ import Objective, Var, value
 
 from idaes_studio.adapters.snapshots import SnapshotStore
@@ -36,6 +36,9 @@ from idaes_studio.databank.epcsaft_store import (
 )
 from idaes_studio.kernel.checkpoint import capture_checkpoint, restore_checkpoint
 from idaes_studio.kernel.ipopt import IterationStream, ManagedIpopt, ensure_ipopt_shim
+
+# The last message of a log that ends on it.
+_EVALUATION_STOP = re.compile(r"Error evaluating[^\n]*(?:\n\t[^\n]*)*\s*\Z")
 
 
 class _Interrupted(Exception):
@@ -165,7 +168,7 @@ class SolverRuntime:
             executable=self.executable,
         )
         self.last_row = self.termination = self.iterations = None
-        self.property_error = None
+        self.property_error = self.solver_error = None
         offset = self.log_offset()
         with (self.job_dir / "ipopt.log").open("a", encoding="utf-8") as log:
             result = solver.solve(
@@ -194,18 +197,20 @@ class SolverRuntime:
             return "cancelled"
         if condition == TerminationCondition.maxTimeLimit:
             return "timeout"
-        if result.solution_loader is not None and (
-            load_failed_iterate or engine
-        ):
-            try:
-                result.solution_loader.load_vars()
-            except NoSolutionError:
-                pass
-            else:
-                # The final iterate can show which property limit stopped the solver.
-                if engine:
-                    self.property_error = solve_error(self.log_text(offset), m)
-                self._keep_iterate(load_failed_iterate, start)
+        if result.solution_status == SolutionStatus.noSolution:
+            # Ipopt can stop on an evaluation error before it writes a solution.
+            reason = _EVALUATION_STOP.search(self.log_text(offset))
+            self.solver_error = (
+                reason[0].strip()
+                if reason
+                else getattr(result.extra_info, "solver_message", None)
+            )
+        elif load_failed_iterate or engine:
+            result.solution_loader.load_vars()
+            # The final iterate can show which property limit stopped the solver.
+            if engine:
+                self.property_error = solve_error(self.log_text(offset), m)
+            self._keep_iterate(load_failed_iterate, start)
         if engine and self.property_error is None:
             # A failure at the start leaves no iterate.
             self.property_error = solve_error(self.log_text(offset), m)
@@ -266,7 +271,7 @@ class SolverRuntime:
         self.restoration_rows = 0
         self.iterate_recovered = False
         self.iterations = self.last_row = self.termination = None
-        self.property_error = None
+        self.property_error = self.solver_error = None
         self.metadata = dict(
             rev=rev, state_seq=state_seq, struct_hash=struct_hash, actor=actor
         )
@@ -305,6 +310,11 @@ class SolverRuntime:
                     details = {"solver": error.message} if error else {}
                     error = ErrorDetail(
                         code="SOLVE_FAILED", message=message, details=details
+                    )
+                elif error is None and self.solver_error:
+                    error = ErrorDetail(
+                        code="SOLVE_FAILED",
+                        message=f"Ipopt returned no solution. {self.solver_error}",
                     )
             with self._lock:
                 if time.monotonic() >= self.deadline:

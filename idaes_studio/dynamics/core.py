@@ -21,7 +21,6 @@ from pyomo.network import Arc, Port
 from pyomo.dae import DerivativeVar
 from pyomo.util.check_units import assert_units_consistent, check_units_equivalent
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
-from pyomo.contrib.solver.common.util import NoSolutionError
 import idaes.logger as idaeslog
 from idaes.core.scaling import set_scaling_factor
 from idaes.core.util.dyn_utils import (
@@ -524,11 +523,8 @@ def simulate(m, steady, plan, prepared, solver, progress, deadline):
                 raise_exception_on_nonoptimal_result=False,
             )
             if solved.solution_status != SolutionStatus.optimal:
-                if solved.solution_loader is not None:
-                    try:
-                        solved.solution_loader.load_vars()
-                    except NoSolutionError:
-                        pass
+                if solved.solution_status != SolutionStatus.noSolution:
+                    solved.solution_loader.load_vars()
                 _, raw, relative, worst = residuals(model)
                 reason = f"{solved.termination_condition} at solve {self.count}, {worst}, raw {raw}, relative {relative}"
                 timeout = (
