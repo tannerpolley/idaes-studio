@@ -2,6 +2,8 @@
   display: grid;
   position: relative;
   --ribbon-h: 96px;
+  --dock-top: calc(72px + var(--ribbon-h));
+  --dock-bottom: 24px;
   --dock-right-default: 360px;
   --dock-left-default: 260px;
   --dock-left: clamp(
@@ -15,18 +17,34 @@
     min(640px, 36vw)
   );
   grid-template-columns: auto minmax(0, 1fr) var(--dock-right);
-  grid-template-rows: 28px 40px var(--ribbon-h) minmax(0, 1fr) auto 26px;
+  grid-template-rows:
+    40px var(--ribbon-h) 32px minmax(0, 1fr) auto
+    var(--dock-bottom);
   grid-template-areas:
-    "menu menu menu" "quick quick quick" "ribbon ribbon ribbon"
+    "quick quick quick" "ribbon ribbon ribbon" "tabs tabs tabs"
     "rail center inspector" "rail console inspector" "status status status";
   height: 100vh;
   overflow: hidden;
 }
 .workspace[data-ribbon="collapsed"] {
-  --ribbon-h: 28px;
+  --ribbon-h: 30px;
 }
+.workspace[data-inspector="closed"] {
+  grid-template-columns: auto minmax(0, 1fr) 0;
+}
+.workspace[data-inspector="closed"] > :is(.inspector, .dock-resizer.right) {
+  display: none;
+}
+:where(.workspace) :is(button, summary) {
+  border-radius: 4px;
+}
+/* The menu bar covers the left end of the ribbon's tab row. */
 .menubar {
-  grid-area: menu;
+  grid-area: ribbon;
+  align-self: start;
+  justify-self: start;
+  width: 344px;
+  height: 30px;
 }
 .ribbon {
   grid-area: ribbon;
@@ -55,7 +73,6 @@
   flex: 1;
   overflow: hidden;
 }
-.center > nav,
 .center-panel > nav {
   display: flex;
   flex-wrap: wrap;
@@ -66,11 +83,90 @@
 .center nav > button {
   font-size: 12px;
 }
-.center > nav [aria-selected="true"] {
+.worktabs {
+  grid-area: tabs;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.worktabs nav {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+}
+.worktabs nav button {
+  height: 100%;
+  font-size: 12px;
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+.worktabs nav [aria-selected="true"] {
   color: var(--text);
   background: var(--bg);
-  border-bottom: 2px solid var(--accent);
-  border-radius: 0;
+  border-color: var(--accent);
+}
+@media (max-width: 1100px) {
+  .worktabs nav button {
+    padding: 0 4px;
+  }
+}
+.worktabs > button {
+  flex: none;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+}
+.status-strip {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  font-size: 12px;
+}
+.status-strip > * {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  font-weight: 500;
+  color: var(--text);
+}
+.status-strip span span,
+.status-strip button span,
+.project summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-strip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.status-strip .danger {
+  color: var(--danger);
+}
+.status-strip .stale {
+  color: var(--uc);
+}
+.status-strip .ok svg {
+  color: var(--ok);
+}
+.status-strip button:enabled:hover {
+  color: var(--text);
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
 }
 .rail > section,
 .inspector,
@@ -81,8 +177,8 @@
 .ai-drawer {
   position: absolute;
   right: 0;
-  top: calc(68px + var(--ribbon-h));
-  bottom: 26px;
+  top: var(--dock-top);
+  bottom: var(--dock-bottom);
   width: var(--dock-right);
   z-index: 30;
   background: var(--surface);
@@ -109,8 +205,7 @@ aside header svg {
 .rail,
 .rail header,
 .inspector header,
-.drawer nav,
-.error {
+.drawer nav {
   display: flex;
   align-items: center;
 }
@@ -119,7 +214,8 @@ aside header svg {
   gap: 6px;
   border-bottom: 1px solid var(--border);
   padding: 0 12px;
-  z-index: 6;
+  /* Above the menu bar, which the project menu opens over. */
+  z-index: 41;
 }
 .brand {
   gap: 8px;
@@ -137,13 +233,23 @@ aside header svg {
 .brand span {
   font-weight: 500;
 }
-.command details > div {
+.project {
+  /* The only command-row item that gives way when space runs out. */
+  flex: 0 1 auto;
+  min-width: 64px;
+}
+.project summary {
+  width: 100%;
+  max-width: min(260px, 14vw);
+}
+.command .project > div {
   position: absolute;
-  top: 40px;
+  top: 36px;
+  min-width: 160px;
   background: var(--surface);
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
 }
 .dof,
 .drawer small {
@@ -153,15 +259,11 @@ aside header svg {
 .agent,
 .segmented {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
 }
 .dof {
-  border-radius: 18px;
   background: var(--bg);
   font-weight: 600;
-}
-.error {
-  color: var(--danger);
 }
 .segmented {
   padding: 2px;
@@ -173,7 +275,7 @@ aside header svg {
 }
 .run,
 .cancel {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
   background: var(--accent);
   padding: 0 14px;
@@ -202,7 +304,8 @@ aside header svg {
   animation: pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent .dot {
+  .agent .dot,
+  .spin {
     animation: none;
   }
 }
@@ -302,8 +405,8 @@ aside header svg {
 }
 .dock-resizer {
   position: absolute;
-  top: calc(68px + var(--ribbon-h));
-  bottom: 26px;
+  top: var(--dock-top);
+  bottom: var(--dock-bottom);
   width: 6px;
   cursor: col-resize;
   touch-action: none;
@@ -327,18 +430,40 @@ aside header svg {
 .resize:hover {
   background: color-mix(in srgb, var(--accent) 32%, transparent);
 }
-.error {
-  position: fixed;
-  z-index: 10;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--raised);
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  padding: 5px 12px;
-  max-width: 70vw;
+.toast {
+  grid-area: center;
+  align-self: end;
+  justify-self: center;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(640px, calc(100% - 32px));
+  margin-bottom: 16px;
+  padding: 4px 4px 4px 12px;
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+}
+.toast.danger {
+  border-color: var(--danger);
+}
+.toast.danger > span {
+  color: var(--danger);
+}
+.toast > span {
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.toast button {
+  flex: none;
+  height: 28px;
+  padding: 0 6px;
+}
+.toast .toast-action {
+  padding: 0 10px;
+  color: var(--text);
+  border-color: var(--border);
 }
 @media (max-width: 1439px) {
   .workspace {
@@ -369,8 +494,8 @@ aside header svg {
   .rail > section {
     position: absolute;
     left: 44px;
-    top: calc(68px + var(--ribbon-h));
-    bottom: 26px;
+    top: var(--dock-top);
+    bottom: var(--dock-bottom);
     width: var(--dock-left);
     z-index: 20;
     border-right: 1px solid var(--border);
@@ -427,7 +552,7 @@ aside header svg {
 .selection-list small {
   flex: none;
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: 4px;
   color: var(--muted);
   background: var(--raised);
 }
@@ -435,8 +560,8 @@ aside header svg {
   flex: 1 0 auto;
   min-width: 0;
   white-space: nowrap;
-  padding-inline: 3px;
-  font-size: 11.5px;
+  padding-inline: 2px;
+  font-size: 11px;
   border-radius: 0;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -466,6 +591,7 @@ aside header svg {
 }
 .menubar {
   padding: 0 5px;
+  border-right: 1px solid var(--border);
   position: relative;
   z-index: 40;
 }
@@ -475,8 +601,7 @@ aside header svg {
 .menubar button,
 .ribbon button,
 .statusbar button {
-  height: 26px;
-  border-radius: 2px;
+  height: 24px;
   color: var(--text);
 }
 .menubar [aria-expanded="true"],
@@ -489,6 +614,7 @@ aside header svg {
   left: 0;
   background: var(--surface);
   border: 1px solid var(--muted);
+  border-radius: 4px;
   padding: 4px;
   min-width: 200px;
 }
@@ -512,6 +638,7 @@ aside header svg {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--muted);
+  border-radius: 4px;
   padding: 20px;
 }
 .desktop-dialog h3 {
@@ -530,22 +657,22 @@ aside header svg {
   border-color: var(--border);
 }
 .ribbon nav {
-  height: 28px;
+  height: 30px;
   border-bottom: 1px solid var(--border);
-  padding: 0 6px;
+  padding: 0 6px 0 350px;
 }
 .ribbon nav button {
-  padding: 0 14px;
+  padding: 0 10px;
 }
 .ribbon nav [aria-selected="true"] {
   border-bottom: 2px solid var(--accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 .ribbon nav button:last-child {
   margin-left: auto;
 }
 .ribbon .tools {
-  height: 67px;
+  height: 66px;
   padding: 2px 0;
 }
 .ribbon .tools > div {
@@ -559,8 +686,8 @@ aside header svg {
   position: absolute;
   inset: auto 0 0;
   text-align: center;
-  font-size: 10px;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  line-height: 14px;
 }
 .ribbon .tools button {
   height: 46px;
@@ -617,11 +744,17 @@ aside header svg {
 }
 .statusbar select,
 .statusbar button {
-  height: 22px;
+  height: 20px;
   padding: 0 6px;
 }
 .drawer nav[aria-label="Console"] {
+  flex: none;
   flex-wrap: nowrap;
+  height: 27px;
+  padding: 0 8px;
+}
+.drawer nav[aria-label="Console"] button {
+  height: 24px;
 }
 .drawer nav[aria-label="Console"] button[aria-pressed="true"] {
   border-radius: 0;
@@ -721,5 +854,58 @@ aside header svg {
   gap: 4px;
 }
 .continuation small {
+  color: var(--muted);
+}
+.desktop-dialog.command-search {
+  position: fixed;
+  inset: 72px 0 auto;
+  width: min(520px, 95vw);
+  padding: 0;
+  overflow: hidden;
+}
+.command-search::backdrop {
+  background: var(--mask);
+}
+.desktop-dialog.command-search input {
+  float: none;
+  display: block;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-width: 0 0 1px;
+  font-size: 14px;
+}
+.command-search input:focus-visible {
+  outline: 0;
+}
+.command-search ul {
+  max-height: min(400px, 60vh);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+.command-search li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.command-search li[aria-selected="true"] {
+  background: var(--raised);
+}
+.command-search li span {
+  margin-right: auto;
+}
+.command-search small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.command-search p {
+  margin: 0;
+  padding: 0 12px 12px;
   color: var(--muted);
 }

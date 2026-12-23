@@ -1,5 +1,6 @@
 import { Activity, Blocks, ChartNoAxesCombined, Files, History, X } from "lucide-react";
 import { leftTabs, setStudio, useStudioStore } from "../state/studioStore";
+import { setLeftRailOpen } from "./chrome";
 import { Slot, type Panels } from "./slots";
 const icons = [Blocks, Files, History];
 export function LeftRail({ panels }: { panels: Panels }) {
@@ -16,10 +17,7 @@ export function LeftRail({ panels }: { panels: Panels }) {
               aria-label={tab}
               aria-pressed={leftRailOpen && tab === leftRailTab}
               onClick={() =>
-                setStudio({
-                  leftRailTab: tab,
-                  leftRailOpen: tab !== leftRailTab || !leftRailOpen,
-                })
+                setLeftRailOpen(tab !== leftRailTab || !leftRailOpen, tab)
               }
             >
               <Icon />
@@ -44,7 +42,7 @@ export function LeftRail({ panels }: { panels: Panels }) {
             {leftRailTab === "Palette" ? "Equipment Palette" : leftRailTab}
             <button
               aria-label="Close drawer"
-              onClick={() => setStudio({ leftRailOpen: false })}
+              onClick={() => setLeftRailOpen(false)}
             >
               <X />
             </button>

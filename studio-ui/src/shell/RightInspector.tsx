@@ -1,9 +1,20 @@
 import { ColumnInspector, isTrayColumn } from "../panels/distillation/ColumnInspector";
 import { formatStreamName, formatUnitName } from "../utils/engineeringFormat";
-import { rightTabs, setStudio, useStudioStore } from "../state/studioStore";
+import {
+  isLocked,
+  rightTabs,
+  setStudio,
+  useStudioStore,
+} from "../state/studioStore";
 import { requestCanvas } from "../state/commands";
 import { energyName } from "../canvas/graph";
 import { Slot, type Panels } from "./slots";
+// Short enough for one row at 280 px; the full names stay as accessible names.
+const shortLabels: Partial<Record<(typeof rightTabs)[number], string>> = {
+  "Calculation Parameters": "Parameters",
+  "Inlet / Outlet Streams": "Streams",
+  "Thermal & Results": "Results",
+};
 export function RightInspector({ panels }: { panels: Panels }) {
   const {
     selectedUnitId,
@@ -11,11 +22,9 @@ export function RightInspector({ panels }: { panels: Panels }) {
     selectedEnergyId,
     manifest,
     multiSelection,
-    activeJob,
-    staleWhileRunning,
-    paretoPreviewSnapshot,
     activeRightTab,
   } = useStudioStore();
+  const locked = useStudioStore(isLocked);
   if (multiSelection) {
     const { units, arcs, energy } = multiSelection;
     const summary = [
@@ -26,7 +35,6 @@ export function RightInspector({ panels }: { panels: Panels }) {
       .filter(Boolean)
       .join(" · ");
     const duties = manifest?.units?.flatMap((u) => u.energy ?? []) ?? [];
-    const locked = !!activeJob || staleWhileRunning || !!paretoPreviewSnapshot;
     return (
       <aside className="inspector">
         <header className="selection-summary">{summary} Selected</header>
@@ -113,10 +121,12 @@ export function RightInspector({ panels }: { panels: Panels }) {
         {rightTabs.map((tab) => (
           <button
             key={tab}
+            aria-label={tab}
+            title={tab}
             aria-pressed={activeRightTab === tab}
             onClick={() => setStudio({ activeRightTab: tab })}
           >
-            {tab}
+            {shortLabels[tab] ?? tab}
           </button>
         ))}
       </nav>

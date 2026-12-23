@@ -5,6 +5,7 @@ import {
   type UnitSystem,
 } from "../state/studioStore";
 import { unitSystemLabels } from "../utils/unitSystem";
+import { stageLabel } from "../utils/solve";
 import { eosLabel, label, packageLabel } from "../utils/engineeringFormat";
 import "./shell.css";
 
@@ -59,7 +60,7 @@ export function StatusBar() {
       <span className="status-solve">
         Solver:{" "}
         {activeJob
-          ? "Running · " + label(activeJob.stage)
+          ? "Running · " + stageLabel(activeJob.stage)
           : solveStatus
             ? label(solveStatus)
             : "Idle"}

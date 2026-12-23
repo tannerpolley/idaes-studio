@@ -2,7 +2,6 @@ import { StatusBar } from "./StatusBar";
 import { Ribbon } from "./Ribbon";
 import { MenuBar } from "./MenuBar";
 import { CenterWorkspace } from "./CenterWorkspace";
-import { message } from "../utils/engineeringFormat";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { DockResizer, type DockSide } from "./DockResizer";
 import { X } from "lucide-react";
@@ -11,7 +10,9 @@ import { TopCommandBar } from "./TopCommandBar";
 import { BottomDrawer } from "./BottomDrawer";
 import { LeftRail } from "./LeftRail";
 import { RightInspector } from "./RightInspector";
+import { isFullWidth } from "./chrome";
 import { Slot, type Panels } from "./slots";
+import { Toast } from "./Toast";
 
 const storageKey = "studio.dockWidths";
 type DockWidths = Partial<Record<DockSide, number>>;
@@ -36,14 +37,15 @@ export function WorkspaceLayout({
   children: ReactNode;
   panels?: Panels;
 }) {
+  const state = useStudioStore();
   const {
     theme,
-    error,
     connectOpen,
     ribbonCollapsed,
     aiDrawerOpen,
     leftRailOpen,
-  } = useStudioStore();
+    inspectorOpen,
+  } = state;
   const [widths, setWidths] = useState(loadWidths);
   function commit(side: DockSide, width?: number) {
     const next = { ...widths, [side]: width };
@@ -70,9 +72,10 @@ export function WorkspaceLayout({
       }
       data-theme={theme}
       data-ribbon={ribbonCollapsed ? "collapsed" : "expanded"}
+      data-inspector={inspectorOpen && !isFullWidth(state) ? "open" : "closed"}
     >
-      <MenuBar />
       <TopCommandBar />
+      <MenuBar />
       <Ribbon />
       <LeftRail panels={panels} />
       {leftRailOpen && (
@@ -88,23 +91,13 @@ export function WorkspaceLayout({
           <Slot name="Chat" panels={panels} />
         </aside>
       )}
-      {error && (
-        <div className="error" role="alert">
-          {message(error)}
-          <button
-            aria-label="Dismiss"
-            onClick={() => setStudio({ error: null })}
-          >
-            <X />
-          </button>
-        </div>
-      )}
+      <Toast />
       {connectOpen &&
         (ConnectAgent ? (
           <ConnectAgent />
         ) : (
-          <div className="error">
-            Connect AI panel unavailable
+          <div className="toast danger">
+            <span>Connect AI panel unavailable</span>
             <button
               aria-label="Close"
               onClick={() => setStudio({ connectOpen: false })}

@@ -1,10 +1,10 @@
-import { openResults, solve, undo, redo, setMode } from "../state/commands";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Camera,
   ChevronDown,
   Hexagon,
+  LoaderCircle,
   Moon,
   Play,
   Plug,
@@ -12,10 +12,67 @@ import {
   Sun,
   Undo2,
   Redo2,
+  type LucideIcon,
 } from "lucide-react";
-import { api } from "../api/http";
-import { setStudio, showError, useStudioStore } from "../state/studioStore";
+import * as commands from "../state/commands";
+import {
+  isEmptyFlowsheet,
+  isLocked,
+  setStudio,
+  showError,
+  useStudioStore,
+} from "../state/studioStore";
+
+function ProjectMenu({ name, busy }: { name: string | null; busy: boolean }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function outside(e: Event) {
+      if (!menu.current!.contains(e.target as Node)) menu.current!.open = false;
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !menu.current!.open) return;
+      // Captured first, so Escape does not also clear the canvas selection.
+      e.preventDefault();
+      menu.current!.open = false;
+      menu.current!.querySelector("summary")!.focus();
+    }
+    document.addEventListener("keydown", escape, true);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("click", outside);
+    return () => {
+      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("click", outside);
+    };
+  }, []);
+  return (
+    <details ref={menu} className="project">
+      <summary
+        aria-label={name ? "Project: " + name : "Project"}
+        title={name ?? undefined}
+      >
+        <span>{name ?? "Project"}</span>
+        {busy ? <LoaderCircle className="spin" /> : <ChevronDown />}
+      </summary>
+      <div>
+        {(["Project Files", "Snapshots"] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => {
+              setStudio({ leftRailTab: tab, leftRailOpen: true });
+              menu.current!.open = false;
+            }}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function TopCommandBar() {
+  const state = useStudioStore();
   const {
     projection,
     undoDepth,
@@ -23,16 +80,12 @@ export function TopCommandBar() {
     activeJob,
     theme,
     mcpClient,
-    paretoPreviewSnapshot,
-    staleWhileRunning,
-  } = useStudioStore();
+    pendingAction,
+    projectName,
+  } = state;
   const [pending, setPending] = useState(false);
-  const locked =
-    pending ||
-    !!activeJob ||
-    !!paretoPreviewSnapshot ||
-    staleWhileRunning ||
-    !projection;
+  const locked = pending || isLocked(state);
+  const empty = isEmptyFlowsheet(projection);
   const dof = projection?.dof;
   async function execute(work: () => Promise<unknown>) {
     setPending(true);
@@ -44,47 +97,38 @@ export function TopCommandBar() {
       setPending(false);
     }
   }
+  // The button that started the pending action spins; anything else is a
+  // project-wide action such as a reload, and spins on the project menu.
+  const own = /^(Undo|Redo|Saving)/.exec(pendingAction ?? "")?.[1];
+  const icon = (verb: string, Icon: LucideIcon) =>
+    own === verb ? <LoaderCircle className="spin" /> : <Icon />;
   return (
-    <header className="command">
+    <header className="command" aria-busy={!!pendingAction}>
       <div className="brand">
         <Hexagon />
         <strong>
           IDAES <span>Studio</span>
         </strong>
       </div>
-      <details>
-        <summary>
-          Project <ChevronDown />
-        </summary>
-        <div>
-          {(["Project Files", "Snapshots"] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={(e) => {
-                setStudio({ leftRailTab: tab, leftRailOpen: true });
-                e.currentTarget.closest("details")!.open = false;
-              }}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-      </details>
+      <ProjectMenu name={projectName} busy={!!pendingAction && !own} />
       <button
         className={
-          "dof " + (dof === 0 ? "ok" : dof == null ? "" : dof > 0 ? "uc" : "oc")
+          "dof " +
+          (empty || dof == null ? "" : dof === 0 ? "ok" : dof > 0 ? "uc" : "oc")
         }
-        onClick={() => openResults("Diagnostics")}
+        onClick={() => commands.openResults("Diagnostics")}
       >
         <Activity />
-        Degrees of Freedom:{" "}
-        {dof == null
-          ? "—"
-          : dof === 0
-            ? "0 (Ready)"
-            : dof > 0
-              ? "+" + dof + " (Underspecified)"
-              : dof + " (Overspecified)"}
+        {empty
+          ? "Empty flowsheet"
+          : "Degrees of Freedom: " +
+            (dof == null
+              ? "—"
+              : dof === 0
+                ? "0 (Ready)"
+                : dof > 0
+                  ? "+" + dof + " (Underspecified)"
+                  : dof + " (Overspecified)")}
       </button>
       <div className="segmented">
         {(["simulate", "optimize"] as const).map((mode) => (
@@ -92,7 +136,7 @@ export function TopCommandBar() {
             key={mode}
             disabled={locked}
             aria-pressed={(projection?.mode ?? "simulate") === mode}
-            onClick={() => execute(() => setMode(mode))}
+            onClick={() => execute(() => commands.setMode(mode))}
           >
             {mode === "simulate" ? "Simulation" : "Optimization"}
           </button>
@@ -100,8 +144,9 @@ export function TopCommandBar() {
       </div>
       <button
         className={activeJob ? "cancel" : "run"}
-        disabled={activeJob ? pending : locked}
-        onClick={() => execute(solve)}
+        disabled={activeJob ? pending : locked || empty}
+        title={empty ? "Add equipment before running" : undefined}
+        onClick={() => execute(async () => commands.solve())}
       >
         {activeJob ? (
           <>
@@ -116,33 +161,28 @@ export function TopCommandBar() {
         )}
       </button>
       <button
-        title="Save Snapshot"
+        title="Save Snapshot (Ctrl+S)"
         aria-label="Save Snapshot"
         disabled={locked}
-        onClick={() =>
-          execute(async () => {
-            await api.snapshots({ action: "save" });
-            setStudio({ leftRailOpen: true, leftRailTab: "Snapshots" });
-          })
-        }
+        onClick={() => execute(() => commands.saveSnapshot())}
       >
-        <Camera />
+        {icon("Saving", Camera)}
       </button>
       <button
-        title="Undo"
+        title="Undo (Ctrl+Z)"
         aria-label="Undo"
         disabled={locked || !undoDepth}
-        onClick={() => execute(undo)}
+        onClick={() => execute(commands.undo)}
       >
-        <Undo2 />
+        {icon("Undo", Undo2)}
       </button>
       <button
-        title="Redo"
+        title="Redo (Ctrl+Y)"
         aria-label="Redo"
         disabled={locked || !redoDepth}
-        onClick={() => execute(redo)}
+        onClick={() => execute(commands.redo)}
       >
-        <Redo2 />
+        {icon("Redo", Redo2)}
       </button>
       <button
         aria-label="Connect AI"
@@ -155,9 +195,8 @@ export function TopCommandBar() {
       </button>
       <button
         aria-label="Toggle theme"
-        onClick={() =>
-          setStudio({ theme: theme === "dark" ? "light" : "dark" })
-        }
+        title={theme === "dark" ? "Use light theme" : "Use dark theme"}
+        onClick={() => commands.toggleTheme()}
       >
         {theme === "dark" ? <Sun /> : <Moon />}
       </button>
