@@ -131,6 +131,8 @@ it("keeps non-feed conditions read-only", () => {
     },
   });
   render(<StreamPopover x={0} y={0} close={() => {}} />);
+  expect(screen.getByText("Not solved")).toBeTruthy();
+  act(() => setStudio({ resultsRev: 3, solveStatus: "converged" }));
   expect(screen.getByText("Calculated")).toBeTruthy();
   expect(screen.queryByRole("spinbutton")).toBeNull();
 });

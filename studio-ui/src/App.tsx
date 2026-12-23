@@ -66,9 +66,10 @@ export default function App({
     });
     let timer: number, highlightTimer: number;
     const sync = async () => {
-      await refreshModel();
+      // The outcome comes first, so solved values never flash as unsolved.
       if (!useStudioStore.getState().connected) await refreshStatus();
       else scheduleStatus();
+      await refreshModel();
     };
     const close = connectWs(
       (event) => {
@@ -96,7 +97,10 @@ export default function App({
       (connected) => setStudio({ connected }),
       showError,
     );
-    void refreshModel().catch(showError);
+    void refreshStatus()
+      .catch(showError)
+      .then(refreshModel)
+      .catch(showError);
     return () => {
       clearTimeout(timer);
       clearTimeout(highlightTimer);

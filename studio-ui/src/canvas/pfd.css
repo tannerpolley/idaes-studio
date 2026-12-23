@@ -74,6 +74,9 @@
   width: 90px;
   margin: 0;
 }
+.stream-conditions .values-state {
+  color: var(--uc);
+}
 .condition-actions {
   display: flex;
   gap: 6px;

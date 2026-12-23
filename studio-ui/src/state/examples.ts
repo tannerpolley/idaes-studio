@@ -35,6 +35,7 @@ export async function loadExample(id: string) {
         errorAction: null,
         solveStatus: result.solved ? "converged" : null,
         resultsRev: result.solved ? result.rev : null,
+        restoredSnapshot: null,
       });
       if (result.needs_layout) commands.requestCanvas("layout");
     });
