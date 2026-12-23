@@ -311,19 +311,19 @@ def test_optimization_entry_removed_in_the_same_edit(studio_project_dir):
     assert swap(kernel, dict(op="remove_decision", target=INLET)).ok
 
 
-def test_dynamics_entries_are_named(studio_project_dir):
-    dynamic = dict(
+def dynamics(unit="H1"):
+    return dict(
         t_start=0.0,
         initial_time=0.0,
         t_end=10.0,
         time_units="s",
         discretization=dict(method="dae.finite_difference", nfe=10, scheme="BACKWARD"),
-        holdups=[dict(unit="H1", phase="Liq", volume=dict(value=1.0, units="m**3"))],
+        holdups=[dict(unit=unit, phase="Liq", volume=dict(value=1.0, units="m**3"))],
         disturbances=[
             dict(
                 type="step",
                 target=dict(
-                    unit="H1", variable="inlet.mole_frac_comp", component="benzene"
+                    unit=unit, variable="inlet.mole_frac_comp", component="benzene"
                 ),
                 start=5.0,
                 change=dict(value=0.1, units="dimensionless"),
@@ -331,17 +331,24 @@ def test_dynamics_entries_are_named(studio_project_dir):
         ],
         controllers=[],
     )
-    kernel = session(studio_project_dir, dynamic=dynamic)
+
+
+def costing(target):
+    source = Path(__file__).parents[1] / "costing" / "benchmark.yaml"
+    data = yaml.safe_load(source.read_text())
+    data = data.get("costing", data)
+    data["product"]["target"] = target
+    return data
+
+
+def test_dynamics_entries_are_named(studio_project_dir):
+    kernel = session(studio_project_dir, dynamic=dynamics())
     with pytest.raises(ValueError, match="dynamics entry fs.H1.inlet.mole_frac_comp"):
         swap(kernel)
 
 
 def test_costing_entries_are_named(studio_project_dir):
-    source = Path(__file__).parents[1] / "costing" / "benchmark.yaml"
-    costing = yaml.safe_load(source.read_text())
-    costing = costing.get("costing", costing)
-    costing["product"]["target"] = INLET
-    kernel = session(studio_project_dir, costing=costing)
+    kernel = session(studio_project_dir, costing=costing(INLET))
     with pytest.raises(ValueError, match="costing entry fs.H1.inlet.mole_frac_comp"):
         swap(kernel)
 
@@ -551,6 +558,68 @@ def test_loss_through_another_change_is_refused(
         with pytest.raises(ValueError, match="^Expected a scalar component") as error:
             edit(kernel, *ops)
     assert path in str(error.value)
+
+
+@NAMES
+@pytest.mark.parametrize(
+    "section",
+    [
+        lambda t: dict(optimization=dict(decisions=[t])),
+        lambda t: dict(costing=costing(t)),
+        lambda t: dict(dynamic=dynamics(t.split(".")[0])),
+    ],
+    ids=["optimization", "costing", "dynamics"],
+)
+@pytest.mark.parametrize(
+    "block, target, ops",
+    [
+        (None, "{}.inlet.mole_frac_comp[0,benzene]", [update("a", SWAP, state="FcTP")]),
+        (
+            lambda n: separator("componentFlow", n, "rest"),
+            "S.split_fraction[0,{},benzene]",
+            [
+                update("a", SWAP),
+                dict(op="update_unit", name="S", config={"outlet_list": ["new", "r"]}),
+            ],
+        ),
+    ],
+    ids=["state", "outlet"],
+)
+def test_setting_lost_through_another_change_is_refused(
+    name, section, block, target, ops, studio_project_dir
+):
+    """Studio validates these sections only when it uses them."""
+    units = {"S": block(name)} if block else {name: heater()}
+    path = target.format(name)
+    if block and "dynamic" in section(path):
+        pytest.skip("A disturbance has no outlet index.")
+    kernel = session(studio_project_dir, units, **section(path))
+    with unchanged(kernel), pytest.raises(ValueError, match="in use") as error:
+        edit(kernel, *ops)
+    assert path in str(error.value)
+
+
+@NAMES
+def test_new_outlet_is_not_a_compound_to_specify(name, studio_project_dir):
+    """The split map fits only the new compounds, so nothing shows what they add."""
+    kernel = session(
+        studio_project_dir,
+        {
+            "S": ideal("componentFlow", {"benzene": "o", "toluene": "p"}),
+            "T": separator("totalFlow", name, "rest"),
+        },
+        specs=[fix(f"T.split_fraction[0,{name}]", 0.4)],
+    )
+    split = {"ethanol": "o", "toluene": "p"}
+    outlets = [name, "ethanol" if name != "ethanol" else "benzene", "rest"]
+    result = edit(
+        kernel,
+        update("a", SWAP),
+        dict(op="update_unit", name="S", config={"ideal_split_map": split}),
+        dict(op="update_unit", name="T", config={"outlet_list": outlets}),
+    )
+    assert result.diff_summary["removed_specs"] == []
+    assert result.diff_summary["unspecified"] == []
 
 
 @NAMES

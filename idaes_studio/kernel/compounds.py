@@ -135,25 +135,25 @@ class CompoundChange:
         except Exception:  # Other changes in this edit fit only the new compounds.
             old, separable = build(self.before), False
 
-        def lost(path):
+        def lost(path, model=old):
             # An error in the new model is not a missing target.
             return (
-                _find(old, path) is not None
+                _find(model, path) is not None
                 and new.fs.find_component(path.removeprefix("fs.")) is None
             )
 
-        specs = self.doc.specs
+        specs, data = self.doc.specs, self.doc.model_dump()
         self.removed = [t for t in dict.fromkeys(s.target for s in specs) if lost(t)]
-        used = [
-            f"{label} fs.{path.removeprefix('fs.')}"
+        settings = {
+            f"{label} fs.{path.removeprefix('fs.')}": path
             for section, label in (
                 ("optimization", "optimization setting"),
                 ("costing", "costing entry"),
                 ("dynamic", "dynamics entry"),
             )
-            for path in dict.fromkeys(_targets(self.doc.model_dump().get(section)))
-            if lost(path)
-        ]
+            for path in _targets(list((data.get(section) or {}).values()))
+        }
+        used = [entry for entry, path in settings.items() if lost(path)]
         if not separable and (self.removed or used):
             raise CompoundInUse(
                 "Studio cannot tell whether the compounds or the other changes in this "
@@ -166,10 +166,20 @@ class CompoundChange:
                 f"Cannot remove {', '.join(map(_name, sorted(dropped)))} while other "
                 f"entries use it. Change or remove these first: {_some(used)}."
             )
+        if settings and separable:
+            # Nothing else checks these. Another change in this edit can remove them.
+            previous = build(self.before)
+            used = [e for e, path in settings.items() if lost(path, previous)]
+            if used:
+                raise CompoundInUse(
+                    "Other changes in this edit remove targets that are in use. "
+                    f"Change or remove these first: {_some(used)}."
+                )
         self._check_initial_values(old, new)
         self.doc.specs = [s for s in specs if s.target not in self.removed]
         apply_specs(new, self.doc)
-        self.unspecified = self._unspecified(specs, old, new)
+        # Only the same document with the old compounds shows what they add.
+        self.unspecified = self._unspecified(specs, old, new) if separable else []
 
     def _reason(self, exc, build):
         """Name what does not fit the new compounds, if the old ones still build."""
