@@ -1,3 +1,4 @@
+import type { DiagnosticsReport, PropertyPackageInfo } from "./contracts";
 import { sessionToken } from "./http";
 export type MethodId =
   | "ideal"
@@ -6,8 +7,9 @@ export type MethodId =
   | "nrtl"
   | "uniquac"
   | "iapws95"
-  | "helmholtz";
-export type BackendId = MethodId | "coolprop" | "reaktoro" | "epc_saft";
+  | "helmholtz"
+  | "epc_saft";
+export type BackendId = MethodId | "coolprop" | "reaktoro";
 export interface PackageSpec {
   version?: string;
   method: MethodId;
@@ -63,7 +65,33 @@ export interface CompoundSummary {
   liquid_data: boolean;
   activity_data: boolean;
   helmholtz: boolean;
+  epc_saft_data?: boolean;
 }
+export interface PropertySourceProvenance {
+  id: string;
+  title: string;
+  fingerprint: string;
+}
+export interface PropertyProvenance {
+  engine: string;
+  sources?: PropertySourceProvenance[];
+}
+export type PropertyPackageWithProvenance = PropertyPackageInfo & {
+  provenance?: PropertyProvenance | null;
+};
+export type PropertyCheckStatus = "agrees" | "differs" | "undecided";
+export interface PropertyCheckItem {
+  state: string;
+  quantity: string;
+  value: number | null;
+  reference: number | null;
+  units?: string | null;
+  status: PropertyCheckStatus | string;
+  message?: string | null;
+}
+export type PropertyDiagnosticsReport = DiagnosticsReport & {
+  property_checks?: PropertyCheckItem[];
+};
 export interface PropertyValue {
   label: string;
   value: number | null;

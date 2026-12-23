@@ -18,7 +18,7 @@
   min-width: 0;
   font-weight: 500;
 }
-.db-editor :is(input:not([type="radio"]), select) {
+.db-editor :is(input:not([type="radio"]):not([type="checkbox"]), select) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -28,6 +28,21 @@
   color: var(--text);
   border: 1px solid var(--border);
   font: inherit;
+}
+.db-editor label.db-check-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  font-weight: 500;
+  cursor: pointer;
+}
+.db-editor input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  flex: none;
 }
 .db-editor :is(input, button, select):focus-visible {
   outline: 2px solid var(--accent);
@@ -49,9 +64,11 @@
   flex-grow: 2;
 }
 .db-scroll {
-  overflow: auto;
+  overflow-x: auto;
+  max-width: 100%;
 }
 .db-results {
+  overflow: auto;
   max-height: 230px;
 }
 .db-results > table > thead {
@@ -65,6 +82,11 @@
 .db-editor table button {
   color: var(--accent);
 }
+.db-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .db-tag {
   display: inline-block;
   font-size: 11px;
@@ -73,6 +95,41 @@
   border: 1px solid var(--border);
   border-radius: 3px;
   white-space: nowrap;
+}
+.db-tag[data-coverage="epc-saft"],
+.db-tag[data-state="usable"],
+.db-tag[data-status="agrees"] {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.db-tag[data-coverage="missing"],
+.db-tag[data-state="absent"] {
+  color: var(--muted);
+  border-style: dashed;
+}
+.db-tag[data-state="unusable"],
+.db-tag[data-status="unbuilt"],
+.db-tag[data-status="undecided"] {
+  color: var(--uc);
+  border-color: var(--uc);
+  border-style: dashed;
+}
+.db-tag[data-status="differs"] {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.db-method-body {
+  display: block;
+  min-width: 0;
+}
+.db-method-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.db-method-status {
+  font-weight: 500;
 }
 .db-methods {
   display: grid;
@@ -150,4 +207,128 @@
 }
 .db-editor .db-scroll th:last-child {
   min-width: 85px;
+}
+.db-engine-section {
+  margin-top: 20px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.db-engine-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.db-engine-header h3 {
+  margin: 0;
+}
+.db-check-btn {
+  padding: 0 10px;
+  background: var(--bg);
+}
+.db-provenance-card {
+  margin: 10px 0;
+}
+.db-provenance-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+.db-provenance-engine {
+  overflow-wrap: anywhere;
+}
+.db-mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.db-muted {
+  color: var(--muted);
+}
+.db-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.db-sources-table {
+  min-width: 420px;
+}
+.db-check-table {
+  min-width: 620px;
+}
+.db-check-summary {
+  margin: 10px 0 6px;
+  font-weight: 500;
+}
+.db-check-note {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.db-check-banner {
+  margin: 8px 0;
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--muted);
+  overflow-wrap: anywhere;
+}
+.db-check-banner[data-check-banner="engine-missing"],
+.db-check-banner[data-check-banner="no-solution"] {
+  border-left-color: var(--uc);
+}
+.db-check-banner[data-check-banner="error"] {
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+.db-check-results {
+  margin-top: 10px;
+}
+.engineering-sheet .db-scroll table {
+  min-width: 480px;
+}
+.engineering-sheet .db-scroll table.db-compact-table {
+  min-width: 320px;
+}
+.engineering-sheet .db-scroll table.db-sources-table {
+  min-width: 520px;
+}
+.engineering-sheet .db-scroll table.db-sources-table td:last-child {
+  min-width: 185px;
+}
+.engineering-sheet .db-scroll table.db-check-table {
+  min-width: 660px;
+}
+.engineering-sheet .db-scroll :is(th, td) {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.engineering-sheet .db-scroll thead th {
+  white-space: nowrap;
+}
+.engineering-sheet .db-scroll :is(th, td).db-mono {
+  overflow-wrap: anywhere;
+}
+.db-pkg-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.db-results td:nth-child(3) {
+  white-space: nowrap;
+}
+.db-check-table td:nth-child(5),
+.db-check-table td:nth-child(6) {
+  white-space: nowrap;
+}
+.db-check-table td:nth-child(7) {
+  min-width: 140px;
+}
+.engineering-sheet button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
