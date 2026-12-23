@@ -661,7 +661,7 @@ def test_one_run_after_the_vapor_disappears(name, T, pressure, studio_project_di
 mixer, heater = fs.mixer, fs.heater.control_volume
 result["vapor"] = [
     v(s.phase_frac["Vap"])
-    for s in (*feeds, mixer.a_state[0], mixer.b_state[0], out)
+    for s in (mixer.a_state[0], mixer.b_state[0], heater.properties_out[0], out)
 ]
 duty = v(fs.heater.heat_duty[0])
 result["energy"] = [
@@ -675,9 +675,9 @@ result["energy"] = [
         assert {r["status"] for r in rows["property_checks"]} == {"agrees"}
     assert result["material"] == pytest.approx([0, 0], abs=1e-9)
     assert result["energy"] == pytest.approx([0, 0], abs=1e-8)
-    # The smoothed equilibrium leaves a little vapor in a liquid. Each stream may
-    # contain this fraction, and the duty may be off by what evaporating it takes.
-    # A vapor of the same composition always exists at 1 kPa.
+    # The smoothed equilibrium leaves a little vapor in a liquid. The mixer inlets and
+    # the heater outlet, which set the duty, may contain this fraction. The duty may be
+    # off by what evaporating it takes. At 1 kPa a vapor of that composition exists.
     limit = 2e-5
     assert max(result["vapor"]) < limit
     native, expected, tolerance = Native(keys, kij), 0, 0
