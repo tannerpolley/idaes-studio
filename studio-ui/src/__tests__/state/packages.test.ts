@@ -110,6 +110,60 @@ describe("packageNeeds and unitConfig", () => {
     });
   });
 
+  it("treats multi-side heat exchangers and condensers without dry-build options as two-side while keeping Heater single-side", () => {
+    const pkgs = { property: "gas" };
+    const twoSideEntries: CatalogEntry[] = [
+      {
+        type_id: "idaes.models.unit_models.heat_exchanger_1D:HeatExchanger1D",
+        kind: "unit",
+        name: "HeatExchanger1D",
+        config: { dry_build_error: "ConfigurationError" },
+      },
+      {
+        type_id: "idaes.models.unit_models.heat_exchanger_ntu:HeatExchangerNTU",
+        kind: "unit",
+        name: "HeatExchangerNTU",
+        config: { options: [] },
+      },
+      {
+        type_id: "idaes.models_extra.unit_models.plate_heat_exchanger:PlateHeatExchanger",
+        kind: "unit",
+        name: "PlateHeatExchanger",
+      },
+      {
+        type_id: "idaes.models_extra.power_generation.unit_models.steamcondenser:NTUSteamCondenser",
+        kind: "unit",
+        name: "NTUSteamCondenser",
+        config: {},
+      },
+    ];
+
+    for (const entry of twoSideEntries) {
+      expect(packageNeeds(entry)).toEqual({
+        property: "sides",
+        reaction: false,
+      });
+      expect(unitConfig(packageNeeds(entry), pkgs)).toEqual({
+        hot_side: { property_package: { $ref: "gas" } },
+        cold_side: { property_package: { $ref: "gas" } },
+      });
+    }
+
+    const heater: CatalogEntry = {
+      type_id: "idaes.models.unit_models.heater:Heater",
+      kind: "unit",
+      name: "Heater",
+      config: {},
+    };
+    expect(packageNeeds(heater)).toEqual({
+      property: "single",
+      reaction: false,
+    });
+    expect(unitConfig(packageNeeds(heater), pkgs)).toEqual({
+      property_package: { $ref: "gas" },
+    });
+  });
+
   it("selects default property package (only -> active -> most used) and matching reaction package", () => {
     const manifest: StudioManifest = {
       rev: 1,

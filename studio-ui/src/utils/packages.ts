@@ -25,6 +25,9 @@ const REACTION_UNITS = new Set([
   "EquilibriumReactor",
 ]);
 
+const TWO_SIDE_HX_RE =
+  /HeatExchanger(?:1D|NTU)?|PlateHeatExchanger|ShellAndTube|CrossFlow|Condenser|heat_exchanger/i;
+
 export function packageNeeds(
   entry: Pick<CatalogEntry, "kind" | "name" | "type_id" | "config">,
 ): PackageNeeds {
@@ -59,6 +62,14 @@ export function packageNeeds(
   }
 
   if (options.includes("hot_side") && options.includes("cold_side")) {
+    return { property: "sides", reaction };
+  }
+
+  if (
+    options.length === 0 &&
+    !/^Heater$/i.test(typeName) &&
+    TWO_SIDE_HX_RE.test(`${entry.type_id} ${typeName}`)
+  ) {
     return { property: "sides", reaction };
   }
 

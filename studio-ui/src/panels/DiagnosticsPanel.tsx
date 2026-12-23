@@ -72,6 +72,14 @@ function collectDmSets(report: DiagnosticsReport | null | undefined) {
   return { vars, eqs };
 }
 
+function resolveUnitId(rawName: string, unitMap: Map<string, Unit>): string {
+  const bare = rawName.replace(/^fs\./, "");
+  if (unitMap.has(bare)) return bare;
+  const firstSegment = bare.split(/[.[]/)[0];
+  if (firstSegment && unitMap.has(firstSegment)) return firstSegment;
+  return firstSegment || bare;
+}
+
 function ComponentRefChip({
   comp,
   unitMap,
@@ -259,74 +267,103 @@ export default function DiagnosticsPanel() {
                       (a) => report.arc_overlays?.[a.name]?.[kind]?.length,
                     )
                   : [];
-                return (
-                  <div key={k} className={"entry " + (kind ?? "")}>
-                    <strong>
-                      {partitions[k]} · {blocks?.length ?? "—"}
-                    </strong>
-                    {blocks?.map((block, i) => {
-                      const vars = block.variables ?? [];
-                      const eqs = block.equations ?? [];
-                      return (
-                        <details key={i}>
-                          <summary>
-                            {vars.length} variable
-                            {vars.length === 1 ? "" : "s"} · {eqs.length}{" "}
-                            equation
-                            {eqs.length === 1 ? "" : "s"}
-                          </summary>
-                          <div className="diag-ref-list">
-                            {vars.map((n) => (
-                              <button
-                                key={`var:${n}`}
-                                type="button"
-                                className="diag-ref"
-                                onClick={() =>
-                                  openRef({ kind: "variable", name: n })
-                                }
-                              >
-                                {qualified(n)}
-                              </button>
-                            ))}
-                            {eqs.map((n) => (
-                              <button
-                                key={`eq:${n}`}
-                                type="button"
-                                className="diag-ref"
-                                onClick={() =>
-                                  openRef({ kind: "equation", name: n })
-                                }
-                              >
-                                {qualified(n)}
-                              </button>
-                            ))}
-                          </div>
-                        </details>
-                      );
-                    })}
-                    {(matchedUnits.length > 0 || matchedArcs.length > 0) && (
-                      <div className="diag-chips">
-                        {matchedUnits.map((u) => (
+                const alertClass =
+                  kind && (blocks?.length ?? 0) > 0 ? kind : "";
+                const collapseBlocks =
+                  (k === "square" || k === "well_constrained") &&
+                  (blocks?.length ?? 0) > 3;
+                const renderBlock = (
+                  block: NonNullable<typeof blocks>[number],
+                  i: number,
+                ) => {
+                  const vars = block.variables ?? [];
+                  const eqs = block.equations ?? [];
+                  return (
+                    <details key={i}>
+                      <summary>
+                        {vars.length} variable
+                        {vars.length === 1 ? "" : "s"} · {eqs.length} equation
+                        {eqs.length === 1 ? "" : "s"}
+                      </summary>
+                      <div className="diag-ref-list">
+                        {vars.map((n) => (
                           <button
-                            key={u.name}
+                            key={`var:${n}`}
                             type="button"
                             className="diag-ref"
-                            onClick={() => focusUnit(u.name)}
+                            onClick={() =>
+                              openRef({ kind: "variable", name: n })
+                            }
                           >
-                            {formatUnitName(u.name, u.type_id)}
+                            {qualified(n)}
                           </button>
                         ))}
-                        {matchedArcs.map((a) => (
+                        {eqs.map((n) => (
                           <button
-                            key={a.name}
+                            key={`eq:${n}`}
                             type="button"
                             className="diag-ref"
-                            onClick={() => focusStream(a.name)}
+                            onClick={() =>
+                              openRef({ kind: "equation", name: n })
+                            }
                           >
-                            {formatStreamName(a.name)}
+                            {qualified(n)}
                           </button>
                         ))}
                       </div>
+                    </details>
+                  );
+                };
+                const chips =
+                  matchedUnits.length > 0 || matchedArcs.length > 0 ? (
+                    <div className="diag-chips">
+                      {matchedUnits.map((u) => (
+                        <button
+                          key={u.name}
+                          type="button"
+                          className="diag-ref"
+                          onClick={() => focusUnit(u.name)}
+                        >
+                          {formatUnitName(u.name, u.type_id)}
+                        </button>
+                      ))}
+                      {matchedArcs.map((a) => (
+                        <button
+                          key={a.name}
+                          type="button"
+                          className="diag-ref"
+                          onClick={() => focusStream(a.name)}
+                        >
+                          {formatStreamName(a.name)}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null;
+                return (
+                  <div
+                    key={k}
+                    className={"entry" + (alertClass ? " " + alertClass : "")}
+                  >
+                    {collapseBlocks ? (
+                      <details className="diag-square-group">
+                        <summary>
+                          <strong>
+                            {partitions[k]} · {blocks?.length ?? "—"}
+                          </strong>
+                        </summary>
+                        <div className="diag-square-list">
+                          {blocks?.map(renderBlock)}
+                          {chips}
+                        </div>
+                      </details>
+                    ) : (
+                      <>
+                        <strong>
+                          {partitions[k]} · {blocks?.length ?? "—"}
+                        </strong>
+                        {blocks?.map(renderBlock)}
+                        {chips}
+                      </>
                     )}
                   </div>
                 );
@@ -385,18 +422,23 @@ export default function DiagnosticsPanel() {
               ))}
             </details>
             <h3>Custom External Models · {report.unsupported?.length ?? 0}</h3>
-            {report.unsupported?.map((u) => (
-              <div key={u.name} className="diag-item">
-                <button
-                  type="button"
-                  className="diag-ref"
-                  onClick={() => focusUnit(u.name)}
-                >
-                  {formatUnitName(u.name, u.type_id)} ({catalogName(u.type_id)})
-                </button>{" "}
-                · {message(u.reason)}
-              </div>
-            ))}
+            {report.unsupported?.map((u) => {
+              const unitId = resolveUnitId(u.name, unitMap);
+              const owningUnit = unitMap.get(unitId);
+              return (
+                <div key={u.name} className="diag-item">
+                  <button
+                    type="button"
+                    className="diag-ref"
+                    onClick={() => focusUnit(unitId)}
+                  >
+                    {formatUnitName(unitId, owningUnit?.type_id ?? u.type_id)} (
+                    {catalogName(u.type_id)})
+                  </button>{" "}
+                  · {message(u.reason)}
+                </div>
+              );
+            })}
             {report.jacobian && (
               <p className="diag-item">
                 Jacobian condition{" "}

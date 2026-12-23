@@ -28,9 +28,10 @@ import {
   isLocked,
   type SpecDraft,
 } from "../state/studioStore";
+import { parseError } from "../utils/errors";
 import { SourceLink } from "./ProjectFilesPanel";
 
-function fields(v: VariableInfo): SpecDraft {
+function fields(v: VariableInfo): Required<SpecDraft> {
   return {
     fixed: v.fixed,
     value: String(v.value ?? ""),
@@ -39,13 +40,18 @@ function fields(v: VariableInfo): SpecDraft {
   };
 }
 
-function draftsEqual(a: SpecDraft, b: SpecDraft) {
-  return (
-    a.fixed === b.fixed &&
-    a.value === b.value &&
-    a.lb === b.lb &&
-    a.ub === b.ub
-  );
+function resolvedDraft(
+  v: VariableInfo,
+  d?: SpecDraft,
+): Required<SpecDraft> {
+  const initial = fields(v);
+  if (!d) return initial;
+  return {
+    fixed: d.fixed ?? initial.fixed,
+    value: d.value ?? initial.value,
+    lb: d.lb ?? initial.lb,
+    ub: d.ub ?? initial.ub,
+  };
 }
 
 function formatInputNum(n: number, unit: string) {
@@ -111,25 +117,33 @@ export default function SpecFlipPanel({
     for (const v of model?.variables ?? []) {
       const target = v.name;
       const d = drafts[target];
-      const initial = fields(v);
       if (!d) continue;
-      if (d.lb !== initial.lb || d.ub !== initial.ub)
+      const initial = fields(v);
+      const effective = resolvedDraft(v, d);
+      const boundsChanged =
+        (d.lb !== undefined && effective.lb !== initial.lb) ||
+        (d.ub !== undefined && effective.ub !== initial.ub);
+      if (boundsChanged)
         changes.push({
           op: "set_bounds",
           target,
-          lb: d.lb === "" ? null : +d.lb,
-          ub: d.ub === "" ? null : +d.ub,
+          lb: effective.lb === "" ? null : +effective.lb,
+          ub: effective.ub === "" ? null : +effective.ub,
         });
-      if (d.fixed !== initial.fixed || d.value !== initial.value) {
-        if (!d.fixed && d.value === initial.value)
+      const fixedChanged =
+        d.fixed !== undefined && effective.fixed !== initial.fixed;
+      const valueChanged =
+        d.value !== undefined && effective.value !== initial.value;
+      if (fixedChanged || valueChanged) {
+        if (!effective.fixed && !valueChanged)
           changes.push({ op: "unfix_spec", target });
-        else if (!d.value) return null;
+        else if (!effective.value) return null;
         else
           changes.push({
             op: "set_spec",
             target,
-            value: +d.value,
-            fixed: d.fixed,
+            value: +effective.value,
+            fixed: effective.fixed,
           });
       }
     }
@@ -194,7 +208,7 @@ export default function SpecFlipPanel({
         .catch((e) => {
           if (activeOpsKeyRef.current !== key) return;
           pendingCommitKeyRef.current = "";
-          setPreviewState({ key, error: String(e) });
+          setPreviewState({ key, error: parseError(e).text });
         });
     },
     [commitOps],
@@ -218,9 +232,17 @@ export default function SpecFlipPanel({
   function updateDraft(v: VariableInfo, part: Partial<SpecDraft>) {
     pendingCommitKeyRef.current = "";
     const initial = fields(v);
-    const current = drafts[v.name] ?? initial;
-    const next = { ...current, ...part };
-    if (draftsEqual(next, initial)) {
+    const next: SpecDraft = { ...(drafts[v.name] ?? {}) };
+    for (const key of ["fixed", "value", "lb", "ub"] as const) {
+      if (!(key in part)) continue;
+      const val = part[key];
+      if (val === undefined || val === initial[key]) {
+        delete next[key];
+      } else {
+        (next as Record<string, unknown>)[key] = val;
+      }
+    }
+    if (Object.keys(next).length === 0) {
       clearSpecDraft(v.name);
     } else {
       setSpecDraft(v.name, next);
@@ -235,8 +257,7 @@ export default function SpecFlipPanel({
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      const initial = fields(v);
-      updateDraft(v, { [key]: initial[key] });
+      updateDraft(v, { [key]: undefined });
       focus("");
       return;
     }
@@ -287,7 +308,7 @@ export default function SpecFlipPanel({
           const selected = displayUnits[v.name] ?? choices[0];
           const name = unit ? label(v.name) : qualified(v.name);
           const hasDraft = Object.hasOwn(drafts, v.name);
-          const d = drafts[v.name] ?? fields(v);
+          const d = resolvedDraft(v, drafts[v.name]);
           const limitsOpen = !!expandedLimits[v.name];
 
           const valNum = d.value === "" ? NaN : Number(d.value);
@@ -306,15 +327,25 @@ export default function SpecFlipPanel({
           }
 
           const hasBounds = d.lb !== "" || d.ub !== "";
+          const lbDisplay =
+            d.lb !== ""
+              ? formatCompactBound(convert(lbNum, base, selected))
+              : "";
+          const ubDisplay =
+            d.ub !== ""
+              ? formatCompactBound(convert(ubNum, base, selected))
+              : "";
           const limitsLabel =
             d.lb !== "" && d.ub !== ""
-              ? formatCompactBound(convert(lbNum, base, selected)) +
-                "–" +
-                formatCompactBound(convert(ubNum, base, selected))
+              ? lbDisplay +
+                (lbDisplay.startsWith("-") || ubDisplay.startsWith("-")
+                  ? " to "
+                  : "–") +
+                ubDisplay
               : d.lb !== ""
-                ? "≥ " + formatCompactBound(convert(lbNum, base, selected))
+                ? "≥ " + lbDisplay
                 : d.ub !== ""
-                  ? "≤ " + formatCompactBound(convert(ubNum, base, selected))
+                  ? "≤ " + ubDisplay
                   : "Limits";
 
           const valDisplay =
@@ -371,15 +402,24 @@ export default function SpecFlipPanel({
                   }
                   onKeyDown={(e) => handleFieldKeyDown(e, v, "value")}
                 />
-                <select
-                  aria-label={name + " unit"}
-                  value={selected}
-                  onChange={(e) => setDisplayUnit(v.name, e.target.value)}
-                >
-                  {choices.map((u) => (
-                    <option key={u}>{u}</option>
-                  ))}
-                </select>
+                {choices.length <= 1 ? (
+                  <span
+                    className="spec-unit-static"
+                    aria-label={name + " unit"}
+                  >
+                    {selected}
+                  </span>
+                ) : (
+                  <select
+                    aria-label={name + " unit"}
+                    value={selected}
+                    onChange={(e) => setDisplayUnit(v.name, e.target.value)}
+                  >
+                    {choices.map((u) => (
+                      <option key={u}>{u}</option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="button"
                   className={
@@ -484,8 +524,7 @@ export default function SpecFlipPanel({
                 (preview.dof_after ?? "—")
               : ops === null
                 ? "Enter a value"
-                : message(error) ||
-                  (ops ? "Checking specifications…" : "No changes")}
+                : error || (ops ? "Checking specifications…" : "No changes")}
           </strong>
           {preview?.warnings?.map((w, i) => (
             <p className="uc" key={i}>
@@ -494,7 +533,7 @@ export default function SpecFlipPanel({
           ))}
           {preview?.errors?.map((e, i) => (
             <p className="oc" key={i}>
-              {message(e.message)}
+              {parseError(e).text}
             </p>
           ))}
           <div className="line">

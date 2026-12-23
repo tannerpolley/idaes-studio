@@ -7,7 +7,8 @@ import {
   patch,
   showError,
 } from "../state/studioStore";
-import { formatStreamName, label, message } from "../utils/engineeringFormat";
+import { formatStreamName, label } from "../utils/engineeringFormat";
+import { parseError } from "../utils/errors";
 import {
   displayUnit,
   fromDisplay,
@@ -126,7 +127,7 @@ function Conditions({
             if (live) setPreview(r);
           })
           .catch((e) => {
-            if (live) fail(message(String(e)));
+            if (live) fail(parseError(e).text);
           }),
       150,
     );
@@ -220,7 +221,7 @@ function Conditions({
                     (preview.dof_before ?? model?.dof) +
                     " → " +
                     (preview.dof_after ?? "—")
-                  : message(preview.errors?.[0]?.message ?? "Edit rejected")
+                  : parseError(preview.errors?.[0] ?? "Edit rejected").text
                 : invalid
                   ? "Enter a value"
                   : request

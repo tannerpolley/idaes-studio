@@ -7,6 +7,10 @@ export interface ParsedError {
   action?: NoticeAction;
 }
 
+export interface ParseErrorContext {
+  removedUnits?: readonly string[];
+}
+
 const BANNED_FALLBACK = [
   [/\bMCP\b/g, "AI Assistant"],
   [/\bJSON\b/g, "data"],
@@ -20,6 +24,7 @@ const BANNED_FALLBACK = [
 function cleanText(raw: string): string {
   let out = raw
     .replace(/^\s*\d{3}\s+/, "")
+    .replace(/^Value error,\s*/i, "")
     .replace(/[{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -49,7 +54,7 @@ function extractPayload(error: unknown): {
   }
 
   let status: number | undefined;
-  let body = raw.trim();
+  let body = raw.trim().replace(/^Error:\s*/i, "");
   const statusMatch = body.match(/^(\d{3})\s+([\s\S]*)$/);
   if (statusMatch) {
     status = Number(statusMatch[1]);
@@ -70,11 +75,13 @@ function extractPayload(error: unknown): {
           rawMessage = parsed.detail;
         } else if (Array.isArray(parsed.detail)) {
           const msgs = parsed.detail
-            .map((item) =>
-              item && typeof item === "object" && "msg" in item
-                ? String((item as Record<string, unknown>).msg)
-                : String(item),
-            )
+            .map((item) => {
+              const s =
+                item && typeof item === "object" && "msg" in item
+                  ? String((item as Record<string, unknown>).msg)
+                  : String(item);
+              return s.replace(/^Value error,\s*/i, "").trim();
+            })
             .filter(Boolean);
           if (msgs.length) rawMessage = msgs.join("; ");
         } else if (
@@ -97,7 +104,10 @@ function extractPayload(error: unknown): {
   return { status, code, rawMessage };
 }
 
-export function parseError(error: unknown): ParsedError {
+export function parseError(
+  error: unknown,
+  context?: ParseErrorContext,
+): ParsedError {
   const { status, code, rawMessage } = extractPayload(error);
 
   if (
@@ -138,8 +148,18 @@ export function parseError(error: unknown): ParsedError {
     return { text, code, action: "diagnostics" };
   }
 
+  const removedUnits =
+    context?.removedUnits ??
+    (error &&
+    typeof error === "object" &&
+    Array.isArray((error as { removedUnits?: unknown }).removedUnits)
+      ? (error as { removedUnits: unknown[] }).removedUnits.filter(
+          (u): u is string => typeof u === "string",
+        )
+      : undefined);
+
   const attrMatch = rawMessage.match(/has no attribute ['"]([A-Za-z0-9_]+)['"]/);
-  if (attrMatch) {
+  if (attrMatch && removedUnits?.includes(attrMatch[1])) {
     const unitName = formatUnitName(attrMatch[1]);
     return {
       text: `${unitName} is used by this project's own model code, so it can't be removed here`,

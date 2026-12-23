@@ -50,6 +50,21 @@
 .diag-section > h3:first-child {
   margin-top: 4px;
 }
+.diag-square-group > summary {
+  display: list-item;
+  list-style-position: inside;
+  color: var(--text);
+  padding: 0;
+  min-height: 22px;
+  cursor: pointer;
+}
+.diag-square-group > summary::marker {
+  color: var(--muted);
+}
+.diag-square-list {
+  padding-left: 12px;
+  margin-top: 4px;
+}
 .diag-chips {
   display: flex;
   flex-wrap: wrap;

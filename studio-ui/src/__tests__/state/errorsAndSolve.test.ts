@@ -60,6 +60,7 @@ describe("parseError", () => {
       new Error(
         `422 {"error":{"code":"BUILD_ERROR","message":"'FlowsheetBlockData' object has no attribute 'TOL_BOT'","details":{}}}`,
       ),
+      { removedUnits: ["TOL_BOT"] },
     );
     expect(hookErr).toEqual({
       text: "Toluene Bottoms is used by this project's own model code, so it can't be removed here",
@@ -69,7 +70,28 @@ describe("parseError", () => {
     expect(hookErr.text).not.toMatch(BANNED);
   });
 
-  it("strips status codes, braces, and banned tokens from FastAPI and generic errors", () => {
+  it("does not mislabel unrelated attribute errors as delete hook refusals", () => {
+    const unrelated = parseError(
+      new Error(
+        `422 {"error":{"code":"BUILD_ERROR","message":"'NoneType' object has no attribute 'component_list'","details":{}}}`,
+      ),
+    );
+    expect(unrelated.text).not.toContain("can't be removed here");
+    expect(unrelated.text).not.toMatch(/422|[{}]/);
+    expect(unrelated.text).not.toMatch(BANNED);
+    expect(unrelated.action).toBeUndefined();
+
+    const mismatched = parseError(
+      new Error(
+        `422 {"error":{"code":"BUILD_ERROR","message":"'NoneType' object has no attribute 'component_list'","details":{}}}`,
+      ),
+      { removedUnits: ["TOL_BOT"] },
+    );
+    expect(mismatched.text).not.toContain("can't be removed here");
+    expect(mismatched.action).toBeUndefined();
+  });
+
+  it("strips status codes, braces, Value error prefix, and banned tokens from FastAPI and generic errors", () => {
     const validation = parseError(
       new Error(
         `422 {"detail":[{"loc":["body","ops"],"msg":"Input should be a valid number"}]}`,
@@ -78,6 +100,15 @@ describe("parseError", () => {
     expect(validation.text).toBe("Input should be a valid number");
     expect(validation.text).not.toMatch(/422|[{}]/);
     expect(validation.text).not.toMatch(BANNED);
+
+    const pydanticValueError = parseError(
+      new Error(
+        `422 {"detail":[{"type":"value_error","loc":["body","ops",0],"msg":"Value error, Lower bound exceeds upper bound","input":{"lb":10,"ub":5}}]}`,
+      ),
+    );
+    expect(pydanticValueError.text).toBe("Lower bound exceeds upper bound");
+    expect(pydanticValueError.text).not.toMatch(/422|409|[{}]|Value error/i);
+    expect(pydanticValueError.text).not.toMatch(BANNED);
 
     const messy = parseError(
       new Error("500 {MCP JSON API patch failed on fs.T_FEED.properties[0].T}"),

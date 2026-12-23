@@ -441,3 +441,72 @@ it("keeps diagnostics.css strictly monochrome without color literals, box-shadow
     ]).toContain(name);
   }
 });
+
+it("keeps zero-count DM partitions neutral, collapses >3 square blocks, and focuses owning unit for unsupported subblocks", () => {
+  setStudio({
+    diagnostics: {
+      dof: 1,
+      dm: {
+        underconstrained: [
+          {
+            variables: ["fs.H101.outlet.temperature[0]"],
+            equations: ["fs.H101.control_volume.enthalpy_balances[0]"],
+          },
+        ],
+        overconstrained: [],
+        square: Array.from({ length: 5 }, (_, i) => ({
+          variables: [`fs.H101.v${i}`],
+          equations: [`fs.H101.e${i}`],
+        })),
+        well_constrained: Array.from({ length: 5 }, (_, i) => ({
+          variables: [`fs.H101.wv${i}`],
+          equations: [`fs.H101.we${i}`],
+        })),
+      },
+      unsupported: [
+        {
+          name: "fs.H101.egb",
+          type_id: "ExternalGreyBoxBlock",
+          reason: "Custom external model",
+        },
+      ],
+    },
+  });
+
+  const { container } = render(<DiagnosticsPanel />);
+
+  const ocEntry = screen
+    .getByText("Overspecified Equipment · 0")
+    .closest(".entry");
+  expect(ocEntry).toBeTruthy();
+  expect(ocEntry?.classList.contains("oc")).toBe(false);
+
+  const ucEntry = screen
+    .getByText("Underspecified Equipment · 1")
+    .closest(".entry");
+  expect(ucEntry?.classList.contains("uc")).toBe(true);
+
+  const squareDetails = screen
+    .getByText("Square · 5")
+    .closest("details") as HTMLDetailsElement | null;
+  expect(squareDetails).toBeTruthy();
+  expect(squareDetails?.open).toBe(false);
+
+  const wellDetails = screen
+    .getByText("Well constrained · 5")
+    .closest("details") as HTMLDetailsElement | null;
+  expect(wellDetails).toBeTruthy();
+  expect(wellDetails?.open).toBe(false);
+
+  const customModelBtn = screen.getByRole("button", {
+    name: "Reactor Preheater (External Grey Box Block)",
+  });
+  fireEvent.click(customModelBtn);
+  expect(useStudioStore.getState()).toMatchObject({
+    activeCenterTab: "Flowsheet",
+    selectedUnitId: "H101",
+    inspectorOpen: true,
+    activeRightTab: "Calculation Parameters",
+  });
+  expect(container.textContent).not.toContain("fs.H101.egb");
+});

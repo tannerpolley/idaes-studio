@@ -68,10 +68,10 @@ export type NoticeAction =
 export type Notice = { text: string; action?: NoticeAction };
 
 export type SpecDraft = {
-  fixed: boolean;
-  value: string;
-  lb: string;
-  ub: string;
+  fixed?: boolean;
+  value?: string;
+  lb?: string;
+  ub?: string;
 };
 
 export type LastSolve = {

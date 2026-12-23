@@ -63,6 +63,26 @@ async function resolveCatalogDetail(
   return entry;
 }
 
+function collectPackageNames(
+  manifestList: readonly { name: string }[] | undefined,
+  topologyObj: unknown,
+): string[] {
+  const names = new Set<string>();
+  for (const item of manifestList ?? []) {
+    if (item.name) names.add(item.name);
+  }
+  if (
+    topologyObj &&
+    typeof topologyObj === "object" &&
+    !Array.isArray(topologyObj)
+  ) {
+    for (const key of Object.keys(topologyObj)) {
+      names.add(key);
+    }
+  }
+  return [...names];
+}
+
 function nextUniqueName(base: string, used: readonly string[]): string {
   const clean = base.replace(/\W/g, "_") || "Unit";
   let i = 1;
@@ -82,7 +102,10 @@ export async function addCatalogItem(
   const state = useStudioStore.getState();
 
   if (kind === "property") {
-    const used = Object.keys(state.projection?.topology?.property_packages ?? {});
+    const used = collectPackageNames(
+      state.manifest?.property_packages,
+      state.projection?.topology?.property_packages,
+    );
     const name = nextUniqueName(baseName, used);
     await patch({
       op: "add_property_package",
@@ -105,7 +128,10 @@ export async function addCatalogItem(
     if (!property) {
       throw new Error("Add a property package before adding a reaction package");
     }
-    const used = Object.keys(state.projection?.topology?.reaction_packages ?? {});
+    const used = collectPackageNames(
+      state.manifest?.reaction_packages,
+      state.projection?.topology?.reaction_packages,
+    );
     const name = nextUniqueName(baseName, used);
     await patch({
       op: "add_reaction_package",
@@ -394,7 +420,27 @@ export async function deleteItems(
   const [first, ...rest] = ops;
   if (!first) return undefined;
 
-  const result = await patch(first, ...rest);
+  let result: PatchResult;
+  try {
+    result = await patch(first, ...rest);
+  } catch (err) {
+    if (unitList.length > 0) {
+      const wrapped = new Error(
+        err instanceof Error ? err.message : String(err),
+      ) as Error & { code?: string; removedUnits?: string[] };
+      if (
+        err &&
+        typeof err === "object" &&
+        "code" in err &&
+        typeof (err as Record<string, unknown>).code === "string"
+      ) {
+        wrapped.code = (err as Record<string, unknown>).code as string;
+      }
+      wrapped.removedUnits = unitList;
+      throw wrapped;
+    }
+    throw err;
+  }
 
   setStudio((cur) => {
     const updates: Partial<typeof cur> = {};

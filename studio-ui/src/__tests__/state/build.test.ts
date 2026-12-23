@@ -370,4 +370,91 @@ describe("addCatalogItem", () => {
       }),
     ).rejects.toThrow("Add a property package to place equipment");
   });
+
+  it("increments property and reaction package names across both manifest and topology", async () => {
+    setStudio({
+      projection: {
+        rev: 3,
+        state_seq: 3,
+        dof: 0,
+        struct_hash: "abc",
+        topology: { units: {}, arcs: {} },
+      },
+      manifest: {
+        rev: 3,
+        struct_hash: "abc",
+        property_packages: [
+          {
+            name: "BTXParameterBlock1",
+            type_id: "idaes.models.properties.activity_coeff_models.BTX_activity_coeff_VLE:BTXParameterBlock",
+            components: ["benzene", "toluene"],
+            phases: [],
+            used_by: [],
+          },
+        ],
+        reaction_packages: [
+          {
+            name: "HDAReactionParameterBlock1",
+            type_id: "idaes.models.properties.examples.reaction_base:HDAReactionParameterBlock",
+            property_package: "BTXParameterBlock1",
+          },
+        ],
+      },
+      rev: 3,
+      stateSeq: 3,
+    });
+    const patchSpy = vi.spyOn(api, "patch").mockResolvedValue({
+      ok: true,
+      dry_run: false,
+      rev: 4,
+      state_seq: 4,
+      struct_hash: "def",
+    });
+    vi.spyOn(api, "model").mockResolvedValue({
+      rev: 4,
+      state_seq: 4,
+      dof: 0,
+      struct_hash: "def",
+      topology: { units: {}, arcs: {} },
+    });
+
+    const propName = await addCatalogItem({
+      type_id:
+        "idaes.models.properties.activity_coeff_models.BTX_activity_coeff_VLE:BTXParameterBlock",
+      kind: "property",
+      name: "BTXParameterBlock",
+    });
+    expect(propName).toBe("BTXParameterBlock2");
+    expect(patchSpy).toHaveBeenCalledWith({
+      expected_rev: 3,
+      ops: [
+        {
+          op: "add_property_package",
+          name: "BTXParameterBlock2",
+          type_id:
+            "idaes.models.properties.activity_coeff_models.BTX_activity_coeff_VLE:BTXParameterBlock",
+        },
+      ],
+    });
+
+    const rxnName = await addCatalogItem({
+      type_id:
+        "idaes.models.properties.examples.reaction_base:HDAReactionParameterBlock",
+      kind: "reaction",
+      name: "HDAReactionParameterBlock",
+    });
+    expect(rxnName).toBe("HDAReactionParameterBlock2");
+    expect(patchSpy).toHaveBeenLastCalledWith({
+      expected_rev: 4,
+      ops: [
+        {
+          op: "add_reaction_package",
+          name: "HDAReactionParameterBlock2",
+          type_id:
+            "idaes.models.properties.examples.reaction_base:HDAReactionParameterBlock",
+          config: { property_package: { $ref: "BTXParameterBlock1" } },
+        },
+      ],
+    });
+  });
 });
