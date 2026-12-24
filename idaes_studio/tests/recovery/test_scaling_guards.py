@@ -34,6 +34,7 @@ from idaes_studio.kernel.specs import apply_specs
 from idaes_studio.recovery import scaling
 from idaes_studio.recovery.contracts import RecoveryReport
 from idaes_studio.recovery.verify import boundary_closure, verify
+from idaes_studio.workspace.schema import FlowsheetDocument
 
 pytestmark = pytest.mark.component
 
@@ -316,17 +317,15 @@ def test_specified_factor_stays(tmp_path):
     run, m = _runs(tmp_path), _sum_and_difference(10)
     run(m, "auto")
 
-    def specify(*specs):
-        apply_specs(m, SimpleNamespace(specs=specs, mode="simulate"))
-
     factor = get_scaling_factor(m.fs.x)
-    specify(SimpleNamespace(op="scale_spec", target="x", factor=factor))
+    doc = FlowsheetDocument(specs=[dict(op="scale_spec", target="x", factor=factor)])
+    apply_specs(m, doc)
     _resize(m, 30)
     run(m, "guided")
     assert get_scaling_factor(m.fs.x) == factor
     assert get_scaling_factor(m.fs.y) == pytest.approx(1 / 60)
     # Without the specification, Studio chooses the factor again.
-    specify()
+    apply_specs(m, FlowsheetDocument())
     run(m, "guided")
     assert get_scaling_factor(m.fs.x) == pytest.approx(1 / 30)
 

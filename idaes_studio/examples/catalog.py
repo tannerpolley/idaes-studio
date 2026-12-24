@@ -36,6 +36,8 @@ class Recipe:
     workspace: str | None = None
     verified: bool = False
     note: str = ""
+    # Units of objective targets that the template's hooks.py leaves undeclared.
+    objective_units: dict = field(default_factory=dict)
 
 
 _RUNNERS = "idaes_studio.examples.runners:"
@@ -50,6 +52,7 @@ CORE = (
         "idaes",
         workspace="hda_membrane",
         verified=True,
+        objective_units={"ECON.profit_millions": "million USD/year"},
     ),
     Recipe(
         "btx_demo",
@@ -230,34 +233,57 @@ def stage(recipe, target_dir):
     return doc
 
 
-def shipped_transfers(project_dir):
-    """Transfers of the template whose hooks.py this project uses unchanged.
+def _shipped_recipes(project_dir):
+    """Recipes whose template hooks.py this project uses unchanged.
 
     Compares bytes only. Project code is never imported or executed.
     """
-    from idaes_studio.workspace import load_flowsheet
     from idaes_studio.workspace.project import project_path
 
     try:
         hooks = project_path(project_dir, "hooks.py")
         if not hooks.is_file():
-            return []
+            return
         digest = sha256(hooks.read_bytes()).digest()
     except (OSError, ValueError):
-        return []
+        return
     for recipe in recipes():
         if not recipe.workspace:
             continue
-        template = Path(__file__).resolve().parent / recipe.workspace
-        source, shipped = template / "flowsheet.yaml", template / "hooks.py"
-        if (
-            source.is_file()
-            and shipped.is_file()
-            and sha256(shipped.read_bytes()).digest() == digest
-        ):
+        shipped = _template(recipe) / "hooks.py"
+        if shipped.is_file() and sha256(shipped.read_bytes()).digest() == digest:
+            yield recipe
+
+
+def _template(recipe):
+    return Path(__file__).resolve().parent / recipe.workspace
+
+
+def shipped_transfers(project_dir):
+    """Transfers of the template whose hooks.py this project uses unchanged."""
+    from idaes_studio.workspace import load_flowsheet
+
+    for recipe in _shipped_recipes(project_dir):
+        source = _template(recipe) / "flowsheet.yaml"
+        if source.is_file():
             if transfers := load_flowsheet(source).canvas.get("transfers"):
                 return transfers
     return []
+
+
+def shipped_objective_units(project_dir):
+    """Objective units of the template whose hooks.py this project uses unchanged."""
+    for recipe in _shipped_recipes(project_dir):
+        if recipe.objective_units:
+            return recipe.objective_units
+    return {}
+
+
+def label_objective(document, topology, shipped):
+    """Add the shipped unit to Studio's objective where Pyomo declares none."""
+    objective, units = document.optimization.objective, topology.get("kpi_units", {})
+    if objective and objective.target and units.get("objective", "") is None:
+        units["objective"] = shipped.get(objective.target.removeprefix("fs."))
 
 
 def _endpoint(path):

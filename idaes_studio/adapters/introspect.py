@@ -35,6 +35,7 @@ from idaes_studio.contracts.diagnostics import (
     VariableInfo,
 )
 from idaes_studio.contracts.mcp_io import InspectModelOutput
+from idaes_studio.kernel.specs import decision_targets
 
 
 def equality_incidence(model):
@@ -121,8 +122,14 @@ def _units(expr):
     try:
         unit = pyo.units.get_units(expr)
         return None if unit is None else str(unit)
-    except (TypeError, ValueError, UnitsError):
+    except (ArithmeticError, TypeError, ValueError, UnitsError):
         return None
+
+
+def _objective_units(objective):
+    """Pyomo reports an expression without declared units as dimensionless."""
+    units = _units(objective.expr)
+    return None if units == "dimensionless" else units
 
 
 def _metadata(component, origins):
@@ -222,7 +229,8 @@ def _equation(con, origins, full, dual):
                 if full
                 else None
             ),
-            units=_units(con.body) if full else None,
+            # Limits and prices of inequalities need their basis in every view.
+            units=_units(con.body) if full or not con.equality else None,
             active=con.active,
             lb=lb,
             ub=ub,
@@ -400,6 +408,11 @@ def _topology(model):
             o.name: _number(o)
             for o in model.component_data_objects(pyo.Objective, active=True)
         },
+        "kpi_units": {
+            o.name: _objective_units(o)
+            for o in model.component_data_objects(pyo.Objective, active=True)
+        },
+        "decision_targets": decision_targets(model),
     }
 
 
@@ -519,6 +532,7 @@ def build_projection(m, *, previous=None, values_changed=True, **kwargs):
         base.mode = vars_out.mode
         base.dof = vars_out.dof
         base.variables = vars_out.variables
+        base.topology["decision_targets"] = decision_targets(m)
         if "variable_duals" in vars_out.topology:
             base.topology["variable_duals"] = vars_out.topology["variable_duals"]
         if kwargs.get("diagnostics") is None:
