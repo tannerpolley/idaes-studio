@@ -197,7 +197,8 @@ ECOSYSTEM: tuple[Recipe, ...] = (
         "watertap",
         build="watertap.flowsheets.activated_sludge.ASM2D_flowsheet:build_flowsheet",
         # A project opened with its cached solution is solved without initialization.
-        setup=(_RUNNERS + "scale_reactions",),
+        # scale_inputs supplies missing reaction-rate and extent factors before CSTRScaler runs.
+        setup=(_RUNNERS + "scale_reactions", _RUNNERS + "scale_inputs"),
         initialize=_RUNNERS + "already_initialized",
         verified=True,
         # The build returns a solved model with reaction rates near zero. IPOPT's

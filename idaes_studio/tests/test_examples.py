@@ -196,6 +196,60 @@ def test_phosphorus_removal_keeps_its_solved_start(tmp_path):
 
 
 @pytest.mark.integration
+def test_asm2d_scales_missing_reaction_factors_before_unit_scalers(tmp_path):
+    """Fill missing reaction-rate and extent factors before CSTRScaler runs."""
+    pytest.importorskip("watertap")
+    from idaes.core.scaling import get_scaling_factor
+
+    recipe = next(r for r in catalog.recipes() if r.id == "asm2d_flowsheet")
+    catalog.stage(recipe, tmp_path)
+    session = KernelSession(tmp_path)
+    try:
+        r1_rate = session.model.fs.R1.control_volume.reactions[0.0].reaction_rate["R1"]
+        r1_vol = session.model.fs.R1.control_volume.volume[0.0]
+        r5_ext = session.model.fs.R5.control_volume.rate_reaction_extent[0.0, "R1"]
+
+        # Missing reaction-rate and extent factors are filled by magnitude before
+        # unit scalers run, while WaterTAP's existing volume factor is preserved.
+        pre_rate_sf = get_scaling_factor(r1_rate)
+        assert pre_rate_sf is not None and pre_rate_sf > 1e5
+        assert get_scaling_factor(r5_ext) is not None
+        assert get_scaling_factor(r1_vol) == pytest.approx(0.01)
+
+        # Studio's scaling pipeline keeps the magnitude factor instead of CSTRScaler's
+        # 1e-3 default, and CSTR_InjectionScaler no longer skips R5..R7.
+        result = _call(session, "solve_flowsheet", timeout_s=120)
+        assert result["status"] == "converged", result
+        stages = (result.get("run") or {}).get("stages") or []
+        assert not any(stage.startswith("skip_scaler_R") for stage in stages), stages
+        assert get_scaling_factor(r1_rate) == pytest.approx(pre_rate_sf)
+        assert get_scaling_factor(r1_vol) == pytest.approx(0.01)
+
+        # Explicit user scale_spec overrides survive and removing restores the recipe factor.
+        target = "fs.R1.control_volume.reactions[0.0].reaction_rate[R1]"
+        _call(
+            session,
+            "apply_flowsheet_patch",
+            expected_rev=session.rev,
+            ops=[dict(op="scale_spec", target=target, factor=500.0)],
+        )
+        assert get_scaling_factor(session.model.find_component(target)) == pytest.approx(
+            500.0
+        )
+        _call(
+            session,
+            "apply_flowsheet_patch",
+            expected_rev=session.rev,
+            ops=[dict(op="remove_spec", target=target)],
+        )
+        assert get_scaling_factor(session.model.find_component(target)) == pytest.approx(
+            pre_rate_sf
+        )
+    finally:
+        session.close()
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("washed_out", [False, True])
 def test_digestion_makes_methane(tmp_path, washed_out):
     """The digester equations also hold without the microbes that make methane.
