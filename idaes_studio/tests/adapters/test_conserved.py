@@ -550,6 +550,7 @@ def test_engine_saturation_crossing(studio_project_dir, monkeypatch):
     # The stale branch passes every residual check, but holds no solid.
     present = reference_solid_mol_kg(3, li=1.30, c=1.15)
     assert present > 0.5
+    assert session.document.initialization == {}
     for li, solid in ((0.10, 0), (1.30, present), (0.10, 0)):
         call("apply_patch", expected_rev=session.rev, ops=specs(li))
         if li == 1.30:
@@ -558,11 +559,55 @@ def test_engine_saturation_crossing(studio_project_dir, monkeypatch):
             assert run["termination_condition"] == "convergenceCriteriaSatisfied"
             assert "REACTOR.control_volume.properties_in" in run["error"]["message"]
             check(li, 0)
+        elif getattr(session.model, "_studio_solved", False):
+            # Downward crossing from the solved precipitating branch: Direct stops
+            # at iter 0 on the equilibrium boundary without requiring uses_engine(m),
+            # preserves state, and explains why.
+            assert session.model.fs.REACTOR.control_volume.properties_in[0.0].precipitating
+            before_crystals = session.model.fs.CRYSTALS.inlet.flow_mol_comp[0, "C"].value
+            down = call("solve", pipeline="direct", options={"max_iter": 15})["run"]
+            assert down["status"] == "failed"
+            assert down["termination_condition"] == "error"
+            assert down["iterations"] == 0
+            assert down["objective"] is None and down["max_residual"] is None
+            assert not down["iterate_recovered"]
+            assert down["error"] is not None
+            assert down["error"]["code"] == "SOLVE_FAILED"
+            msg = down["error"]["message"]
+            assert "phase boundary" in msg and "absent" in msg
+            assert "Initialize" in msg and "Auto" in msg
+            assert session.model.fs.REACTOR.control_volume.properties_in[0.0].precipitating
+            assert session.model.fs.CRYSTALS.inlet.flow_mol_comp[0, "C"].value == pytest.approx(
+                before_crystals
+            )
+            assert session.model.fs.FEED.outlet.flow_mol_comp[0, "Li"].value == li
+
+            # Explicit Auto with initialization={} reaches reinitialize and recovers zero solid.
+            auto = call("solve", pipeline="auto", options={"max_iter": 15})["run"]
+            assert auto["status"] == "converged", auto["error"]
+            assert auto["error"] is None
+            assert "reinitialize" in auto["stages"]
+            assert not session.model.fs.REACTOR.control_volume.properties_in[0.0].precipitating
+            check(li, 0)
+
+            # Restore precipitating branch to also verify explicit initialize + direct downward.
+            call("snapshot_manage", action="restore", name="precipitating")
+            call("apply_patch", expected_rev=session.rev, ops=specs(li))
         assert call("initialize", strategy="sequential")["status"] == "converged"
         assert call("solve", pipeline="direct")["status"] == "converged"
         check(li, solid)
         if li == 1.30:
             call("snapshot_manage", action="save", name="precipitating")
+            # Unrelated iteration-limit control on the valid precipitating branch.
+            call("apply_patch", expected_rev=session.rev, ops=specs(1.20))
+            limited = call("solve", pipeline="direct", options={"max_iter": 0})["run"]
+            assert limited["status"] == "failed"
+            assert limited["termination_condition"] == "iterationLimit"
+            assert limited["error"] is None
+            call("snapshot_manage", action="restore", name="precipitating")
+            call("apply_patch", expected_rev=session.rev, ops=specs(1.30))
+            assert call("solve", pipeline="direct")["status"] == "converged"
+            check(1.30, present)
     call("snapshot_manage", action="restore", name="precipitating")
     assert call("solve", pipeline="direct")["status"] == "converged"
     check(1.30, present)

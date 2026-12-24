@@ -17,13 +17,16 @@ import shutil
 import signal
 import time
 from threading import Event
+from types import SimpleNamespace
 
 import pyomo.environ as pyo
 import pytest
-from pyomo.contrib.solver.common.results import TerminationCondition
+from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
 from pyomo.contrib.solver.solvers.ipopt import Ipopt
 
 pytest.importorskip("fastapi")
+from idaes_studio.databank.epcsaft_store import PropertyError
+from idaes_studio.kernel import solver_runtime
 from idaes_studio.kernel.ipopt import ManagedIpopt, parse_iteration
 from idaes_studio.kernel.solver_runtime import SolverRuntime
 
@@ -263,3 +266,270 @@ def test_stop_without_a_solution_reports_why(keep, ipopt, tmp_path):
     run = runtime.solve(m, options=dict(max_iter=0))
     assert (run.status, run.error) == ("failed", None)
     assert runtime.solve(m).status == "converged"
+
+
+_IPOPT_BANNER = "This program contains Ipopt, a library for large-scale nonlinear optimization.\n"
+_EQ_ABSENT_LINE = (
+    "epcsaft_equilibrium failure: "
+    "epcsaft_equilibrium:phase_boundary_not_differentiable:phase[0].amount[4]: "
+    "solid {solid} is absent at the solved state "
+    "controls=[343.15, 100000.0, 55.5, 0.1, 3.0, 1.15]\n"
+)
+_INVALID_NUMBER_EXIT = (
+    'Error in an AMPL evaluation. Run with "halt_on_ampl_error yes" to see details.\n'
+    "Number of Iterations....: 0\n"
+    "EXIT: Invalid number in NLP function or derivative detected.\n"
+)
+
+
+def _stub_ipopt(monkeypatch, outcomes):
+    """Replace ManagedIpopt with scripted logs and Pyomo results."""
+    queue = iter(outcomes)
+
+    class _FakeIpopt:
+        def __init__(self, **kwargs):
+            pass
+
+        def solve(self, m, *, tee=(), **kwargs):
+            log_text, status, condition, iters, solver_message = next(queue)
+            for target in tee:
+                target.write(log_text)
+                target.flush()
+            return SimpleNamespace(
+                solution_status=status,
+                termination_condition=condition,
+                extra_info=SimpleNamespace(
+                    iteration_count=iters, solver_message=solver_message
+                ),
+                solution_loader=SimpleNamespace(
+                    load_vars=lambda: None, load_solution=lambda: None
+                ),
+            )
+
+    monkeypatch.setattr(solver_runtime, "ManagedIpopt", _FakeIpopt)
+
+
+def _tiny_model():
+    m = pyo.ConcreteModel()
+    m.x = pyo.Var(initialize=2.0)
+    m.c = pyo.Constraint(expr=m.x == 2.0)
+    return m
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "detail_line, expected_fragment",
+    [
+        (_EQ_ABSENT_LINE.format(solid="Li2CO3"), "solid Li2CO3 is absent"),
+        (_EQ_ABSENT_LINE.format(solid="CaSO4"), "solid CaSO4 is absent"),
+        (
+            "epcsaft_equilibrium failure: "
+            "epcsaft_equilibrium:phase_boundary_not_differentiable:phase[0].amount[0]: "
+            "phase_disappeared controls=[300.0, 100000.0]\n",
+            "phase boundary",
+        ),
+    ],
+)
+def test_equilibrium_boundary_terminal_stop_explained_without_uses_engine(
+    monkeypatch, tmp_path, detail_line, expected_fragment
+):
+    m = _tiny_model()
+    log = (
+        _IPOPT_BANNER
+        + detail_line
+        + "Error evaluating Jacobian of equality constraints at user provided starting point.\n"
+        + "  No scaling factors for equality constraints computed!\n"
+        + _INVALID_NUMBER_EXIT
+    )
+    monkeypatch.setattr(solver_runtime, "uses_engine", lambda _m: False)
+    _stub_ipopt(
+        monkeypatch,
+        [(log, SolutionStatus.unknown, TerminationCondition.error, 0, "AMPL(522)")],
+    )
+    rt = SolverRuntime(tmp_path, executable="ipopt")
+    run = rt.solve(m)
+    assert (run.status, run.termination_condition, run.iterations) == (
+        "failed",
+        "error",
+        0,
+    )
+    assert run.objective is None and run.max_residual is None
+    assert not run.iterate_recovered and m.x.value == 2.0
+    assert rt.property_error is None
+    assert run.error is not None and run.error.code == "SOLVE_FAILED"
+    assert expected_fragment in run.error.message
+    assert "Initialize" in run.error.message and "Auto" in run.error.message
+    assert len(run.error.message) <= 240
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "log, condition, iters",
+    [
+        # Recovered trial (cutback + iteration row) ending at iteration limit.
+        (
+            _IPOPT_BANNER
+            + _EQ_ABSENT_LINE.format(solid="Li2CO3")
+            + "Warning: Cutting back alpha due to evaluation error\n"
+            + "  15r 1.0709927e+00 2.94e-02 1.00e+03  -1.0 8.78e-01    -  1.90e-03 6.33e-08f 20\n"
+            + "EXIT: Maximum Number of Iterations Exceeded.\n",
+            TerminationCondition.iterationLimit,
+            15,
+        ),
+        # Recovered trial (cutback + iteration row) followed by a later unrelated Invalid-number exit.
+        (
+            _IPOPT_BANNER
+            + _EQ_ABSENT_LINE.format(solid="Li2CO3")
+            + "Warning: Cutting back alpha due to evaluation error\n"
+            + "   1  1.0000000e+00 1.00e-02 1.00e+00  -1.0 1.00e-01    -  1.00e+00 5.00e-01h  2\n"
+            + _INVALID_NUMBER_EXIT,
+            TerminationCondition.error,
+            1,
+        ),
+        # Unrelated iteration limit with no equilibrium failure.
+        (
+            _IPOPT_BANNER
+            + "   1  1.0000000e+00 1.00e-02 1.00e+00  -1.0 1.00e-01    -  1.00e+00 1.00e+00h  1\n"
+            + "EXIT: Maximum Number of Iterations Exceeded.\n",
+            TerminationCondition.iterationLimit,
+            1,
+        ),
+        # Equilibrium failure followed by a different evaluation error before EXIT.
+        (
+            _IPOPT_BANNER
+            + _EQ_ABSENT_LINE.format(solid="Li2CO3")
+            + "epcsaft_equilibrium:invalid_input:weights must have a positive sum\n"
+            + _INVALID_NUMBER_EXIT,
+            TerminationCondition.error,
+            0,
+        ),
+        # Non-Invalid-number EXIT after equilibrium failure.
+        (
+            _IPOPT_BANNER
+            + _EQ_ABSENT_LINE.format(solid="Li2CO3")
+            + "EXIT: Restoration Failed!\n",
+            TerminationCondition.error,
+            0,
+        ),
+    ],
+)
+def test_equilibrium_boundary_not_blamed_on_recovered_or_unrelated_failures(
+    monkeypatch, tmp_path, log, condition, iters
+):
+    m = _tiny_model()
+    monkeypatch.setattr(solver_runtime, "uses_engine", lambda _m: False)
+    _stub_ipopt(
+        monkeypatch,
+        [(log, SolutionStatus.unknown, condition, iters, "AMPL(500)")],
+    )
+    run = SolverRuntime(tmp_path, executable="ipopt").solve(m)
+    assert run.status == "failed" and run.error is None
+    assert run.termination_condition == condition.name
+
+
+@pytest.mark.unit
+def test_equilibrium_boundary_does_not_leak_from_stale_prior_attempt(
+    monkeypatch, tmp_path
+):
+    m = _tiny_model()
+    monkeypatch.setattr(solver_runtime, "uses_engine", lambda _m: False)
+    first_log = _IPOPT_BANNER + _EQ_ABSENT_LINE.format(solid="Li2CO3") + _INVALID_NUMBER_EXIT
+    second_log = _IPOPT_BANNER + _INVALID_NUMBER_EXIT
+    _stub_ipopt(
+        monkeypatch,
+        [
+            (first_log, SolutionStatus.unknown, TerminationCondition.error, 0, None),
+            (second_log, SolutionStatus.unknown, TerminationCondition.error, 0, None),
+        ],
+    )
+    rt = SolverRuntime(tmp_path, executable="ipopt")
+
+    def two_attempts(runtime):
+        assert runtime.primary(m) == "failed"
+        assert runtime.solver_error is not None
+        return runtime.primary(m)
+
+    run = rt.solve(m, operation=two_attempts)
+    assert (run.status, run.termination_condition, run.error) == (
+        "failed",
+        "error",
+        None,
+    )
+
+
+@pytest.mark.unit
+def test_competing_errors_keep_precedence_over_equilibrium_boundary(
+    monkeypatch, tmp_path
+):
+    m = _tiny_model()
+    eq_log = _IPOPT_BANNER + _EQ_ABSENT_LINE.format(solid="Li2CO3") + _INVALID_NUMBER_EXIT
+    rt = SolverRuntime(tmp_path, executable="ipopt")
+
+    # 1. A property_error takes precedence over equilibrium solver_error.
+    prop_msg = PropertyError("The heat capacity data of Benzene apply from 50 to 1000 K.")
+    monkeypatch.setattr(solver_runtime, "uses_engine", lambda _m: True)
+    monkeypatch.setattr(solver_runtime, "solve_error", lambda *args: prop_msg)
+    _stub_ipopt(
+        monkeypatch,
+        [(eq_log, SolutionStatus.unknown, TerminationCondition.error, 0, None)],
+    )
+    run = rt.solve(m)
+    assert run.status == "failed" and run.error.message == prop_msg
+
+    # 2. A specific AMPL noSolution evaluation stop takes precedence.
+    monkeypatch.setattr(solver_runtime, "uses_engine", lambda _m: False)
+    ampl_log = (
+        _IPOPT_BANNER
+        + _EQ_ABSENT_LINE.format(solid="Li2CO3")
+        + "Error evaluating constraint 1: can't evaluate sqrt'(0).\n"
+    )
+    _stub_ipopt(
+        monkeypatch,
+        [(ampl_log, SolutionStatus.noSolution, TerminationCondition.error, 0, None)],
+    )
+    run = rt.solve(m)
+    assert run.error.message == (
+        "Ipopt returned no solution. "
+        "Error evaluating constraint 1: can't evaluate sqrt'(0)."
+    )
+
+    # 3. An exception raised after a failed primary() takes precedence.
+    _stub_ipopt(
+        monkeypatch,
+        [(eq_log, SolutionStatus.unknown, TerminationCondition.error, 0, None)],
+    )
+
+    def fail_then_raise(runtime):
+        assert runtime.primary(m) == "failed"
+        raise ValueError("later failure")
+
+    run = rt.solve(m, operation=fail_then_raise)
+    assert run.status == "failed" and run.error.message == "later failure"
+    assert run.termination_condition is None
+
+    # 4. A wrong-branch diagnosis on an optimal solve is not replaced by a trial line.
+    branch_msg = (
+        "The solver converged, but not to a physical solution, because a solid "
+        "is on the wrong side of saturation."
+    )
+    monkeypatch.setattr(solver_runtime, "branch_error", lambda _m, *_a: branch_msg)
+    opt_log = (
+        _IPOPT_BANNER
+        + _EQ_ABSENT_LINE.format(solid="Li2CO3")
+        + "EXIT: Optimal Solution Found.\n"
+    )
+    _stub_ipopt(
+        monkeypatch,
+        [
+            (
+                opt_log,
+                SolutionStatus.optimal,
+                TerminationCondition.convergenceCriteriaSatisfied,
+                2,
+                None,
+            )
+        ],
+    )
+    run = rt.solve(m)
+    assert run.status == "failed" and run.error.message == branch_msg
+    assert run.iterate_recovered and rt.solver_error is None
