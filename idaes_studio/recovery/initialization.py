@@ -32,6 +32,7 @@ from pyomo.core.expr.visitor import identify_components, identify_variables
 from pyomo.environ import Block, Constraint, Var, value
 from pyomo.network import Arc, SequentialDecomposition
 
+from idaes_studio.adapters.conserved import restore_specs, run_initializer
 from idaes_studio.adapters.pipeline import _component, _units
 
 from .contracts import TearSummary, UnitInitResult
@@ -43,8 +44,10 @@ def _preserve_specs(block):
     state = to_json(block, wts=StoreState, return_dict=True)
     try:
         yield
-    finally:
+    except BaseException:
         from_json(block, sd=state, wts=StoreState)
+        raise
+    restore_specs(block, state)
 
 
 def _reset_invalid_start(unit):
@@ -73,7 +76,10 @@ def _unit(unit, rt):
     rt.stage(f"recovery:unit_initialize:{uid}")
     errors = []
     for method, initialize in (
-        ("default_initializer", lambda: unit.default_initializer().initialize(unit)),
+        (
+            "default_initializer",
+            lambda: run_initializer(unit.default_initializer(), unit),
+        ),
         ("legacy_initialize", lambda: unit.initialize(outlvl=idaeslog.WARNING)),
         (
             "block_triangularization",

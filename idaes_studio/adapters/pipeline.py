@@ -42,6 +42,7 @@ from idaes.core.scaling import (
 )
 from idaes.core.solvers.homotopy import homotopy as continue_solution
 from idaes.core.util.model_statistics import degrees_of_freedom
+from idaes_studio.adapters.conserved import run_initializer
 from idaes_studio.contracts.kernel_msgs import ErrorDetail
 from idaes_studio.contracts.mcp_io import ParetoPoint
 from idaes_studio.databank.epcsaft_store import (
@@ -140,7 +141,7 @@ def initialize_flowsheet(m, strategy="auto", targets=None, options=None, *, hook
                 # it can boil while the real outlet is a liquid, and IPOPT then fails.
                 settings = {"always_estimate_states": True, **options}
             try:
-                initializer(**settings).initialize(unit)
+                run_initializer(initializer(**settings), unit)
                 return
             except NotImplementedError:
                 if not hasattr(unit, "initialize"):
@@ -270,7 +271,8 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     """
 
     def attempt(force=False):
-        rt.property_error = rt.termination = rt.last_row = rt.iterations = None
+        rt.property_error = rt.solver_error = rt.branch_error = None
+        rt.termination = rt.last_row = rt.iterations = None
         offset = rt.log_offset()
         try:
             prepare(force)
@@ -287,7 +289,14 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     if status not in _FAILED:
         return status
     restore_checkpoint(m, rt.checkpoint)
-    first = rt.termination, rt.last_row, rt.iterations
+    rt.iterate_recovered = False
+    first = (
+        rt.termination,
+        rt.last_row,
+        rt.iterations,
+        rt.solver_error,
+        rt.branch_error,
+    )
     cause = rt.property_error
     if cause is not None:
         if not depends_on_start(m, cause):
@@ -299,6 +308,7 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     if retried not in _FAILED:
         return retried
     restore_checkpoint(m, rt.checkpoint)
+    rt.iterate_recovered = False
     if retry_error is None or rt.property_error is not None:
         return retried
     # An initializer that fails without a cause says less than the first failure.
@@ -306,7 +316,13 @@ def _solve_or_reinitialize(m, rt, prepare, solve):
     if error is not None and cause is None:
         raise retry_error
     rt.property_error = cause
-    rt.termination, rt.last_row, rt.iterations = first
+    (
+        rt.termination,
+        rt.last_row,
+        rt.iterations,
+        rt.solver_error,
+        rt.branch_error,
+    ) = first
     return status
 
 
@@ -363,6 +379,7 @@ def run_solve_pipeline(
                 require_duals=require_duals or mode == "optimize",
             ),
             mode=mode,
+            targets=plan.units if "solve" not in plan.stages else (),
             **job,
         )
 
@@ -437,6 +454,8 @@ def run_solve_pipeline(
             raise ValueError("Missing homotopy settings")
         rt.stage("homotopy")
         restore_checkpoint(m, start)
+        rt.solver_error = rt.branch_error = None
+        rt.iterate_recovered = False
         with rt.legacy_ipopt():
             condition, progress, steps = continue_solution(
                 m, variables, targets, **settings
@@ -542,19 +561,34 @@ def _sweep(
             if error is None:
                 point.error = ErrorDetail(
                     code="CANCELLED" if result == "cancelled" else "SOLVE_FAILED",
-                    message=rt.termination or result,
+                    message=rt.property_error or rt.branch_error or rt.termination or result,
                     details=rt.last_row.model_dump() if rt.last_row else {},
                 )
             restore_checkpoint(m, before)
+            rt.iterate_recovered = False
             status = result
-            failure = (rt.termination or result, rt.last_row, rt.iterations)
+            failure = (
+                rt.termination or result,
+                rt.last_row,
+                rt.iterations,
+                rt.property_error,
+                rt.solver_error,
+                rt.branch_error,
+            )
         rt.pareto.append(point)
         if result in ("cancelled", "timeout"):
             break
     if failure:
         # Keep the run summary consistent with its failed point even when
         # later epsilons converge from the last feasible warm start.
-        rt.termination, rt.last_row, rt.iterations = failure
+        (
+            rt.termination,
+            rt.last_row,
+            rt.iterations,
+            rt.property_error,
+            rt.solver_error,
+            rt.branch_error,
+        ) = failure
     return status
 
 

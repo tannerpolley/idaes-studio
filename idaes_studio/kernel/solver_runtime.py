@@ -26,6 +26,7 @@ from pyomo.common.fileutils import Executable
 from pyomo.contrib.solver.common.results import SolutionStatus, TerminationCondition
 from pyomo.environ import Objective, Var, value
 
+from idaes_studio.adapters.conserved import branch_error
 from idaes_studio.adapters.snapshots import SnapshotStore
 from idaes_studio.contracts.kernel_msgs import ErrorDetail, JobProgress
 from idaes_studio.contracts.mcp_io import SolveRunRecord
@@ -160,6 +161,7 @@ class SolverRuntime:
         self, m, *, options=None, require_duals=False, load_failed_iterate: bool = False
     ):
         self.restoration_rows = 0
+        self.branch_error, self.iterate_recovered = None, False
         self.stage("primary")
         solver = ManagedIpopt(
             on_iterations=self._iterations,
@@ -189,10 +191,14 @@ class SolverRuntime:
         if result.solution_status == SolutionStatus.optimal:
             result.solution_loader.load_solution()
             self.property_error = evaluation_error(m)
-            if self.property_error is None:
+            if self.property_error is not None:
+                self.termination = "propertyEvaluationError"
+                self._keep_iterate(load_failed_iterate, start)
+                return "failed"
+            self.branch_error = branch_error(m)
+            if self.branch_error is None:
                 return "converged"
-            self.termination = "propertyEvaluationError"
-            self._keep_iterate(load_failed_iterate, start)
+            self.iterate_recovered = True
             return "failed"
         if condition == TerminationCondition.interrupted:
             return "cancelled"
@@ -243,6 +249,7 @@ class SolverRuntime:
         *,
         job_id=None,
         mode="simulate",
+        targets=(),
         options=None,
         timeout_s=600,
         rev=0,
@@ -253,7 +260,10 @@ class SolverRuntime:
         operation=None,
         property_engines=None,
     ):
-        """Run a primary solve or an entire staged operation under one checkpoint."""
+        """Run a primary solve or an entire staged operation under one checkpoint.
+
+        targets limits the solid branch check to units that were prepared alone.
+        """
         with self._lock:
             if self.job_id is not None:
                 raise RuntimeError("A solver job is already running")
@@ -274,6 +284,7 @@ class SolverRuntime:
         start = time.monotonic()
         self.deadline = start + timeout_s
         self.stages, self.pareto = [], []
+        self.branch_error = None
         self.restoration_rows = 0
         self.iterate_recovered = False
         self.iterations = self.last_row = self.termination = None
@@ -299,10 +310,15 @@ class SolverRuntime:
                     status, self.property_error = "failed", message
                     self.termination = "propertyEvaluationError"
                     restore_checkpoint(m, before)
+                if status == "converged" and (
+                    message := branch_error(m, targets)
+                ):
+                    status, self.branch_error = "failed", message
+                    restore_checkpoint(m, before)
             except Exception as exc:
                 status = "failed"
                 # An earlier solve in this run did not end it.
-                self.termination = None
+                self.termination = self.branch_error = None
                 error = ErrorDetail(
                     code="SOLVE_FAILED", message=str(exc) or type(exc).__name__
                 )
@@ -322,6 +338,9 @@ class SolverRuntime:
                         code="SOLVE_FAILED",
                         message=f"Ipopt returned no solution. {self.solver_error}",
                     )
+            # Last, because a trial point in the log can also name a property limit.
+            if status == "failed" and self.branch_error:
+                error = ErrorDetail(code="SOLVE_FAILED", message=self.branch_error)
             with self._lock:
                 if time.monotonic() >= self.deadline:
                     status = "timeout"
@@ -330,6 +349,7 @@ class SolverRuntime:
                 self._accept_cancel = False
             if status in ("cancelled", "timeout"):
                 self.termination = status
+                self.iterate_recovered = False
                 error = None
                 if before is not None:
                     restore_checkpoint(m, before)
