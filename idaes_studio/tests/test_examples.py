@@ -12,8 +12,9 @@
 #################################################################################
 """Verify gallery isolation, solve provenance and transactional project changes."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 import gzip
+from hashlib import sha256
 import json
 import subprocess
 import sys
@@ -23,7 +24,10 @@ import pytest
 
 from idaes_studio.databank import epcsaft_store
 from idaes_studio.examples import catalog, cache, ecosystem
-from idaes_studio.workspace import init_project
+from idaes_studio.contracts.kernel_msgs import KernelRequest
+from idaes_studio.kernel.session import KernelSession
+from idaes_studio.kernel.solver_runtime import SolverRuntime
+from idaes_studio.workspace import init_project, load_flowsheet
 
 
 @pytest.mark.unit
@@ -85,6 +89,203 @@ assert not {"watertap","prommis","idaes_examples"}.intersection(sys.modules)
         ],
         check=True,
     )
+
+
+def _call(session, method, **params):
+    reply = session.handle(
+        KernelRequest(type="request", request_id=method, method=method, params=params)
+    )
+    assert reply.ok, reply.error
+    return reply.result
+
+
+@pytest.mark.unit
+def test_solver_options_change_only_their_own_cache_key():
+    """Adding the field must not discard the cached solutions of other examples."""
+    for recipe in catalog.recipes():
+        data = asdict(recipe)
+        del data["category"], data["objective_units"], data["solver_options"]
+        before = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+        assert (cache._key(recipe) == before) is (not recipe.solver_options), recipe.id
+        assert (
+            cache._key(replace(recipe, objective_units={"dummy": "kg/s"}))
+            == cache._key(recipe)
+        ), recipe.id
+
+
+@pytest.mark.component
+def test_user_solver_options_override_the_example(tmp_path, monkeypatch):
+    recipe = replace(
+        catalog.CORE[1], solver_options={"bound_push": 1e-10, "max_iter": 200}
+    )
+    catalog.stage(recipe, tmp_path)
+    used = []
+
+    def primary(self, m, *, options=None, **kwargs):
+        used.append(options)
+        return "converged"
+
+    monkeypatch.setattr(SolverRuntime, "primary", primary)
+    session = KernelSession(tmp_path)
+    try:
+        _call(session, "solve_flowsheet", pipeline="direct")
+        _call(
+            session, "solve_flowsheet", pipeline="direct", options={"bound_push": 1e-4}
+        )
+        saved = {"bound_push": 1e-6, "max_iter": 200}
+        _call(
+            session,
+            "apply_flowsheet_patch",
+            expected_rev=session.rev,
+            ops=[dict(op="update_solver_config", config={"options": saved})],
+        )
+    finally:
+        session.close()
+    session = KernelSession(tmp_path)
+    try:
+        _call(session, "solve_flowsheet", pipeline="direct")
+    finally:
+        session.close()
+    assert used == [recipe.solver_options, {"bound_push": 1e-4, "max_iter": 200}, saved]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "recipe_id", ["asm1_flowsheet", "asm2d_flowsheet", "asm2d_flowsheet_nopha"]
+)
+def test_opened_sludge_example_can_be_scaled(recipe_id):
+    """Studio scales an opened example without initializing it.
+
+    The scaler compares these coefficients with zero, which Pyomo refuses for an
+    expression of parameters.
+    """
+    pytest.importorskip("watertap")
+    m = catalog.run_recipe(recipe_id, "build")
+    coefficients = m.fs.rxn_props.rate_reaction_stoichiometry
+    assert coefficients
+    assert all((c == 0) in (True, False) for c in coefficients.values())
+
+
+@pytest.mark.integration
+def test_phosphorus_removal_keeps_its_solved_start(tmp_path):
+    """IPOPT must not push the near-zero reaction rates away from the solution.
+
+    The direct pipeline leaves out Studio's scaling step, which WaterTAP 1.8 reactors
+    can stop with an error of their own.
+    """
+    pytest.importorskip("watertap")
+    recipe = next(r for r in catalog.recipes() if r.id == "asm2d_flowsheet")
+    catalog.stage(recipe, tmp_path)
+    assert load_flowsheet(tmp_path).solver == {"options": recipe.solver_options}
+    session = KernelSession(tmp_path)
+    try:
+        for method, params in (
+            ("initialize_flowsheet", {}),
+            ("solve_flowsheet", {"pipeline": "direct"}),
+        ):
+            result = _call(session, method, timeout_s=120, **params)
+            assert result["status"] == "converged", result
+        treated = session.model.fs.Treated
+        # Treated water in WaterTAP 1.8.0 test_asm2d_flowsheet.py, at its tolerance.
+        assert treated.flow_vol[0].value == pytest.approx(0.20921, rel=1e-4)
+        for component, expected in (("S_NH4", 1.3076e-5), ("S_PO4", 9.4822e-4)):
+            concentration = treated.conc_mass_comp[0, component].value
+            assert concentration == pytest.approx(expected, rel=1e-4)
+    finally:
+        session.close()
+
+
+@pytest.mark.integration
+def test_asm2d_scales_missing_reaction_factors_before_unit_scalers(tmp_path):
+    """Fill missing reaction-rate and extent factors before CSTRScaler runs."""
+    pytest.importorskip("watertap")
+    from idaes.core.scaling import get_scaling_factor
+
+    recipe = next(r for r in catalog.recipes() if r.id == "asm2d_flowsheet")
+    catalog.stage(recipe, tmp_path)
+    session = KernelSession(tmp_path)
+    try:
+        r1_rate = session.model.fs.R1.control_volume.reactions[0.0].reaction_rate["R1"]
+        r1_vol = session.model.fs.R1.control_volume.volume[0.0]
+        r5_ext = session.model.fs.R5.control_volume.rate_reaction_extent[0.0, "R1"]
+
+        # Missing reaction-rate and extent factors are filled by magnitude before
+        # unit scalers run, while WaterTAP's existing volume factor is preserved.
+        pre_rate_sf = get_scaling_factor(r1_rate)
+        assert pre_rate_sf is not None and pre_rate_sf > 1e5
+        assert get_scaling_factor(r5_ext) is not None
+        assert get_scaling_factor(r1_vol) == pytest.approx(0.01)
+
+        # Studio's scaling pipeline keeps the magnitude factor instead of CSTRScaler's
+        # 1e-3 default, and CSTR_InjectionScaler no longer skips R5..R7.
+        result = _call(session, "solve_flowsheet", timeout_s=120)
+        assert result["status"] == "converged", result
+        stages = (result.get("run") or {}).get("stages") or []
+        assert not any(stage.startswith("skip_scaler_R") for stage in stages), stages
+        assert get_scaling_factor(r1_rate) == pytest.approx(pre_rate_sf)
+        assert get_scaling_factor(r1_vol) == pytest.approx(0.01)
+
+        # Explicit user scale_spec overrides survive and removing restores the recipe factor.
+        target = "fs.R1.control_volume.reactions[0.0].reaction_rate[R1]"
+        _call(
+            session,
+            "apply_flowsheet_patch",
+            expected_rev=session.rev,
+            ops=[dict(op="scale_spec", target=target, factor=500.0)],
+        )
+        assert get_scaling_factor(session.model.find_component(target)) == pytest.approx(
+            500.0
+        )
+        _call(
+            session,
+            "apply_flowsheet_patch",
+            expected_rev=session.rev,
+            ops=[dict(op="remove_spec", target=target)],
+        )
+        assert get_scaling_factor(session.model.find_component(target)) == pytest.approx(
+            pre_rate_sf
+        )
+    finally:
+        session.close()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("washed_out", [False, True])
+def test_digestion_makes_methane(tmp_path, washed_out):
+    """The digester equations also hold without the microbes that make methane.
+
+    A converged solve is therefore not enough. Initialize must also recover a model
+    that WaterTAP 1.8.0 has brought to that washed-out state. The direct pipeline leaves
+    out Studio's scaling step, as in the phosphorus removal test.
+    """
+    pytest.importorskip("watertap")
+    recipe = next(r for r in catalog.recipes() if r.id == "bsm2")
+    catalog.stage(recipe, tmp_path)
+    session = KernelSession(tmp_path)
+    solve = ("solve_flowsheet", {"pipeline": "direct"})
+    try:
+        if washed_out:
+            catalog._resolve(recipe.build.replace(":build", ":initialize_system"))(
+                session.model
+            )
+            _call(session, solve[0], timeout_s=120, **solve[1])
+        for method, params in (("initialize_flowsheet", {}), solve):
+            result = _call(session, method, timeout_s=120, **params)
+            assert result["status"] == "converged", result
+        fs = session.model.fs
+        assert fs.RADM.vapor_outlet.conc_mass_comp[0, "S_ch4"].value > 1
+        assert fs.RADM.liquid_outlet.conc_mass_comp[0, "X_ac"].value > 0.1
+        # Treated water in WaterTAP's test_full_WRRF_with_ASM1_ADM1.py before commit
+        # 2a6ec81d, at its tolerance. The 1.8.0 test holds the state without methane.
+        treated = fs.Treated.conc_mass_comp
+        for component, expected in (
+            ("S_I", 0.061909),
+            ("X_BH", 0.010903),
+            ("S_NH", 0.00091693),
+        ):
+            assert treated[0, component].value == pytest.approx(expected, rel=1e-3)
+    finally:
+        session.close()
 
 
 @pytest.mark.integration

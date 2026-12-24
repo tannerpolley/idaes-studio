@@ -44,6 +44,8 @@ def _key(recipe):
     # Presentation changes do not change the model or its solved values.
     data.pop("category", None)
     data.pop("objective_units", None)
+    if not recipe.solver_options:
+        del data["solver_options"]
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
