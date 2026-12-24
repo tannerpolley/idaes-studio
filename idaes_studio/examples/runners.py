@@ -271,6 +271,115 @@ def initialize_digestion(m):
     scale_reactions(m)
 
 
+# Rounded starting guesses for the two flowsheets that digest phosphorus-rich sludge,
+# in kg/m3. X_PP stays below 0.34 X_PAO, the ASM2d limit on stored polyphosphate.
+_REACTOR_FEED = dict(
+    S_A=8e-4, S_F=3e-4, S_I=0.06, S_N2=0.06, S_NH4=9e-3, S_NO3=8e-3, S_O2=2e-3,
+    S_PO4=8e-3, S_K=0.4, S_Mg=0.02, S_IC=0.1, X_AUT=0.2, X_H=3, X_I=3, X_PAO=1,
+    X_PHA=0.03, X_PP=0.3, X_S=0.05,
+)  # fmt: skip
+_DIGESTER_FEED = dict(
+    S_A=0.2, S_F=1e-3, S_I=0.06, S_N2=0.04, S_NH4=0.03, S_NO3=4e-3, S_O2=9e-4,
+    S_PO4=0.01, S_K=0.4, S_Mg=0.02, S_IC=0.05, X_AUT=0.5, X_H=30, X_I=10, X_PAO=6,
+    X_PHA=8e-4, X_PP=1, X_S=5,
+)  # fmt: skip
+_DIGESTER = dict(
+    S_su=0.01, S_aa=6e-3, S_fa=0.1, S_va=0.01, S_bu=0.02, S_pro=0.02, S_ac=0.2,
+    S_h2=3e-7, S_ch4=0.05, S_IC=2, S_IN=2, S_IP=2, S_I=0.06, X_ch=0.07, X_pr=0.07,
+    X_li=0.09, X_su=0.8, X_aa=0.6, X_fa=0.6, X_c4=0.3, X_pro=0.5, X_ac=0.01, X_h2=0.7,
+    X_I=20, X_PHA=20, X_PP=0.1, X_PAO=1, S_K=0.8, S_Mg=0.4,
+)  # fmt: skip
+
+
+def initialize_phosphorus_digestion(m):
+    """Start with every digester microbe alive and polyphosphate below its limit.
+
+    The equations also hold when microbes are missing from the digester. WaterTAP's own
+    start ends in such a state although some of those microbes would grow back. The
+    equations also hold above the ASM2d limit X_PP = 0.34 X_PAO, where the storage rate
+    has changed sign twice and no longer stops. The limit is imposed only while
+    initializing.
+    """
+    import idaes.logger as idaeslog
+    from pyomo.environ import Constraint, Var, assert_optimal_termination
+    from pyomo.network import SequentialDecomposition
+    from watertap.core.solvers import get_solver
+    from watertap.flowsheets.electroNP import BSM2_electroNP_no_bioP
+    from watertap.flowsheets.full_water_resource_recovery_facility import (
+        BSM2_P_extension,
+    )
+
+    fs = m.fs
+    options = {"bound_push": 1e-8}
+    reactors = [getattr(fs, f"R{i}") for i in range(1, 8)]
+    fixed = [(v, v.fixed) for v in m.component_data_objects(Var)]
+    active = [(c, c.active) for c in m.component_data_objects(Constraint)]
+
+    def restore():
+        for var, was_fixed in fixed:
+            var.fixed = was_fixed
+        for constraint, was_active in active:
+            constraint.activate() if was_active else constraint.deactivate()
+
+    def guess(conc, values):
+        for component, value in values.items():
+            if not conc[component].fixed:
+                conc[component].set_value(value)
+
+    # Leave any solved state, such as the one WaterTAP builds, by going back to the
+    # values of an unsolved flowsheet.
+    if fs.component("electroNP") is not None:
+        unsolved = BSM2_electroNP_no_bioP.build_flowsheet(has_electroNP=True)
+    else:
+        unsolved = BSM2_P_extension.build(bio_P=False)
+    for var, was_fixed in fixed:
+        if not was_fixed and (start := unsolved.find_component(var.name)) is not None:
+            var.set_value(start.value, skip_validation=True)
+
+    gas = fs.AD.vapor_phase[0]
+    guess(fs.AD.liquid_phase.properties_out[0].conc_mass_comp, _DIGESTER)
+    guess(gas.conc_mass_comp, {"S_ch4": 1.6, "S_h2": 1.4e-5})
+    if not gas.flow_vol.fixed:
+        gas.flow_vol.set_value(0.02)
+
+    sequence = SequentialDecomposition(
+        tear_method="Direct", iterLim=1, tear_set=[fs.stream5, fs.stream10adm]
+    )
+    for inlet, flow, values in (
+        (fs.R3.inlet, 1.24, _REACTOR_FEED),
+        (fs.translator_asm2d_adm1.inlet, 0.0027, _DIGESTER_FEED),
+    ):
+        sequence.set_guesses_for(
+            inlet,
+            {
+                "flow_vol": {0: flow},
+                "conc_mass_comp": {(0, j): value for j, value in values.items()},
+                "temperature": {0: 308.15},
+                "pressure": {0: 101325},
+            },
+        )
+
+    try:
+        for unit in reactors:
+            conc = unit.control_volume.properties_out[0].conc_mass_comp
+            limit = fs.rxn_props_ASM2D.K_MAX * conc["X_PAO"]
+            unit.polyphosphate_limit = Constraint(
+                expr=100 * conc["X_PP"] <= 100 * limit
+            )
+        sequence.run(
+            m, lambda unit: unit.initialize(outlvl=idaeslog.WARNING, optarg=options)
+        )
+        # Unit initialization reactivates redundant pressure equations.
+        restore()
+        solver = get_solver(options={**options, "max_iter": 300})
+        assert_optimal_termination(solver.solve(m))
+    finally:
+        restore()
+        for unit in reactors:
+            unit.del_component("polyphosphate_limit")
+    scale_reactions(m)
+
+
 def scale_pumps(*pumps):
     from idaes.core.scaling import AutoScaler
 

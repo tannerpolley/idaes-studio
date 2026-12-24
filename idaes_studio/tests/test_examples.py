@@ -21,6 +21,7 @@ import sys
 import time
 
 import pytest
+from pyomo.environ import Var
 
 from idaes_studio.databank import epcsaft_store
 from idaes_studio.examples import catalog, cache, ecosystem
@@ -284,6 +285,52 @@ def test_digestion_makes_methane(tmp_path, washed_out):
             ("S_NH", 0.00091693),
         ):
             assert treated[0, component].value == pytest.approx(expected, rel=1e-3)
+    finally:
+        session.close()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("recipe_id", ["bsm2_p_extension", "bsm2_electronp_no_biop"])
+def test_phosphorus_digestion_state_can_last(tmp_path, recipe_id):
+    """Convergence and WaterTAP 1.8.0's test values do not show a lasting state.
+
+    The equations also hold without some digester microbes, although those would grow
+    back, and with more stored polyphosphate than ASM2d allows. WaterTAP's build ends in
+    such a state. A reopened project is solved without initialization, so the example's
+    own build must already have left it, and Initialize must leave it again.
+    """
+    pytest.importorskip("watertap")
+    recipe = next(r for r in catalog.recipes() if r.id == recipe_id)
+    catalog.stage(recipe, tmp_path)
+    session = KernelSession(tmp_path)
+
+    def solve():
+        result = _call(session, "solve_flowsheet", pipeline="direct", timeout_s=120)
+        assert result["status"] == "converged", result
+        assert session.projection.dof == 0
+        fs = session.model.fs
+        digester = fs.AD.liquid_outlet.conc_mass_comp
+        for microbe in ("X_su", "X_aa", "X_fa", "X_c4", "X_pro", "X_h2"):
+            assert digester[0, microbe].value > 0.05, microbe
+        assert fs.AD.vapor_outlet.conc_mass_comp[0, "S_ch4"].value > 1
+        for i in range(1, 8):
+            reactor = getattr(fs, f"R{i}")
+            assert reactor.component("polyphosphate_limit") is None
+            outlet = reactor.outlet.conc_mass_comp
+            limit = fs.rxn_props_ASM2D.K_MAX.value * outlet[0, "X_PAO"].value
+            assert outlet[0, "X_PP"].value < limit, i
+
+    try:
+        solve()
+        washed_out = catalog._resolve(recipe.build)(**recipe.build_kwargs)[0]
+        assert washed_out.fs.AD.liquid_outlet.conc_mass_comp[0, "X_su"].value < 1e-6
+        for var in session.model.component_data_objects(Var):
+            if not var.fixed:
+                value = washed_out.find_component(var.name).value
+                var.set_value(value, skip_validation=True)
+        result = _call(session, "initialize_flowsheet", timeout_s=120)
+        assert result["status"] == "converged", result
+        solve()
     finally:
         session.close()
 
